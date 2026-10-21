@@ -1,0 +1,35 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Selçuk Üniversitesi · Kampüs Hizmetleri";
+}
+
+<div class="campus-site">
+    <div class="campus-utility"><span>Bitirme projesi arayüz konsepti</span><a href="https://selcuk.edu.tr/" target="_blank" rel="noopener noreferrer">Resmî üniversite sitesi ↗</a></div>
+    <header class="campus-header">
+        <a class="campus-logo" asp-controller="Home" asp-action="Index"><span>SÜ</span><strong>SELÇUK<br /><small>ÜNİVERSİTESİ</small></strong></a>
+        <nav aria-label="Kampüs hizmetleri"><a href="#hizmetler">Dijital hizmetler</a><a asp-controller="Home" asp-action="Rules">Program kuralları</a><a asp-controller="Account" asp-action="Login" class="campus-nav-cta">Kampüs İŞKUR'a giriş <span>↗</span></a></nav>
+    </header>
+
+    <main>
+        <section class="campus-hero">
+            <div class="campus-hero-copy">
+                <span class="campus-eyebrow">ÖĞRENCİ YAŞAMI · DİJİTAL HİZMETLER</span>
+                <h1>Selçuk'ta kampüs hayatı <em>bir adım yakın.</em></h1>
+                <p>Dersleriniz, üniversite hizmetleriniz ve İŞKUR Gençlik Programı süreçleriniz için tek bir başlangıç noktası.</p>
+                <div class="campus-hero-actions"><a asp-controller="Account" asp-action="Login" class="campus-primary">Kampüs İŞKUR portalına git <span>↗</span></a><a href="#hizmetler" class="campus-secondary">Hizmetleri keşfet <span>↓</span></a></div>
+                <div class="campus-hero-foot"><span class="campus-live-dot"></span> 2026–2027 Güz dönemi <span class="campus-divider"></span> Öğrenci ve yönetici erişimi</div>
+            </div>
+            <div class="campus-visual" aria-hidden="true"><div class="campus-orbit orbit-one"></div><div class="campus-orbit orbit-two"></div><div class="campus-visual-card"><span class="campus-card-icon">İK</span><div><small>SELÇUK ÜNİVERSİTESİ</small><strong>Kampüs İŞKUR</strong><span>Derslerine uygun çalışma planı</span></div><span class="campus-card-arrow">↗</span></div><div class="campus-visual-caption">Öğrenirken deneyim kazan.</div></div>
+        </section>
+
+        <section class="campus-services" id="hizmetler">
+            <div class="campus-section-heading"><div><span class="campus-eyebrow">HIZLI ERİŞİM</span><h2>Kampüs hizmetleri</h2><p>İhtiyacınız olan ekrana doğrudan ulaşın.</p></div><span>01 / 03</span></div>
+            <div class="campus-service-grid">
+                <a class="campus-service featured" asp-controller="Account" asp-action="Login"><span class="campus-service-icon">İK</span><span class="campus-service-tag">YENİ PORTAL</span><strong>İŞKUR Gençlik Programı</strong><p>Öğrenci ve yönetici girişi, ders programı, haftalık çalışma planı.</p><span class="campus-service-link">Portala git ↗</span></a>
+                <article class="campus-service"><span class="campus-service-icon">SÜ</span><strong>SÜMOB</strong><p>Üniversite mobil uygulamasında ders ve öğrenci bilgilerini takip edin.</p><span class="campus-service-link muted">Üniversite hizmeti</span></article>
+                <a class="campus-service" asp-controller="Home" asp-action="Rules"><span class="campus-service-icon">?</span><strong>Program rehberi</strong><p>Çalışma günü, günlük süre ve derslerle uyumlu planlama ilkeleri.</p><span class="campus-service-link">Kuralları incele ↗</span></a>
+            </div>
+        </section>
+    </main>
+    <footer class="campus-footer"><span>Selçuk Üniversitesi · Kampüs İŞKUR arayüz konsepti</span><span>Bu sayfa resmî üniversite sitesi değildir.</span></footer>
+</div>

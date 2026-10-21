@@ -1,0 +1,40 @@
+@model IReadOnlyList<StudentListItem>
+@{
+    ViewData["Title"] = "Öğrenciler";
+    ViewData["Subtitle"] = "Programa kayıtlı öğrencileri görüntüleyin ve takip edin";
+    ViewData["AppSection"] = "Coordinator";
+}
+
+<div class="page-actions">
+    <div class="page-actions-copy"><h2>Öğrenci listesi</h2><p>2026–2027 Güz döneminde 128 aktif öğrenci bulunuyor.</p></div>
+    <button class="btn btn-primary"><svg class="icon"><use href="#i-upload"></use></svg>Öğrenci içe aktar</button>
+</div>
+
+<section class="app-card table-card mt-0">
+    <div class="toolbar">
+        <label class="search-box"><svg class="icon"><use href="#i-search"></use></svg><input data-table-search type="search" placeholder="Ad, numara veya bölüm ara..." /></label>
+        <select class="filter-select" aria-label="Birim filtresi"><option>Tüm birimler</option><option>Bilgi İşlem</option><option>Öğrenci İşleri</option><option>Teknik Hizmetler</option></select>
+        <select class="filter-select" aria-label="Durum filtresi"><option>Tüm durumlar</option><option>Aktif</option><option>İncelenmeli</option></select>
+        <button class="btn btn-light"><svg class="icon"><use href="#i-filter"></use></svg>Filtrele</button>
+    </div>
+    <div class="table-responsive">
+        <table class="app-table">
+            <thead><tr><th>Öğrenci</th><th>Bölüm</th><th>Çalışma birimi</th><th>Devam</th><th>Durum</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var student in Model)
+            {
+                var initials = string.Concat(student.FullName.Split(' ').Select(x => x[0]));
+                var barColor = student.AttendanceRate < 70 ? "var(--red-600)" : student.AttendanceRate < 80 ? "var(--amber-600)" : "";
+                <tr data-search-row>
+                    <td><div class="table-person"><span class="mini-avatar">@initials</span><span><strong>@student.FullName</strong><small>@student.StudentNumber</small></span></div></td>
+                    <td>@student.Department</td><td>@student.WorkUnit</td>
+                    <td><div class="metric-row"><div class="progress-line"><span style="width:@student.AttendanceRate%;background:@barColor"></span></div><strong>%@student.AttendanceRate</strong></div></td>
+                    <td><span class="status-badge @student.StatusTone">@student.Status</span></td>
+                    <td><a asp-action="StudentDetail" asp-route-id="@student.StudentNumber" class="link-arrow">Detay <svg class="icon"><use href="#i-arrow"></use></svg></a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex align-items-center justify-content-between p-3 border-top"><span class="text-secondary small">128 öğrenciden 1–6 arası gösteriliyor</span><div class="d-flex gap-1"><button class="icon-button btn-light"><svg class="icon"><use href="#i-chevron-left"></use></svg></button><button class="btn btn-primary btn-sm">1</button><button class="btn btn-light btn-sm">2</button><button class="btn btn-light btn-sm">3</button><button class="icon-button btn-light"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></div></div>
+</section>

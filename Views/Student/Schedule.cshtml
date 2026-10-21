@@ -1,0 +1,66 @@
+@model WeeklyScheduleViewModel
+@{
+    ViewData["Title"] = "Ders ve Çalışma Planım";
+    ViewData["Subtitle"] = "Ders saatlerinizi görün, uygun günlere çalışma planlayın";
+    ViewData["AppSection"] = "Student";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var suggestedDate = Model.WeekStart.AddDays(4);
+}
+
+<section class="schedule-intro">
+    <div><span class="section-kicker">AKILLI HAFTALIK PLAN</span><h2>Derslerinle uyumlu çalışma haftası</h2><p>SÜMOB'dan geliyormuş gibi gösterilen örnek ders saatleri ve İŞKUR çalışma planın bir arada.</p></div>
+    <a asp-controller="Home" asp-action="Rules" class="btn btn-light">Program kuralları ↗</a>
+</section>
+
+<div class="source-banner" role="note"><span class="source-banner-mark">SÜ</span><div><strong>SÜMOB örnek ders verisi</strong><p>Resmî SÜMOB bağlantısı henüz kurulmadı. Aşağıdaki dersler tasarım ve planlama demosu içindir.</p></div><span class="source-banner-status">DEMO</span></div>
+
+@if (TempData["ScheduleError"] is string scheduleError)
+{
+    <div class="alert alert-danger mt-3" role="alert">@scheduleError</div>
+}
+
+<section class="schedule-summary" aria-label="Haftalık çalışma özeti">
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon blue">◷</span><span>Planlanan süre</span><strong>@Model.WorkHours.ToString("0.#", tr) <small>/ 22,5 saat</small></strong><div class="progress-line"><span style="width:@Model.WorkProgress%"></span></div></article>
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon green">✓</span><span>Çalışma günü</span><strong>@Model.WorkDayCount <small>/ 3 gün</small></strong><p>Günlük plan: 7 saat 30 dakika</p></article>
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon amber">▦</span><span>Ders uyumu</span><strong>Çakışma yok</strong><p>Yeni vardiya eklerken otomatik kontrol edilir.</p></article>
+</section>
+
+<section class="app-card schedule-board" aria-label="Haftalık ders ve çalışma takvimi">
+    <header class="schedule-board-head"><div><span class="section-kicker">HAFTALIK TAKVİM</span><h2>@Model.WeekStart.ToString("d MMMM", tr) – @Model.WeekEnd.ToString("d MMMM yyyy", tr)</h2><p>Mavi bloklar dersleri, yeşil bloklar çalışma saatlerini gösterir.</p></div><div class="schedule-week-nav"><a asp-action="Schedule" asp-route-week="@Model.WeekStart.AddDays(-7).ToString("yyyy-MM-dd")" aria-label="Önceki hafta">‹</a><a asp-action="Schedule" asp-route-week="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")">Bu hafta</a><a asp-action="Schedule" asp-route-week="@Model.WeekStart.AddDays(7).ToString("yyyy-MM-dd")" aria-label="Sonraki hafta">›</a></div></header>
+    <div class="schedule-scroll"><div class="timetable"><div class="time-heading">SAAT</div>
+        @foreach (var day in Model.Days)
+        {
+            <div class="day-heading @(day.Date == DateOnly.FromDateTime(DateTime.Today) ? "is-today" : "")"><span>@day.DayName</span><strong>@day.Date.Day</strong></div>
+        }
+        <div class="time-rail">@for (var hour = 8; hour <= 20; hour++) { <span style="top:@((hour - 8) * 100 / 12)%">@hour.ToString("00").00</span> }</div>
+        @foreach (var day in Model.Days)
+        {
+            <div class="day-track @(day.Date == DateOnly.FromDateTime(DateTime.Today) ? "is-today" : "")">
+                @foreach (var item in day.Events)
+                {
+                    <div class="calendar-event @item.Kind" style="top:@(item.TopPercent)%;height:@(item.HeightPercent)%" title="@item.Title · @item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm")"><span>@item.Start.ToString("HH:mm") – @item.End.ToString("HH:mm")</span><strong>@item.Title</strong><small>@item.Detail</small></div>
+                }
+            </div>
+        }
+    </div></div>
+    <div class="schedule-legend"><span><i class="legend-course"></i>SÜMOB örnek dersi</span><span><i class="legend-work"></i>İŞKUR çalışması</span><span>@(Model.WorkDayCount < ProgramRules.MaxDaysPerWeek ? "Öneri: Cuma 10.30–18.00 dersle çakışmaz." : "Bu haftanın çalışma sınırına ulaşıldı.")</span></div>
+</section>
+
+<div class="schedule-bottom-grid">
+    <section class="app-card schedule-editor"><header class="card-header-clean"><div><span class="section-kicker">ÇALIŞMA PLANI</span><h2>Yeni çalışma günü ekle</h2><p>Seçimlerin kaydedilmeden önce derslerle ve program sınırıyla karşılaştırılır.</p></div></header><form asp-action="AddShift" method="post" class="schedule-editor-form"><div class="row g-3"><div class="col-md-4"><label for="date" class="form-label">Tarih</label><input id="date" name="date" class="form-control" type="date" value="@suggestedDate.ToString("yyyy-MM-dd")" min="@Model.WeekStart.ToString("yyyy-MM-dd")" max="@Model.WeekEnd.ToString("yyyy-MM-dd")" required /></div><div class="col-md-3"><label for="start" class="form-label">Başlangıç</label><input id="start" name="start" class="form-control" type="time" value="10:30" required /></div><div class="col-md-3"><label for="end" class="form-label">Bitiş</label><input id="end" name="end" class="form-control" type="time" value="18:00" required /></div><div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Ekle</button></div></div><p class="schedule-form-hint">Her çalışma günü 7 saat 30 dakika olmalı. Haftada en fazla 3 gün planlanabilir.</p></form>
+        @if (Model.WorkDayCount < ProgramRules.MaxDaysPerWeek)
+        {
+            <form asp-action="AddShift" method="post" class="schedule-suggestion"><input type="hidden" name="date" value="@suggestedDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="start" value="10:30" /><input type="hidden" name="end" value="18:00" /><span><strong>Uygun zaman önerisi</strong><small>Cuma · 10.30–18.00 · 7,5 saat</small></span><button type="submit" class="btn btn-light btn-sm">Öneriyi ekle ↗</button></form>
+        }
+        else
+        {
+            <div class="schedule-limit-notice">Haftalık 3 gün / 22,5 saat sınırı doldu. Yeni gün eklemek için önce mevcut vardiyalardan birini kaldırın.</div>
+        }
+    </section>
+    <aside class="app-card planned-shifts"><header class="card-header-clean"><div><span class="section-kicker">BU HAFTA</span><h2>Planlanan çalışmalar</h2><p>@Model.WorkDayCount günlük plan</p></div></header><div class="planned-shift-list">
+        @foreach (var shift in Model.Shifts.OrderBy(shift => shift.Date))
+        {
+            <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · 7,5 saat</small></div><form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form></div>
+        }
+    </div></aside>
+</div>

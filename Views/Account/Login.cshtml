@@ -1,0 +1,74 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Kampüs İŞKUR Girişi";
+}
+
+<main class="auth-shell portal-auth">
+    <section class="auth-visual" aria-label="Temsili kampüs görseli">
+        <a asp-controller="Home" asp-action="Index" class="auth-brand text-white text-decoration-none">
+            <span class="brand-mark">SÜ</span>
+            <strong>Selçuk Üniversitesi <small class="d-block fw-normal">Kampüs İŞKUR</small></strong>
+        </a>
+
+        <div class="auth-message">
+            <span>KAMPÜS İŞKUR</span>
+            <h1>Okul ve iş,<br />aynı ritimde.</h1>
+            <p>Derslerini ve çalışma günlerini tek takvimde planla.</p>
+        </div>
+
+        <div class="auth-meta">Temsili kampüs görseli · Bitirme projesi prototipi</div>
+    </section>
+
+    <section class="auth-form-panel">
+        <form class="auth-form" asp-controller="Account" asp-action="Login" method="post">
+            <a asp-controller="Home" asp-action="Index" class="auth-back">← Ana sayfaya dön</a>
+            <div class="auth-form-heading">
+                <span class="auth-form-eyebrow">KAMPÜS İŞKUR</span>
+                <h2>Giriş yap</h2>
+            </div>
+
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+            <input asp-for="ReturnUrl" type="hidden" />
+
+            <fieldset class="role-choices">
+                <legend>Hesap türü</legend>
+                <label>
+                    <input asp-for="Role" type="radio" value="Student" />
+                    <span class="role-choice-icon"><svg class="icon"><use href="#i-user"></use></svg></span>
+                    <strong>Öğrenci</strong>
+                </label>
+                <label>
+                    <input asp-for="Role" type="radio" value="Coordinator" />
+                    <span class="role-choice-icon"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                    <strong>Yönetici</strong>
+                </label>
+            </fieldset>
+
+            <div class="auth-field">
+                <label class="form-label" asp-for="Email">Okul e-postası</label>
+                <input asp-for="Email" class="form-control" type="email" placeholder="ad.soyad@ogr.selcuk.edu.tr" autocomplete="username" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="auth-field">
+                <label class="form-label" asp-for="Password">Şifre</label>
+                <input asp-for="Password" class="form-control" type="password" placeholder="Şifrenizi girin" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <div class="auth-safety-note" role="note">
+                <svg class="icon"><use href="#i-alert"></use></svg>
+                <span>Demo sürüm · Gerçek okul şifrenizi girmeyin.</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary auth-submit">Giriş yap <svg class="icon"><use href="#i-arrow"></use></svg></button>
+
+            <details class="demo-accounts">
+                <summary>Demo hesaplarını göster</summary>
+                <div><strong>Öğrenci</strong><span>elif.yilmaz@ogr.selcuk.edu.tr</span></div>
+                <div><strong>Yönetici</strong><span>yonetici@selcuk.edu.tr</span></div>
+                <div><strong>Ortak şifre</strong><span>Deneme2026!</span></div>
+            </details>
+        </form>
+    </section>
+</main>

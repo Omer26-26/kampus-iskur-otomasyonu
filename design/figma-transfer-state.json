@@ -1,0 +1,123 @@
+{
+  "fileKey": "pkYORwWq2AFU7YbtytI7HM",
+  "url": "https://www.figma.com/design/pkYORwWq2AFU7YbtytI7HM",
+  "scope": "11 legacy editable desktop screens; current application UI has additional unsynced screens and navy-gold palette",
+  "screens": [
+    {
+      "id": "16:726",
+      "name": "01 — Giriş",
+      "width": 1280,
+      "height": 720,
+      "texts": 15
+    },
+    {
+      "id": "16:790",
+      "name": "02 — Öğrenci Genel Bakış",
+      "width": 1280,
+      "height": 1596,
+      "texts": 163
+    },
+    {
+      "id": "16:1554",
+      "name": "03 — Devam Takvimi",
+      "width": 1280,
+      "height": 1282,
+      "texts": 116
+    },
+    {
+      "id": "16:2037",
+      "name": "04 — Çalışma Kaydı",
+      "width": 1280,
+      "height": 1262,
+      "texts": 74
+    },
+    {
+      "id": "16:2388",
+      "name": "05 — Belgelerim",
+      "width": 1280,
+      "height": 746,
+      "texts": 55
+    },
+    {
+      "id": "16:2671",
+      "name": "06 — Öğrenci Profili",
+      "width": 1280,
+      "height": 720,
+      "texts": 53
+    },
+    {
+      "id": "16:2923",
+      "name": "07 — Operasyon Merkezi",
+      "width": 1280,
+      "height": 1661,
+      "texts": 198
+    },
+    {
+      "id": "16:3851",
+      "name": "08 — Öğrenciler",
+      "width": 1280,
+      "height": 803,
+      "texts": 93
+    },
+    {
+      "id": "16:4330",
+      "name": "09 — Öğrenci Detayı",
+      "width": 1280,
+      "height": 909,
+      "texts": 78
+    },
+    {
+      "id": "16:4718",
+      "name": "10 — Onay Bekleyenler",
+      "width": 1280,
+      "height": 720,
+      "texts": 64
+    },
+    {
+      "id": "16:5058",
+      "name": "11 — Raporlar",
+      "width": 1280,
+      "height": 1097,
+      "texts": 91
+    }
+  ],
+  "sourceCaptureIds": [
+    "4:2",
+    "5:2",
+    "6:2",
+    "7:2",
+    "8:2",
+    "9:2",
+    "2:2",
+    "10:2",
+    "11:2",
+    "12:2",
+    "13:2"
+  ],
+  "step": "sync-pending-figma-starter-tool-limit",
+  "lastSyncAttempt": "2026-10-07: get_metadata returned Figma MCP Starter plan tool-call limit; no canvas changes were made.",
+  "navigationComponentSetId": "19:597",
+  "colorVariableCollectionId": "VariableCollectionId:18:2",
+  "colorVariableCount": 20,
+  "visualValidation": "The Figma canvas was inspected read-only on 2026-10-07: older source captures occupy the top row while 11 editable screens occupy a separate area below. The current application screens and palette are not yet synced.",
+  "blocker": "Figma MCP Starter plan tool-call limit reached on 2026-10-07; no Figma canvas edits were made in this task.",
+  "syncPolicy": {
+    "when": "Immediately after each UI/UX change in the same Codex task; daily automation is only a backup check.",
+    "existingScreens": "Update recorded node IDs in place; never add a second copy on top of the same canvas.",
+    "newScreens": "Add individually named, non-overlapping editable frames on a dedicated active-screens page.",
+    "legacyCaptures": "Move to a separate reference/archive area only after editable replacements are verified."
+  },
+  "temporaryCaptureScriptRemoved": true,
+  "pending": [
+    "grid-child-centering",
+    "remaining-screen-visual-checks",
+    "separate-old-source-capture-frames-from-active-editable-designs",
+    "refresh-existing-11-screens-to-current-navy-gold-palette",
+    "update-01-login-frame-16:726-to-current-visual-login",
+    "replace-05-documents-frame-16:2388-with-student-application-and-document-upload",
+    "replace-10-approvals-frame-16:4718-with-current-pending-applications-view",
+    "add-separate-editable-frames-for-home-landing-student-schedule-program-rules-coordinator-applications-and-application-detail",
+    "update-02-student-dashboard-frame-16:790-with-payment-preview-and-current-navigation",
+    "add-separate-editable-student-payments-screen-with-hourly-minimum-wage-comparison-and-payment-date-status"
+  ]
+}

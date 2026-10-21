@@ -1,0 +1,28 @@
+@model IReadOnlyList<IskurOtomasyonu.Models.StudentApplication>
+@{
+    ViewData["Title"] = "Onay Bekleyenler";
+    ViewData["Subtitle"] = "Gönderilen demo başvurularını değerlendirin";
+    ViewData["AppSection"] = "Coordinator";
+}
+
+<div class="application-topline">
+    <div class="application-intro"><span class="application-kicker">İNCELEME KUYRUĞU</span><h2>Karar bekleyen başvurular</h2><p>Belgelere göz atın, ön incelemeyi onaylayın veya gerekçeyle düzeltme isteyin.</p></div>
+    <span class="application-count">@Model.Count bekleyen</span>
+</div>
+
+<section class="app-card application-table-card">
+    <div class="application-section-heading"><h3>Başvuru kuyruğu</h3><a class="link-arrow" asp-action="Applications">Tüm başvuruları gör →</a></div>
+    @if (Model.Count == 0)
+    {
+        <div class="application-empty"><span>✓</span><h3>Bekleyen başvuru yok</h3><p>Öğrenci demo hesabından gerekli belgeleri tamamlayıp gönderdiğinde başvuru burada görünecek.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="app-table"><thead><tr><th>Öğrenci</th><th>Belgeler</th><th>Gönderim</th><th></th></tr></thead><tbody>
+        @foreach (var app in Model)
+        {
+            <tr><td><strong>@app.StudentName</strong><br /><small>@app.StudentEmail</small></td><td>@app.UploadedCount / @app.RequiredCount</td><td>@app.SubmittedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td><td><a class="btn btn-primary btn-sm" asp-action="ApplicationDetail" asp-route-id="@app.Id">İncele →</a></td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>

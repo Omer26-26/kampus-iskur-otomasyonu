@@ -1,0 +1,164 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var appSection = ViewData["AppSection"]?.ToString() ?? "Student";
+    string Active(string targetController, string targetAction) =>
+        controller == targetController && action == targetAction ? "active" : string.Empty;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Kampüs İŞKUR öğrenci devam ve süreç takip sistemi" />
+    <title>@ViewData["Title"] · Kampüs İŞKUR</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/campus.css" asp-append-version="true" />
+</head>
+<body>
+    <partial name="_IconSprite" />
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar">
+            <div class="sidebar-brand">
+                <a asp-controller="Home" asp-action="Index" class="brand-link" aria-label="Kampüs İŞKUR ana sayfa">
+                    <span class="brand-mark">İK</span>
+                    <span class="brand-copy"><strong>Kampüs İŞKUR</strong><small>Süreç Takip Sistemi</small></span>
+                </a>
+                <button class="icon-button sidebar-close d-lg-none" type="button" data-sidebar-close aria-label="Menüyü kapat">
+                    <svg class="icon"><use href="#i-close"></use></svg>
+                </button>
+            </div>
+
+            <div class="role-pill"><span class="role-dot"></span>@(appSection == "Coordinator" ? "İŞKUR Sorumlusu" : "Öğrenci Paneli")</div>
+
+            <nav class="sidebar-nav" aria-label="Ana menü">
+                @if (appSection == "Coordinator")
+                {
+                    <span class="nav-caption">YÖNETİM</span>
+                    <a class="nav-link @Active("Coordinator", "Dashboard")" asp-controller="Coordinator" asp-action="Dashboard">
+                        <svg class="icon"><use href="#i-grid"></use></svg><span>Genel Bakış</span>
+                    </a>
+                    <a class="nav-link @(action is "Students" or "StudentDetail" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Students">
+                        <svg class="icon"><use href="#i-users"></use></svg><span>Öğrenciler</span>
+                    </a>
+                    <a class="nav-link" asp-controller="Coordinator" asp-action="Dashboard" asp-fragment="attendance-monitor">
+                        <svg class="icon"><use href="#i-clock"></use></svg><span>Devam İzleme</span><span class="nav-count warning">6</span>
+                    </a>
+                    <a class="nav-link @Active("Coordinator", "Approvals")" asp-controller="Coordinator" asp-action="Approvals">
+                        <svg class="icon"><use href="#i-check-square"></use></svg><span>Onay Bekleyenler</span>
+                    </a>
+                    <a class="nav-link @(action is "Applications" or "ApplicationDetail" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Applications">
+                        <svg class="icon"><use href="#i-file"></use></svg><span>Başvurular</span>
+                    </a>
+                    <a class="nav-link @Active("Coordinator", "Reports")" asp-controller="Coordinator" asp-action="Reports">
+                        <svg class="icon"><use href="#i-chart"></use></svg><span>Raporlar</span>
+                    </a>
+                    <a class="nav-link" asp-controller="Home" asp-action="Rules"><svg class="icon"><use href="#i-file"></use></svg><span>Program Kuralları</span></a>
+                    <span class="nav-caption mt-4">SİSTEM</span>
+                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-calendar"></use></svg><span>Dönem ve Takvim</span></a>
+                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-file"></use></svg><span>Belge Şablonları</span></a>
+                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-settings"></use></svg><span>Ayarlar</span></a>
+                }
+                else
+                {
+                    <span class="nav-caption">ÖĞRENCİ İŞLEMLERİ</span>
+                    <a class="nav-link @Active("Student", "Dashboard")" asp-controller="Student" asp-action="Dashboard">
+                        <svg class="icon"><use href="#i-grid"></use></svg><span>Genel Bakış</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Attendance")" asp-controller="Student" asp-action="Attendance">
+                        <svg class="icon"><use href="#i-calendar"></use></svg><span>Devam Takvimim</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Schedule")" asp-controller="Student" asp-action="Schedule"><svg class="icon"><use href="#i-calendar"></use></svg><span>Ders ve Çalışma Planım</span></a>
+                    <a class="nav-link @Active("Student", "WorkLog")" asp-controller="Student" asp-action="WorkLog">
+                        <svg class="icon"><use href="#i-edit"></use></svg><span>Çalışma Kaydı</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Payments")" asp-controller="Student" asp-action="Payments">
+                        <svg class="icon"><use href="#i-chart"></use></svg><span>Ödemelerim</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Application")" asp-controller="Student" asp-action="Application">
+                        <svg class="icon"><use href="#i-file"></use></svg><span>Başvurum</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Profile")" asp-controller="Student" asp-action="Profile">
+                        <svg class="icon"><use href="#i-user"></use></svg><span>Profilim</span>
+                    </a>
+                    <a class="nav-link" asp-controller="Home" asp-action="Rules"><svg class="icon"><use href="#i-file"></use></svg><span>Program Kuralları</span></a>
+                }
+            </nav>
+
+            <div class="sidebar-bottom">
+                <a class="role-switch" asp-controller="Home" asp-action="Index">
+                    <svg class="icon"><use href="#i-switch"></use></svg>
+                    <span><small>Kampüs hizmetleri</small><strong>Ana sayfaya dön</strong></span>
+                </a>
+                <div class="sidebar-user">
+                    <span class="avatar">@(appSection == "Coordinator" ? "MA" : "EY")</span>
+                    <span class="user-copy"><strong>@(appSection == "Coordinator" ? "Murat Akın" : "Elif Yılmaz")</strong><small>@(appSection == "Coordinator" ? "Program Sorumlusu" : "202310101")</small></span>
+                    <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit" class="icon-button" aria-label="Çıkış yap"><svg class="icon"><use href="#i-logout"></use></svg></button></form>
+                </div>
+            </div>
+        </aside>
+
+        <div class="sidebar-overlay" data-sidebar-close></div>
+
+        <section class="main-panel">
+            <header class="topbar">
+                <button class="icon-button d-lg-none" type="button" data-sidebar-open aria-label="Menüyü aç">
+                    <svg class="icon"><use href="#i-menu"></use></svg>
+                </button>
+                <div class="page-heading">
+                    <span class="breadcrumb-line">Kampüs İŞKUR <span>/</span> @(appSection == "Coordinator" ? "Yönetim" : "Öğrenci")</span>
+                    <h1>@ViewData["Title"]</h1>
+                    @if (ViewData["Subtitle"] is not null) { <p>@ViewData["Subtitle"]</p> }
+                </div>
+                <div class="topbar-actions">
+                    <label class="topbar-search d-none d-xl-flex">
+                        <svg class="icon"><use href="#i-search"></use></svg>
+                        <input type="search" placeholder="Öğrenci, kayıt veya belge ara" aria-label="Genel arama" />
+                        <kbd>Ctrl K</kbd>
+                    </label>
+                    <span class="term-badge d-none d-md-inline-flex"><svg class="icon"><use href="#i-calendar"></use></svg>2026–2027 Güz</span>
+                    <button class="icon-button notification-button" type="button" aria-label="Bildirimler">
+                        <svg class="icon"><use href="#i-bell"></use></svg><span class="notification-dot"></span>
+                    </button>
+                </div>
+            </header>
+
+            <main role="main" class="content-area">
+                @if (appSection == "Coordinator")
+                {
+                    <div class="source-banner mb-3" role="note">
+                        <span class="source-banner-mark">DE</span>
+                        <div><strong>Yönetim paneli örnek verilerle çalışıyor</strong><p>Öğrenci, katılım ve onay sayıları gerçek üniversite veya İŞKUR kayıtları değildir.</p></div>
+                        <span class="source-banner-status">DEMO</span>
+                    </div>
+                }
+                @if (TempData["SuccessMessage"] is string successMessage)
+                {
+                    <div class="alert app-alert alert-success alert-dismissible fade show" role="alert">
+                        <svg class="icon"><use href="#i-check-circle"></use></svg><span>@successMessage</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+        </section>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="prototypeToast" class="toast border-0 shadow" role="status" aria-live="polite" aria-atomic="true">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <span class="stat-icon green" style="width:30px;height:30px"><svg class="icon"><use href="#i-check-circle"></use></svg></span>
+                <span data-toast-message>İşlem başarıyla tamamlandı.</span>
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Kapat"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
