@@ -55,6 +55,9 @@
                     <a class="nav-link @(action is "Applications" or "ApplicationDetail" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Applications">
                         <svg class="icon"><use href="#i-file"></use></svg><span>Başvurular</span>
                     </a>
+                    <a class="nav-link @Active("Coordinator", "Leaves")" asp-controller="Coordinator" asp-action="Leaves">
+                        <svg class="icon"><use href="#i-calendar"></use></svg><span>İzin Talepleri</span>
+                    </a>
                     <a class="nav-link @Active("Coordinator", "Reports")" asp-controller="Coordinator" asp-action="Reports">
                         <svg class="icon"><use href="#i-chart"></use></svg><span>Raporlar</span>
                     </a>
@@ -80,6 +83,9 @@
                     </a>
                     <a class="nav-link @Active("Student", "Payments")" asp-controller="Student" asp-action="Payments">
                         <svg class="icon"><use href="#i-chart"></use></svg><span>Ödemelerim</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Leaves")" asp-controller="Student" asp-action="Leaves">
+                        <svg class="icon"><use href="#i-calendar"></use></svg><span>İzinlerim</span>
                     </a>
                     <a class="nav-link @Active("Student", "Application")" asp-controller="Student" asp-action="Application">
                         <svg class="icon"><use href="#i-file"></use></svg><span>Başvurum</span>
@@ -134,7 +140,7 @@
                 {
                     <div class="source-banner mb-3" role="note">
                         <span class="source-banner-mark">DE</span>
-                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci listesi ve aylık plan veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
+                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci, aylık plan ve izin kayıtları veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
                         <span class="source-banner-status">DEMO</span>
                     </div>
                 }

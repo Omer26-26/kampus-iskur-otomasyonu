@@ -7,7 +7,8 @@ namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Student")]
 public class StudentController(DemoScheduleService scheduleService, ApplicationService applicationService,
-    PaymentEstimateService paymentService, VizeStudentService students, MonthlyPlanWorkflow plans) : Controller
+    PaymentEstimateService paymentService, VizeStudentService students, MonthlyPlanWorkflow plans,
+    LeaveService leaves) : Controller
 {
     public async Task<IActionResult> Dashboard()
     {
@@ -27,6 +28,18 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
 
     [HttpGet]
     public async Task<IActionResult> Payments() => View(await paymentService.GetCurrentMonthAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today)));
+
+    [HttpGet]
+    public async Task<IActionResult> Leaves() => View(await leaves.GetOwnAsync(StudentEmail));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestLeave(DateOnly date, string? reason)
+    {
+        var error = await leaves.RequestAsync(StudentEmail, date, reason);
+        TempData[error is null ? "SuccessMessage" : "LeaveError"] = error ?? "İzin talebi karar kuyruğuna gönderildi; bakiye henüz düşmedi.";
+        return RedirectToAction(nameof(Leaves));
+    }
 
     [HttpGet]
     public async Task<IActionResult> Schedule(DateOnly? week = null)
@@ -155,7 +168,7 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
         return RedirectToAction(nameof(Profile));
     }
 
-    private string StudentEmail => User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "demo@ogr.selcuk.edu.tr";
+    private string StudentEmail => User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? string.Empty;
 
     private Task<WeeklyScheduleViewModel> CurrentWeekAsync() => scheduleService.GetWeekAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today));
 }

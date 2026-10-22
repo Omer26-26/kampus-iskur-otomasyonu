@@ -15,10 +15,12 @@ public static class DemoDataSeeder
             ["StartHour"] = "8", ["EndHour"] = "20", ["FutureMonths"] = "1",
             ["WeekendsAllowed"] = "false", ["BlockedDates"] = ""
         };
+        policyDefaults["Leave.OpeningDays"] = "10";
+        policyDefaults["Leave.LowBalanceWarningDays"] = "2";
         var policyStart = new DateOnly(2026, 1, 1);
         foreach (var (key, value) in policyDefaults)
         {
-            var fullKey = "WorkPlan." + key;
+            var fullKey = key.StartsWith("Leave.", StringComparison.Ordinal) ? key : "WorkPlan." + key;
             if (!await db.ProgramSettings.AnyAsync(x => x.Key == fullKey && x.EffectiveFrom == policyStart))
                 db.ProgramSettings.Add(new ProgramSetting { Id = Guid.NewGuid(), Key = fullKey, Value = value, EffectiveFrom = policyStart });
         }

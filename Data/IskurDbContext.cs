@@ -13,6 +13,8 @@ public sealed class IskurDbContext(DbContextOptions<IskurDbContext> options) : D
     public DbSet<MonthlyWorkPlan> MonthlyWorkPlans => Set<MonthlyWorkPlan>();
     public DbSet<PlannedWorkDay> PlannedWorkDays => Set<PlannedWorkDay>();
     public DbSet<ProgramSetting> ProgramSettings => Set<ProgramSetting>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<LeaveBalanceMovement> LeaveBalanceMovements => Set<LeaveBalanceMovement>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -104,6 +106,35 @@ public sealed class IskurDbContext(DbContextOptions<IskurDbContext> options) : D
             entity.Property(x => x.Key).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Value).HasMaxLength(1000).IsRequired();
             entity.HasIndex(x => new { x.Key, x.EffectiveFrom }).IsUnique();
+        });
+
+        modelBuilder.Entity<LeaveRequest>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.DecisionNote).HasMaxLength(500);
+            entity.Property(x => x.RowVersion).IsRowVersion();
+            entity.HasIndex(x => new { x.ProgramParticipationId, x.Date }).IsUnique()
+                .HasFilter("[Status] IN (N'Pending', N'Approved')");
+            entity.HasOne(x => x.ProgramParticipation).WithMany(x => x.LeaveRequests)
+                .HasForeignKey(x => x.ProgramParticipationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.DecidedByUser).WithMany().HasForeignKey(x => x.DecidedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LeaveBalanceMovement>(entity =>
+        {
+            entity.Property(x => x.Kind).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.LeaveRequestId).IsUnique().HasFilter("[LeaveRequestId] IS NOT NULL");
+            entity.HasIndex(x => new { x.ProgramParticipationId, x.Kind }).IsUnique()
+                .HasFilter("[Kind] = N'OpeningGrant'");
+            entity.ToTable(t => t.HasCheckConstraint("CK_LeaveBalanceMovements_Days", "[Days] <> 0"));
+            entity.HasOne(x => x.ProgramParticipation).WithMany(x => x.LeaveMovements)
+                .HasForeignKey(x => x.ProgramParticipationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.LeaveRequest).WithMany().HasForeignKey(x => x.LeaveRequestId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AuditEvent>(entity =>

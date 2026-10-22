@@ -9,7 +9,7 @@ namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Advisor,DepartmentHead,FacultySecretary,DeanOffice,FacultyAdministration,Coordinator")]
 public class CoordinatorController(ApplicationService applicationService, VizeStudentService students,
-    MonthlyPlanWorkflow plans) : Controller
+    MonthlyPlanWorkflow plans, LeaveService leaves) : Controller
 {
     [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Dashboard()
@@ -18,6 +18,21 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
         ViewData["PendingApplications"] = applications.Count(x => x.Status == "Pending");
         ViewData["TotalApplications"] = applications.Count;
         return View();
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
+    public async Task<IActionResult> Leaves() => View(await leaves.GetReviewAsync());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
+    public async Task<IActionResult> DecideLeave(Guid id, string decision, string? note)
+    {
+        var error = await leaves.DecideAsync(id, Email, decision, note);
+        TempData[error is null ? "SuccessMessage" : "LeaveError"] = error ??
+            (decision == LeaveStatus.Approved ? "İzin onaylandı; dönem bakiyesi bir gün azaltıldı." : "İzin talebi gerekçeyle reddedildi.");
+        return RedirectToAction(nameof(Leaves));
     }
 
     public async Task<IActionResult> Students(Guid? departmentId, Guid? advisorId, int? year, int? month, string? search)

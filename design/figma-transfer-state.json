@@ -134,15 +134,15 @@
     "12:2",
     "13:2"
   ],
-  "step": "provisional-rules-schedule-and-rules-verified-dashboard-readback-pending",
-  "lastSyncAttempt": "2026-10-22: Schedule 56:597 updated in place for full/half-day controls and demo assumptions; new editable Rules frame 76:555 added separately at x=5920 on active page 55:597. Both rendered and visually checked. Dashboard 16:790 active text nodes 63:623, 63:624, 63:618 and 63:638 updated in place, but render verification was blocked by Figma Starter MCP rate limit.",
+  "step": "leave-workflow-local-ui-ready-figma-sync-pending-rate-limit",
+  "lastSyncAttempt": "2026-10-22: After implementing Student/Leaves, Coordinator/Leaves and shared sidebar leave links, Figma get_metadata for the target file returned Starter-plan MCP tool-call limit. No leave UI changes were made in Figma. Earlier Schedule 56:597 and Rules 76:555 sync remains as recorded; Dashboard 16:790 readback still pending.",
   "navigationComponentSetId": "19:597",
   "monthlyPlanPanelId": "74:551",
   "monthlyPlanReviewPanelId": "74:567",
   "colorVariableCollectionId": "VariableCollectionId:18:2",
   "colorVariableCount": 20,
   "visualValidation": "2026-10-22: Schedule 56:597 and new Rules 76:555 rendered after provisional-rule changes. Both contain editable text/frames, not screen-capture images. Dashboard 16:790 mutation succeeded but full-frame screenshot verification remains pending due Figma MCP rate limit. Source captures untouched.",
-  "blocker": "Figma Starter MCP tool-call limit reached during dashboard screenshot verification; no further Figma calls in this task.",
+  "blocker": "Figma Starter MCP tool-call limit reached before leave-screen inspection; leave screens and shared sidebar are not synchronized.",
   "syncPolicy": {
     "when": "Immediately after each UI/UX change in the same Codex task; daily automation is only a backup check.",
     "existingScreens": "Update recorded node IDs in place; never add a second copy on top of the same canvas.",
@@ -151,6 +151,8 @@
   },
   "temporaryCaptureScriptRemoved": true,
   "pending": [
+    "create-separate-editable-student-leaves-and-coordinator-leaves-frames-on-active-screens-page-after-figma-limit-resets",
+    "sync-new-leave-links-in-all-existing-shared-student-and-faculty-sidebar-designs-without-duplicating-frames",
     "verify-dashboard-16:790-provisional-rule-text-render-after-figma-limit-resets",
     "grid-child-centering",
     "remaining-screen-visual-checks",

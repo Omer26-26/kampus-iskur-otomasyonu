@@ -160,6 +160,102 @@ namespace IskurOtomasyonu.Data.Migrations
                     b.ToTable("Departments");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Data.LeaveBalanceMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("LeaveRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProgramParticipationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("LeaveRequestId")
+                        .IsUnique()
+                        .HasFilter("[LeaveRequestId] IS NOT NULL");
+
+                    b.HasIndex("ProgramParticipationId", "Kind")
+                        .IsUnique()
+                        .HasFilter("[Kind] = N'OpeningGrant'");
+
+                    b.ToTable("LeaveBalanceMovements", t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveBalanceMovements_Days", "[Days] <> 0");
+                        });
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Data.LeaveRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ProgramParticipationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("ProgramParticipationId", "Date")
+                        .IsUnique()
+                        .HasFilter("[Status] IN (N'Pending', N'Approved')");
+
+                    b.ToTable("LeaveRequests");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Data.MonthlyWorkPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -422,6 +518,49 @@ namespace IskurOtomasyonu.Data.Migrations
                     b.Navigation("ActorUser");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Data.LeaveBalanceMovement", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Data.AppUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IskurOtomasyonu.Data.LeaveRequest", "LeaveRequest")
+                        .WithMany()
+                        .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IskurOtomasyonu.Data.ProgramParticipation", "ProgramParticipation")
+                        .WithMany("LeaveMovements")
+                        .HasForeignKey("ProgramParticipationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("LeaveRequest");
+
+                    b.Navigation("ProgramParticipation");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Data.LeaveRequest", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Data.AppUser", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IskurOtomasyonu.Data.ProgramParticipation", "ProgramParticipation")
+                        .WithMany("LeaveRequests")
+                        .HasForeignKey("ProgramParticipationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("ProgramParticipation");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Data.MonthlyWorkPlan", b =>
                 {
                     b.HasOne("IskurOtomasyonu.Data.AppUser", "ApprovedByUser")
@@ -503,6 +642,10 @@ namespace IskurOtomasyonu.Data.Migrations
             modelBuilder.Entity("IskurOtomasyonu.Data.ProgramParticipation", b =>
                 {
                     b.Navigation("AdvisorAssignments");
+
+                    b.Navigation("LeaveMovements");
+
+                    b.Navigation("LeaveRequests");
 
                     b.Navigation("MonthlyPlans");
                 });

@@ -56,6 +56,8 @@ public sealed class ProgramParticipation
     public WorkUnit? WorkUnit { get; set; }
     public ICollection<AdvisorAssignment> AdvisorAssignments { get; set; } = new List<AdvisorAssignment>();
     public ICollection<MonthlyWorkPlan> MonthlyPlans { get; set; } = new List<MonthlyWorkPlan>();
+    public ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
+    public ICollection<LeaveBalanceMovement> LeaveMovements { get; set; } = new List<LeaveBalanceMovement>();
 }
 
 public sealed class AdvisorAssignment
@@ -107,6 +109,37 @@ public sealed class ProgramSetting
     public string Value { get; set; } = string.Empty;
     public DateOnly EffectiveFrom { get; set; }
     public DateOnly? EffectiveUntil { get; set; }
+}
+
+public sealed class LeaveRequest
+{
+    public Guid Id { get; set; }
+    public Guid ProgramParticipationId { get; set; }
+    public ProgramParticipation ProgramParticipation { get; set; } = null!;
+    public DateOnly Date { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string Status { get; set; } = "Pending";
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? DecidedByUserId { get; set; }
+    public AppUser? DecidedByUser { get; set; }
+    public string? DecisionNote { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+// Pozitif açılış hakkı, negatif onaylı kullanım; bakiye bu hareketlerden türetilir.
+public sealed class LeaveBalanceMovement
+{
+    public Guid Id { get; set; }
+    public Guid ProgramParticipationId { get; set; }
+    public ProgramParticipation ProgramParticipation { get; set; } = null!;
+    public Guid? LeaveRequestId { get; set; }
+    public LeaveRequest? LeaveRequest { get; set; }
+    public int Days { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public DateTimeOffset OccurredAt { get; set; }
+    public Guid? ActorUserId { get; set; }
+    public AppUser? ActorUser { get; set; }
 }
 
 public sealed class AuditEvent

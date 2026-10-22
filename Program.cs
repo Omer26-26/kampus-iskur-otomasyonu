@@ -24,6 +24,7 @@ builder.Services.AddSingleton<ICourseScheduleProvider, DemoSumobCourseSchedulePr
 builder.Services.AddScoped<DemoScheduleService>();
 builder.Services.AddScoped<WorkPlanPolicyProvider>();
 builder.Services.AddScoped<MonthlyPlanWorkflow>();
+builder.Services.AddScoped<LeaveService>();
 builder.Services.Configure<IskurOtomasyonu.Models.PaymentSettings>(builder.Configuration.GetSection("Payments"));
 builder.Services.AddScoped<PaymentEstimateService>();
 builder.Services.AddScoped<VizeStudentService>();
