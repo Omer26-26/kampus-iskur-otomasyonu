@@ -1,0 +1,274 @@
+@model IskurOtomasyonu.Models.ApplicationDetailViewModel
+@{
+    ViewData["Title"] = "Başvuru Detayı ve Durumu";
+    var app = Model.Application;
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <header class="su-page-heading"><span class="su-page-kicker">İŞKUR / BAŞVURU TAKİBİ</span><h1>Başvuru Durumu</h1><p class="text-muted">@app.FirstName @app.LastName · @app.StudentNo</p></header>
+            <!-- Back Button -->
+            <div class="mb-3">
+                <a asp-controller="Basvuru" asp-action="Sorgula" class="text-decoration-none text-muted small fw-semibold">
+                    <i class="bi bi-arrow-left"></i> Farklı Bir Başvuru Sorgula
+                </a>
+            </div>
+
+            <!-- Status Banner Card -->
+            <div class="modern-card p-4 p-md-5 mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+                    <div>
+                        <span class="text-muted small fw-semibold text-uppercase">BAŞVURU TAKİP KODU</span>
+                        <h3 class="fw-extrabold text-primary font-monospace mb-0">@app.TrackingCode</h3>
+                    </div>
+                    <div>
+                        @if (app.Status == "BEKLEMEDE")
+                        {
+                            <span class="badge badge-status-beklemede px-3 py-2 rounded-pill fs-6">
+                                 İnceleme Bekliyor
+                            </span>
+                        }
+                        else if (app.Status == "ONAYLANDI")
+                        {
+                            <span class="badge badge-status-onaylandi px-3 py-2 rounded-pill fs-6">
+                                 Başvuru Onaylandı
+                            </span>
+                        }
+                        else if (app.Status == "EKSIK_BELGE")
+                        {
+                            <span class="badge badge-status-eksik_belge px-3 py-2 rounded-pill fs-6">
+                                 Eksik Belge Talebi
+                            </span>
+                        }
+                        else if (app.Status == "REDDEDILDI")
+                        {
+                            <span class="badge badge-status-reddedildi px-3 py-2 rounded-pill fs-6">
+                                 Başvuru Reddedildi
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <!-- Admin Note (If Exists) -->
+                @if (!string.IsNullOrWhiteSpace(app.AdminNotes))
+                {
+                    <div class="p-3 rounded-3 mb-4 @(app.Status == "EKSIK_BELGE" ? "warning-callout" : "info-callout")">
+                        <div class="fw-bold text-dark mb-1"> Komisyon / Yetkili Notu:</div>
+                        <div class="text-secondary small">@app.AdminNotes</div>
+                    </div>
+                }
+
+                <!-- Unit Assignment & Work Details (If Approved) -->
+                @if (app.Status == "ONAYLANDI" && !string.IsNullOrWhiteSpace(app.AssignedUnitName))
+                {
+                    <div class="card border-0 rounded-4 shadow-sm mb-4 overflow-hidden" style="background: linear-gradient(135deg, #0b2545 0%, #134074 100%); color: white;">
+                        <div class="p-4 p-md-5">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <div class="bg-warning text-dark p-3 rounded-circle fs-3 shadow">
+                                    
+                                </div>
+                                <div>
+                                    <span class="badge bg-warning text-dark fw-bold px-3 py-1 rounded-pill mb-1">GÖREVLENDİRME TAMAMLANDI</span>
+                                    <h4 class="fw-bold mb-0 text-white">Çalışma Yeri ve Görev Bilgileriniz</h4>
+                                </div>
+                            </div>
+                            <p class="text-white-50 small mb-4">
+                                Selçuk Üniversitesi İŞKUR Gençlik Programı asil hak sahipliğiniz kapsamında çalışma biriminiz ve danışman sorumlunuz belirlenmiştir.
+                            </p>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1); backdrop-filter: blur(5px);">
+                                        <div class="text-warning small fw-bold mb-1"> Görevlendirildiğiniz Birim:</div>
+                                        <div class="fs-5 fw-bold text-white">@app.AssignedUnitName</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1); backdrop-filter: blur(5px);">
+                                        <div class="text-warning small fw-bold mb-1"> İşe Başlama Tarihi:</div>
+                                        <div class="fs-5 fw-bold text-white">
+                                            @(app.WorkStartDate.HasValue ? app.WorkStartDate.Value.ToString("dd MMMM yyyy") : "Belirtilen tarihte")
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(app.AssignmentNotes))
+                            {
+                                <div class="mt-3 p-3 rounded-3" style="background: rgba(224, 169, 38, 0.15); border: 1px dashed rgba(224, 169, 38, 0.4);">
+                                    <div class="small fw-bold text-warning mb-1"> Görevlendirme Talimatı / Açıklama:</div>
+                                    <div class="small text-white">@app.AssignmentNotes</div>
+                                </div>
+                            }
+
+                            <div class="mt-4 pt-3 border-top border-white-50 d-flex align-items-center gap-2 small text-white-50">
+                                
+                                SGK 4/a işe giriş bildirge işlemleriniz Üniversitemiz Personel Daire Başkanlığı tarafından yürütülmektedir.
+                            </div>
+                        </div>
+                    </div>
+                }
+                else if (app.Status == "ONAYLANDI")
+                {
+                    <div class="alert alert-success rounded-4 p-4 mb-4 border-success-subtle shadow-sm">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="fs-1 text-success"></div>
+                            <div>
+                                <h5 class="fw-bold text-success mb-1">Evraklarınız Başarıyla Onaylandı!</h5>
+                                <p class="small text-muted mb-0">
+                                    Tüm belgeleriniz komisyon tarafından incelenip onaylanmıştır. Üniversite birim görevlendirmeniz ve çalışma yeriniz kontenjan planlaması doğrultusunda en kısa sürede sisteme yansıtılacaktır. Lütfen bu sayfayı düzenli kontrol ediniz.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- Missing Document Quick Upload Box -->
+                @if (app.Status == "EKSIK_BELGE")
+                {
+                    <div class="card border-warning bg-warning-subtle bg-opacity-25 p-4 rounded-4 mb-4">
+                        <h5 class="fw-bold text-dark mb-2"> Eksik Belgeyi Sisteme Yükleyin</h5>
+                        <p class="small text-secondary mb-3">
+                            Yetkili komisyon tarafından belirtilen eksik veya güncellenmesi gereken belgenizi buradan seçerek doğrudan sisteme ekleyebilirsiniz.
+                        </p>
+
+                        <form asp-controller="Basvuru" asp-action="UploadMissingDocument" method="post" enctype="multipart/form-data" class="row g-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="ApplicationId" value="@app.Id" />
+                            <input type="hidden" name="TrackingCode" value="@app.TrackingCode" />
+
+                            <div class="col-md-5">
+                                <label class="form-label small fw-bold">Belge Türü</label>
+                                <select name="DocumentCategory" class="form-select form-select-sm" required>
+                                    <option value="">Belge Türünü Seçiniz...</option>
+                                    <option value="ogrenci_belgesi">Öğrenci Belgesi</option>
+                                    <option value="kimlik_fotokopisi">Kimlik Fotokopisi</option>
+                                    <option value="adli_sicil">Adli Sicil Belgesi</option>
+                                    <option value="iban_belgesi">IBAN Belgesi / Dekont</option>
+                                    <option value="yerlesim_yeri">Yerleşim Yeri Belgesi</option>
+                                    <option value="sgk_dokumu">SGK Tescil ve Hizmet Dökümü</option>
+                                    <option value="hane_gelir_beyani">Hane Gelir Beyanı (Maaş Bordrosu)</option>
+                                    <option value="saglik_raporu">Sağlık Raporu</option>
+                                    <option value="taahhutname">Katılımcı Taahhütnamesi (Islak İmzalı)</option>
+                                    <option value="diger">Diğer Ek Belge</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label small fw-bold">Yüklenecek Dosya (PDF/JPG/PNG)</label>
+                                <input type="file" name="File" class="form-control form-control-sm" required accept=".pdf,.jpg,.jpeg,.png" />
+                            </div>
+
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">
+                                     Yükle
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                }
+
+                <!-- Student & Application Details Grid -->
+                <div class="row g-4 mb-4">
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-3 h-100">
+                            <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Öğrenci Bilgileri</h6>
+                            <div class="row g-2 small">
+                                <div class="col-5 text-muted">Ad Soyad:</div>
+                                <div class="col-7 fw-bold text-dark">@app.FirstName @app.LastName</div>
+
+                                <div class="col-5 text-muted">T.C. Kimlik No:</div>
+                                <div class="col-7 font-monospace">@app.TcNo</div>
+
+                                <div class="col-5 text-muted">Öğrenci No:</div>
+                                <div class="col-7">@app.StudentNo</div>
+
+                                <div class="col-5 text-muted">Fakülte:</div>
+                                <div class="col-7">@app.Faculty</div>
+
+                                <div class="col-5 text-muted">Bölüm:</div>
+                                <div class="col-7">@app.Department</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded-3 h-100">
+                            <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Başvuru Bilgileri</h6>
+                            <div class="row g-2 small">
+                                <div class="col-5 text-muted">Başvuru Türü:</div>
+                                <div class="col-7">
+                                    @if (app.ApplicationType == "YURTTA_KALAN")
+                                    {
+                                        <span class="badge bg-primary">Yurtta Kalan Öğrenci</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-teal" style="background-color: #0d9488;">Yurtta Kalmayan (Hane Geliri Sınırı)</span>
+                                    }
+                                </div>
+
+                                <div class="col-5 text-muted">Telefon:</div>
+                                <div class="col-7">@app.Phone</div>
+
+                                <div class="col-5 text-muted">E-Posta:</div>
+                                <div class="col-7">@app.Email</div>
+
+                                <div class="col-5 text-muted">IBAN:</div>
+                                <div class="col-7 font-monospace small">@app.Iban</div>
+
+                                <div class="col-5 text-muted">Başvuru Tarihi:</div>
+                                <div class="col-7">@app.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Uploaded Documents Table -->
+                <h6 class="fw-bold text-dark mb-3"> Sisteme Yüklenen Belgeler (@Model.Documents.Count Adet)</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle border rounded">
+                        <thead class="table-light small">
+                            <tr>
+                                <th>#</th>
+                                <th>Belge Adı</th>
+                                <th>Dosya Adı</th>
+                                <th>Boyut</th>
+                                <th>Yüklenme Tarihi</th>
+                                <th class="text-end">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody class="small">
+                            @if (Model.Documents.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-3">Henüz yüklenmiş belge bulunmuyor.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                int idx = 1;
+                                foreach (var doc in Model.Documents)
+                                {
+                                    <tr>
+                                        <td>@idx++</td>
+                                        <td class="fw-semibold">@doc.DocumentName</td>
+                                        <td class="text-muted text-truncate" style="max-width: 200px;">@doc.FileName</td>
+                                        <td>@(doc.FileSize > 0 ? $"{Math.Round((double)doc.FileSize / 1024)} KB" : "-")</td>
+                                        <td>@doc.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td class="text-end">
+                                            <a href="@doc.FilePath" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill">
+                                                <i class="bi bi-eye me-1"></i> Görüntüle
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,18 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Models
+@{var staff=(List<StaffOption>)ViewBag.Staff;var activeAdvisors=(HashSet<Guid>)ViewBag.ActiveAdvisorIds;}
+@if(!Model.Students.Any()){<div class="program-empty"><h2>Atama için katılım kaydı bulunamadı</h2><p>Yetki alanınızı ve kayıt filtrelerini kontrol edin. Katılımı henüz başlamayan öğrenciler atama listesine dahil edilmez.</p></div>}
+@foreach(var period in Model.Students.OrderByDescending(p=>p.Start)){
+    var candidates=staff.Where(s=>activeAdvisors.Contains(s.Id)&&s.Faculty==period.Student.Faculty&&s.Department==period.Student.Department).ToList();
+    var history=Model.Assignments.Where(a=>a.ParticipationId==period.Id).OrderByDescending(a=>a.From).ToList();
+    <section class="product-panel product-assignment" data-participation-id="@period.Id">
+        <div class="product-panel-heading"><div><h2>@period.Student.Name</h2><p>@period.Student.StudentNo · @period.Student.Department</p></div><span class="product-status">@period.Start.ToString("dd.MM.yyyy") – @(period.End?.ToString("dd.MM.yyyy")??"Devam ediyor")</span></div>
+        <div class="product-grid"><div><dl class="program-profile-grid"><div><dt>Güncel danışman</dt><dd>@(staff.FirstOrDefault(s=>s.Id==period.AdvisorId)?.Name??"Atanmadı")</dd></div><div><dt>Çalışma birimi</dt><dd>@period.Unit</dd></div></dl>
+        @if(Model.Role=="HEAD"){
+            @if(candidates.Any()){<form asp-action="Assign" method="post"><input type="hidden" name="id" value="@period.Id"/><label>Yeni danışman<select name="advisor" class="form-select" required><option value="">Danışman seçiniz</option>@foreach(var advisor in candidates){<option value="@advisor.Id" selected="@(period.AdvisorId==advisor.Id)">@advisor.Name</option>}</select></label><button class="btn btn-primary">Danışmanı kaydet</button></form><p class="product-help">Atama, aynı fakülte ve bölümdeki aktif danışmanlarla sınırlıdır. Önceki atama geçmişi korunur.</p>}else{<div class="product-notice">Bu bölümde atanabilecek aktif danışman bulunmuyor. Personel kaydının yetkili birim tarafından tanımlanması gerekir.</div>}
+        }else{<div class="product-notice">Danışman atamasını bölüm başkanı yapar. Bu ekranda kapsamınızdaki güncel ve geçmiş atamaları görüntüleyebilirsiniz.</div>}
+        </div><div><h3 class="product-subtitle">Atama geçmişi</h3>
+        @if(!history.Any()){<p class="product-help">Henüz danışman atama hareketi bulunmuyor.</p>}else{<div class="table-responsive"><table class="table product-table"><thead><tr><th>Danışman</th><th>Başlangıç</th><th>Bitiş</th></tr></thead><tbody>@foreach(var item in history){<tr><td>@(staff.FirstOrDefault(s=>s.Id==item.AdvisorId)?.Name??"Geçmiş personel")</td><td>@item.From.ToString("dd.MM.yyyy")</td><td>@(item.Until?.ToString("dd.MM.yyyy")??"Güncel")</td></tr>}</tbody></table></div>}
+        </div></div>
+    </section>
+}

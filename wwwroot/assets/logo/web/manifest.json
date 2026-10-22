@@ -1,0 +1,13 @@
+{
+  "breakpoints": { "xs": 575, "sm": 767, "md": 1023, "lg": 1199, "xl": 1399 },
+  "logos": {
+    "homepage": {
+      "normal": { "default": "/img/selcuk_logo_tr.png", "xs": "/img/selcuk_logo_tr_small.png", "sm": "/img/selcuk_logo_tr_small.png", "md": "/img/selcuk_logo_tr_small.png" },
+      "fixed": { "default": "/img/selcuk_logo_tr.png", "xs": "/img/selcuk_logo_tr_small.png", "sm": "/img/selcuk_logo_tr_small.png", "md": "/img/selcuk_logo_tr_small.png" }
+    },
+    "default": {
+      "normal": { "default": "/img/selcuk_logo_tr.png" },
+      "fixed": { "default": "/img/selcuk_logo_tr.png" }
+    }
+  }
+}

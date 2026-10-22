@@ -1,0 +1,18 @@
+# Hocaya paylaşılacak yayın ortamı
+
+Yerel çözüm bu Windows bilgisayarda çalışır. `localhost` her cihazın kendi bilgisayarıdır; hocanın cihazında sizin uygulamanıza ulaşmaz. Başka bir cihaz için sunucu, ağ adresi, TLS, DNS ve güvenli uygulama hesabı gerekir. Bu çalışma sunucu satın almadı, ücretli servis açmadı veya Supabase CLI geliştirme servislerini internete açmadı.
+
+20 Ekim 2026 itibarıyla doğrulanan koşullar: Supabase Free aktif proje sınırı Owner/Admin olunan organizasyonlar arasında toplam ikidir; paused projeler sayılmaz. Kurulu SQL Server **Standard Developer** sürümü geliştirme/test içindir. Üretimde uygun sürüm/lisans gerekir; Express ücretsiz bir seçenektir, kaynak sınırları değerlendirilmelidir. [Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase), [Microsoft sürümleri](https://learn.microsoft.com/en-us/sql/sql-server/editions-and-components-of-sql-server-2025?view=sql-server-ver17)
+
+| Seçenek | Mevcut kod değişikliği | İşletim yükü | Maliyet koşulu |
+|---|---|---|---|
+| Mevcut ASP.NET + SQL Server Express / uygun lisanslı SQL Server | En düşük; yeni SQL adapteri ve mevcut program modülleri birlikte kullanılabilir | Uygulama servisi, SQL, özel dosya deposu, TLS, yedekler, güncellemeler | Express için ayrı DB lisansı gerekmeyebilir; sunucu, disk, trafik, yedek ve alan adı maliyeti sağlayıcı/kuruma bağlı. Kurulu Developer sürümü üretim seçeneği sayılmaz. |
+| Kendi sunucunda Supabase + mevcut ASP.NET | Eski REST adapterine yakın; fakat program modülü hâlâ SQL Server'a bağlı. Tek PostgreSQL hedefi istenirse EF/migration taşıması gerekir | Docker Compose, Postgres, API gateway, seçilen Auth/Storage bileşenleri, uygulama ve yedeklerin bakımı | Yönetilen bulut proje kotasına bağlı değildir; VM/RAM/disk/trafik ve işletim maliyeti vardır. Supabase'i kendin işletmek sunucuyu ücretsiz yapmaz. |
+| Standart PostgreSQL + mevcut ASP.NET | SQL Server provider/default/migration portu ve test tekrarı gerekir; bağlantı URL'si değişikliği yeterli olmaz | Uygulama, PostgreSQL, özel dosya deposu, TLS/yedekler. Kullanılmayan Auth/Realtime/Edge kurulmasına gerek yok | PostgreSQL lisans maliyeti olmadan kullanılabilir; barındırma ve bakım maliyeti ayrıca hesaplanır. |
+| Supabase Free bulutunu kullanıcı tarafından yeniden açma | Eski adapter için küçük; tüm yeni SQL program tablolarını otomatik buluta taşımaz | Yönetilen servisler işletim yükünü azaltır; kendi ASP.NET/SQL yayını yine çözülür | Ücretsiz plan kotaları ve duraklatma koşulları vardır; süreklilik/gelecek fiyat garantisi verilmez. |
+
+**Bu kod için ilk yayın adayı**, kurumun varsa mevcut ASP.NET/SQL barındırması; yoksa kapasiteye uygun SQL Express ve mevcut backend'dir. Bu bir satın alma tavsiyesi veya sabit ücret teklifi değildir. Kaynak ihtiyacı, kullanıcı sayısı, kurumun veriyi tutma koşulları ve yedekleme hedefleri netleşince teklif karşılaştırılmalıdır.
+
+Yayın öncesinde kurum hesabıyla personel rolleri tanımlanır, tatil/idari kurallar kesinleştirilir, ayrı kabul veritabanında dört rol ve telefon QR testi yapılır. Uygulama özel servis hesabıyla çalışır; SQL portu ve yönetim ekranları genel internete açılmaz. Reverse proxy/uygulama TLS'i ve kalıcı DataProtection anahtarları yapılandırılır. Tek sunucudan fazlası için dağıtık oturum ve eski dosya depolarının eşzamanlılık tasarımı gerekir. App_Data ve SQL yedekleri birlikte geri yükleme provasında denetlenir.
+
+Kendi Supabase kurulumunda üretim Docker Compose ve HTTPS reverse proxy yönergesi izlenmelidir; CLI geliştirme yığını doğrudan yayın olarak kullanılmaz. [Supabase self-hosting](https://supabase.com/docs/guides/self-hosting)

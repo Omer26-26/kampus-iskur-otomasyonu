@@ -1,0 +1,6 @@
+@model IskurOtomasyonu.Models.ApplicationSubmitViewModel
+@{ ViewData["Title"] = "Kayıt İşlemleri / Evrak Yükleme"; }
+<div class="container">
+    <header class="su-page-heading"><span class="su-page-kicker">İŞKUR / ÖĞRENCİ İŞLEMLERİ</span><h1>Kayıt İşlemleri</h1><p class="text-muted">Bilgilerinizi kontrol edin ve evraklarınızı tamamlayın.</p></header>
+    @await Html.PartialAsync("_EvrakForm", Model)
+</div>

@@ -1,0 +1,61 @@
+@{
+    ViewData["Title"] = "Başvurunuz Alındı";
+    var trackingCode = ViewBag.TrackingCode as string ?? "";
+    var studentName = ViewBag.StudentName as string ?? "Öğrenci";
+    var appType = ViewBag.ApplicationType as string ?? "YURTTA_KALAN";
+}
+
+<div class="container su-form-page">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="modern-card p-4 p-md-5 text-center shadow-lg border-success-subtle">
+                
+
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold mb-3">
+                    İŞKUR Gençlik Programı Başvurusu Başarılı
+                </span>
+
+                <h1>Evraklarınız Alındı</h1>
+                <p class="text-muted lead mb-4">
+                    Sayın <strong>@studentName</strong>, evraklarınız İŞKUR Gençlik Koordinatörlüğü onay komisyonuna iletilmiştir.
+                </p>
+
+                <!-- Tracking Code Card -->
+                <div class="p-4 bg-light rounded-4 border border-2 border-primary-subtle max-w-500 mx-auto mb-4">
+                    <div class="text-muted small fw-semibold text-uppercase mb-1">BAŞVURU TAKİP KODUNUZ</div>
+                    <div class="display-6 fw-extrabold text-primary font-monospace tracking-wide mb-3" id="trackingCodeText">
+                        @trackingCode
+                    </div>
+                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="copyToClipboard('@trackingCode', this)">
+                        <i class="bi bi-clipboard me-1"></i> Takip Kodunu Kopyala
+                    </button>
+                    <div class="form-text small text-danger mt-2">
+                         Lütfen bu takip kodunu not ediniz! Başvuru durumunuzu bu kod ile sorgulayacaksınız.
+                    </div>
+                </div>
+
+                <!-- Next steps info -->
+                <div class="text-start bg-body-tertiary p-4 rounded-4 mb-4 small">
+                    <h6 class="fw-bold text-dark mb-2"> Bundan Sonraki Süreç:</h6>
+                    <ul class="mb-0 text-secondary ps-3">
+                        <li class="mb-1">Belgeleriniz komisyon tarafından e-Devlet barkodları ve taahhütname ıslak imzaları yönünden incelenecektir.</li>
+                        <li class="mb-1">Eksik veya okunaksız bir belge tespit edilirse sistem üzerinden "Eksik Belge" uyarısı verilecek ve yeni belge yükleme hakkı tanınacaktır.</li>
+                        <li>Sonuçları <strong>Başvuru Sorgula</strong> sayfasından takip edebilirsiniz.</li>
+                    </ul>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-center gap-3">
+                    <a asp-controller="Basvuru" asp-action="Sorgula" class="btn btn-primary px-4 py-2 rounded-pill fw-semibold">
+                         Başvuru Durumunu Sorgula
+                    </a>
+                    <a asp-controller="Kayit" asp-action="Index" class="btn btn-outline-secondary px-4 py-2 rounded-pill fw-semibold">
+                         Kayıt İşlemleri
+                    </a>
+                    <button class="btn btn-outline-dark px-4 py-2 rounded-pill fw-semibold" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i> Bu Sayfayı Yazdır
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

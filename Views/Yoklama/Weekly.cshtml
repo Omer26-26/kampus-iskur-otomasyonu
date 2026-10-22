@@ -1,0 +1,58 @@
+@model IskurOtomasyonu.Models.AttendancePage
+@using IskurOtomasyonu.Services
+@using System.Globalization
+@{
+    ViewData["Title"] = "Yoklama ve Puantaj";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+}
+<link rel="stylesheet" href="~/css/attendance.css" asp-append-version="true" />
+<div class="container-fluid px-lg-5 py-5 attendance-page">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><span class="text-secondary small">İŞKUR GENÇLİK PROGRAMI</span><h1 class="fw-bold mt-2">Çalışma Günleri</h1><a asp-action="Index" class="btn btn-outline-primary my-2">Aylık puantaja dön</a><p class="text-secondary mb-0">Çalışma günleri, zorunlu eğitimler ve izinler tek çizelgede.</p></div>
+    @if (Model.IsAdmin) { <button class="btn btn-warning" data-bs-toggle="collapse" data-bs-target="#trainingForm">+ Eğitim ekle</button> }
+    </div>
+    @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+    @if (Model.IsAdmin) {
+    <div class="collapse mb-4" id="trainingForm"><form asp-action="Training" method="post" class="card card-body"><h2 class="h5">Zorunlu eğitim planla</h2><p class="small text-secondary">Eğitim, yetki alanınızdaki tüm katılımcılar için zorunludur. Eğitim günü haftalık üç gün hesabına dahildir.</p><input type="hidden" name="week" value="@Model.Week.ToString("yyyy-MM-dd")" /><div class="row g-3"><div class="col-md-7"><label for="trainingTitle" class="form-label">Eğitim</label><select id="trainingTitle" name="title" class="form-select">@foreach (var title in AttendanceService.Titles) { <option>@title</option> }</select></div><div class="col-md-3"><label for="trainingDate" class="form-label">Tarih</label><input id="trainingDate" name="date" type="date" required class="form-control" value="@Model.Week.ToString("yyyy-MM-dd")" /></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Eğitimi ekle</button></div></div></form></div>
+    }
+    @foreach (var request in Model.Data.WorkdayChanges.Where(r => r.State == "BEKLIYOR" && AttendanceService.Monday(r.Date) == Model.Week && Model.Members.Any(m => m.Id == r.MemberId))) { <div class="alert alert-warning"><strong>@request.Date.ToString("dd MMMM dddd", culture): Gün değişikliği gerekiyor.</strong><p class="mb-0">@request.Reason Bu günü seçiminizden kaldırıp aşağıdaki “Günleri düzenle” bölümünden uygun günleri kaydediniz.</p></div> }
+    <div class="card border-0 shadow-sm mb-4"><div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3"><div class="d-flex align-items-center gap-3"><a class="btn btn-outline-secondary" asp-action="Index" asp-route-plan="true" asp-route-week="@Model.Week.AddDays(-7).ToString("yyyy-MM-dd")" aria-label="Önceki hafta">←</a><strong>@Model.Week.ToString("dd MMMM", culture) – @Model.Week.AddDays(4).ToString("dd MMMM yyyy", culture)</strong><a class="btn btn-outline-secondary" asp-action="Index" asp-route-plan="true" asp-route-week="@Model.Week.AddDays(7).ToString("yyyy-MM-dd")" aria-label="Sonraki hafta">→</a></div><form method="get" class="d-flex gap-2"><input type="hidden" name="plan" value="true" /><input name="week" type="date" aria-label="Hafta seç" class="form-control" value="@Model.Week.ToString("yyyy-MM-dd")" /><button class="btn btn-primary">Göster</button></form></div></div>
+    <div class="d-flex flex-wrap gap-3 mb-3 small"><span class="attendance-key training">E · Eğitim</span><span class="attendance-key present">1 · Geldi</span><span class="attendance-key leave">İ · İzinli</span><span class="attendance-key absent">G · Gelmedi</span><span class="text-secondary align-self-center">Eğitim planı katılım onayı değildir; yoklama ayrıca kaydedilir.</span></div>
+    <div class="card border-0 shadow-sm"><div class="table-responsive"><table class="table attendance-table mb-0"><thead><tr><th>Katılımcı / İzin bakiyesi</th>@for (var i = 0; i < 5; i++) { var date = Model.Week.AddDays(i);
+<th>@date.ToString("dddd", culture)<small class="d-block text-secondary mt-1">@date.ToString("dd MMM", culture)</small></th> }<th>Haftalık plan</th></tr></thead><tbody>
+    @foreach (var member in Model.Members) {
+        var profile = Model.Data.Profiles.FirstOrDefault(p => p.MemberId == member.Id);
+        var days = AttendanceService.Days(profile, Model.Week);
+        var count = AttendanceService.Count(Model.Data, member, Model.Week);
+        var allowance = profile?.IsReserve == true ? 7 : 10;
+        var used = Model.Data.Entries.Count(e => e.MemberId == member.Id && e.Status == "İ");
+        <tr><td class="participant"><strong>@member.FirstName @member.LastName</strong><small class="d-block text-secondary">@member.StudentNo · @(profile?.IsReserve == true ? "Yedek" : "Asil")</small><small class="d-block mt-2">İzin: @(allowance - used) / @allowance gün kaldı</small></td>
+        @for (var i = 0; i < 5; i++) {
+            var date = Model.Week.AddDays(i);
+            var training = AttendanceService.Training(Model.Data, member, date);
+            var selected = AttendanceService.Planned(Model.Data, member, date);
+            var entry = Model.Data.Entries.FirstOrDefault(e => e.MemberId == member.Id && e.Date == date);
+            var cell = AttendanceService.Cell(Model.Data, member, date);
+            <td class="@(training ? "training-cell" : selected ? "work-cell" : "")">
+            @if (training) { <span class="badge text-bg-warning mb-2">E · Eğitim</span>@foreach (var t in Model.Data.Trainings.Where(t => t.Date == date && (t.Faculty == null || t.Faculty == member.Faculty))) { <small class="d-block mb-2">@t.Title</small> } }
+            else if (selected) { <small class="d-block text-secondary mb-2">Çalışma günü</small> }
+            @if (Model.IsAdmin && (selected || training || entry != null)) {
+                <form asp-action="Mark" method="post"><input type="hidden" name="memberId" value="@member.Id" /><input type="hidden" name="date" value="@date.ToString("yyyy-MM-dd")" /><input type="hidden" name="week" value="@Model.Week.ToString("yyyy-MM-dd")" /><label class="small d-block mb-2"><input type="checkbox" name="leaveReceived" value="true" /> İmzalı izin dilekçesi teslim alındı</label><select name="status" class="form-select form-select-sm" aria-label="@member.FirstName @date.ToString("dd MMMM", culture) yoklama"><option value="" selected="@(entry == null)">İşaretlenmedi</option><option value="@(training ? "E" : "1")" selected="@(entry?.Status == (training ? "E" : "1"))">@(training ? "E · Eğitime katıldı" : "1 · Geldi")</option><option value="İ" selected="@(entry?.Status == "İ")">İ · İzinli</option><option value="G" selected="@(entry?.Status == "G")">G · Gelmedi</option></select><button class="btn btn-sm btn-outline-primary mt-2 w-100">Kaydet</button></form>
+            } else { <span class="d-block">@(cell == "P" ? "Çalışma planlandı" : cell == "T" ? "Eğitim planlandı" : cell == "" ? "—" : cell)</span> }
+            </td>
+        }
+        <td class="plan-cell"><strong class="@(count > 3 ? "text-danger" : "text-success")">@count / 3 iş günü</strong>@if (count > 3) { <p class="small text-danger mt-2">Eğitim nedeniyle sınır aşıldı. Bu haftanın çalışma günlerini düzeltiniz.</p> }
+        <details class="mt-2"><summary>Günleri düzenle</summary><form asp-action="Plan" method="post" class="mt-3 workday-plan"><input type="hidden" name="memberId" value="@member.Id" /><input type="hidden" name="week" value="@Model.Week.ToString("yyyy-MM-dd")" />@for (var d = 1; d <= 5; d++) { <label class="d-block small mb-2"><input type="checkbox" name="days" value="@d" checked="@days.Contains(d)" /> @Model.Week.AddDays(d - 1).ToString("dddd", culture)</label> }<label class="d-block small mb-3"><input type="checkbox" name="recurring" value="true" /> Düzenli haftalık seçim olarak kaydet</label>@if (Model.IsAdmin) { <label class="d-block small mb-3"><input type="checkbox" name="isReserve" value="true" checked="@(profile?.IsReserve == true)" /> Yedekten katılan (7 gün izin)</label> }<button class="btn btn-sm btn-primary">Planı kaydet</button></form></details></td></tr>
+    }
+    @if (Model.Members.Count == 0) { <tr><td colspan="7" class="text-center text-secondary py-5">Yoklamaya uygun, kaydı onaylanmış aktif katılımcı bulunamadı.</td></tr> }
+    </tbody></table></div></div>
+    <p class="small text-secondary mt-3">Haftada en az 1, en fazla 3 iş günü seçilmelidir. Zorunlu eğitimler üç günlük sınıra dahildir. İzin hakkı tüm kayıtlı tarihler üzerinden hesaplanır. Asil: 10 iş günü · Yedek: 7 iş günü. Eğitim çakışmalarında “Düzenli haftalık seçim” kutusunu işaretlemeden yalnızca bu haftayı düzenleyebilirsiniz.</p>
+</div>
+
+
+
+
+
+
+<script src="~/js/workday-plan.js" asp-append-version="true"></script>
+

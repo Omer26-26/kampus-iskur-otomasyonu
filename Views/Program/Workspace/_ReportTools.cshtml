@@ -1,0 +1,8 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
+<details open id="program-reports"><summary>Çalışma ve izin raporları</summary><form asp-action="Report" method="get" class="d-flex gap-2 mb-3">
+@foreach(var key in new[]{"student","department","advisor","active","completed","programStart","programEnd","workDate","leaveState"}){<input type="hidden" name="@key" value="@Context.Request.Query[key]" />}
+<input type="hidden" name="year" value="@Model.Year"/><label>Rapor dönemi<select name="month" class="form-select"><option value="">Yılın tamamı</option><option value="@Model.Month">Seçili ay</option></select></label><label>En az saat<input name="minHours" type="number" min="0" step="0.25" class="form-control"/></label><label>Devam<select name="attendance" class="form-select"><option value="">Tümü</option><option value="Var">Devam kaydı var</option><option value="Yok">Devamsızlık var</option></select></label><label><input type="checkbox" name="risk" value="true"/> Sınır uyarısı / idari inceleme</label><button class="btn btn-primary">Raporu görüntüle</button><button class="btn btn-outline-primary" name="export" value="true">CSV indir</button></form></details>
+
+

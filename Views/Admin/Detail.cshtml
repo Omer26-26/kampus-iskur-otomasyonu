@@ -1,0 +1,377 @@
+@model IskurOtomasyonu.Models.ApplicationDetailViewModel
+@{
+    ViewData["Title"] = "Başvuru İnceleme & Belge Kontrolü";
+    var app = Model.Application;
+    var adminRole = ViewBag.AdminRole as string ?? "SUPER";
+    var adminFaculty = ViewBag.AdminFaculty as string ?? "ALL";
+}
+
+<div class="container py-4">
+    <header class="su-page-heading"><span class="su-page-kicker">İŞKUR / EVRAK İNCELEME</span><h1>@app.FirstName @app.LastName</h1><p class="text-muted">@app.StudentNo · @app.Faculty — Belgeleri inceleyin ve kayıt kararını verin.</p></header>
+    <!-- Top Action Bar -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill">
+                <i class="bi bi-arrow-left me-1"></i> Başvuru Listesine Dön
+            </a>
+        </div>
+        <div class="d-flex gap-2">
+            <!-- Full ZIP Download Button for Insurance / Archiving -->
+            <a asp-controller="Admin" asp-action="DownloadStudentZip" asp-route-id="@app.Id" class="btn btn-warning rounded-pill fw-bold shadow-sm text-dark">
+                 Tüm Belgeleri ZIP Olarak İndir (Sigorta Girişi & Arşiv)
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
+             @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
+             @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @{
+        var requirements = IskurOtomasyonu.Services.RegistrationService.Required(app.ApplicationType);
+        var missing = requirements.Where(r => !Model.Documents.Any(d => d.DocumentCategory == r.Key && d.FileSize > 0)).ToList();
+    }
+    <div class="card card-body mb-4">
+        <h2 class="h6">Kayıt İçin Gerekli Evraklar · @(requirements.Count - missing.Count) / @requirements.Count</h2>
+        <ul class="su-requirement-list">
+        @foreach (var requirement in requirements)
+        {
+            var present = !missing.Any(r => r.Key == requirement.Key);
+            <li><span>@requirement.Value</span><span class="badge @(present ? "bg-success" : "bg-warning text-dark")">@(present ? "Yüklendi" : "Eksik")</span></li>
+        }
+        </ul>
+        @if (missing.Count > 0) { <p class="text-danger small mt-3 mb-0">Eksik evraklar tamamlanmadan bu kayıt onaylanamaz.</p> }
+        <a asp-controller="Uyeler" asp-action="Index" asp-route-state="TAMAMLANMADI" class="mt-3">Kaydı Tamamlanmayan Öğrencileri Göster</a>
+    </div>
+    <div class="row g-4">
+        <!-- Sol Kolon: Başvuru Bilgileri ve Belgeler -->
+        <div class="col-lg-8">
+            <!-- Student Header Card -->
+            <div class="modern-card p-4 mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-3">
+                    <div>
+                        <span class="badge bg-secondary text-white font-monospace small mb-1">Takip Kodu: @app.TrackingCode</span>
+                        <h3 class="fw-bold text-dark mb-0">@app.FirstName @app.LastName</h3>
+                        <div class="text-muted small">T.C. Kimlik: <strong>@app.TcNo</strong> | Öğrenci No: <strong>@app.StudentNo</strong></div>
+                    </div>
+                    <div>
+                        @if (app.Status == "BEKLEMEDE")
+                        {
+                            <span class="badge badge-status-beklemede px-3 py-2 rounded-pill fs-6">İnceleme Bekliyor</span>
+                        }
+                        else if (app.Status == "ONAYLANDI")
+                        {
+                            <span class="badge badge-status-onaylandi px-3 py-2 rounded-pill fs-6">Onaylandı</span>
+                        }
+                        else if (app.Status == "EKSIK_BELGE")
+                        {
+                            <span class="badge badge-status-eksik_belge px-3 py-2 rounded-pill fs-6">Eksik Belge Talebi</span>
+                        }
+                        else if (app.Status == "REDDEDILDI")
+                        {
+                            <span class="badge badge-status-reddedildi px-3 py-2 rounded-pill fs-6">Reddedildi</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="row g-3 small">
+                    <div class="col-sm-6">
+                        <div class="text-muted">Fakülte:</div>
+                        <div class="fw-semibold text-dark">@app.Faculty</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Bölüm / Program:</div>
+                        <div class="fw-semibold text-dark">@app.Department</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">İletişim Telefonu:</div>
+                        <div class="fw-semibold text-dark">📞 @app.Phone</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">E-Posta:</div>
+                        <div class="fw-semibold text-dark">✉️ @app.Email</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Banka IBAN:</div>
+                        <div class="fw-bold font-monospace text-primary">💳 @app.Iban</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Başvuru Kategorisi:</div>
+                        <div>
+                            @if (app.ApplicationType == "YURTTA_KALAN")
+                            {
+                                <span class="badge bg-primary">Yurtta Kalan Öğrenci</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-teal" style="background-color: #0d9488;">Yurtta Kalmayan (Hane Geliri Sınırı)</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-muted">Sisteme Yüklenme Tarihi:</div>
+                        <div class="text-secondary">@app.CreatedAt.ToString("dd MMMM yyyy, HH:mm:ss")</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Documents Table Card -->
+            <div class="modern-card p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="fw-bold text-dark mb-0">
+                         İbraz Edilen Resmi Evraklar (@Model.Documents.Count)
+                    </h5>
+                    <a asp-action="DownloadStudentZip" asp-route-id="@app.Id" class="btn btn-sm btn-outline-warning text-dark fw-bold rounded-pill">
+                         Tümünü İndir
+                    </a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle border rounded">
+                        <thead class="table-light small">
+                            <tr>
+                                <th>#</th>
+                                <th>Belge Başlığı</th>
+                                <th>Dosya Adı</th>
+                                <th>Boyut</th>
+                                <th class="text-end">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody class="small">
+                            @if (Model.Documents.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">Yüklenmiş belge bulunmuyor.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                int idx = 1;
+                                foreach (var doc in Model.Documents)
+                                {
+                                    <tr>
+                                        <td>@idx++</td>
+                                        <td class="fw-semibold text-dark">
+                                             @doc.DocumentName
+                                        </td>
+                                        <td class="text-muted text-truncate" style="max-width: 180px;">@doc.FileName</td>
+                                        <td>@(doc.FileSize > 0 ? $"{Math.Round((double)doc.FileSize / 1024)} KB" : "-")</td>
+                                        <td class="text-end">
+                                            <div class="btn-group btn-group-sm">
+                                                <a asp-action="DownloadDocument" asp-route-docId="@doc.Id" class="btn btn-primary rounded-pill px-3">
+                                                    <i class="bi bi-download me-1"></i> İndir
+                                                </a>
+                                                <a href="@doc.FilePath" target="_blank" class="btn btn-outline-secondary rounded-pill px-2 ms-1" title="Yeni Sekmede Aç">
+                                                    <i class="bi bi-box-arrow-up-right"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3 p-3 bg-light rounded-3 border small text-muted">
+                    
+                    <strong>Sigorta Notu:</strong> Yukarıdaki "Tüm Belgeleri ZIP Olarak İndir" butonuna tıkladığınızda, SGK 4/a girişinde ve özlük dosyasında kullanılmak üzere öğrencinin kimlik ve iletişim özetini içeren metin belgesi ile tüm dijital evraklar tek bir arşivde cihazınıza iner.
+                </div>
+            </div>
+
+            <!-- Birim Görevlendirme ve Danışman Ataması Kartı -->
+            <div class="modern-card p-4 mt-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-3">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-1">
+                             Üniversite Birim Görevlendirmesi & Danışman
+                        </h5>
+                        <div class="text-muted small">Öğrencinin İŞKUR Gençlik Programı kapsamında çalışacağı birim ve danışman sorumlusu.</div>
+                    </div>
+                    @if (app.AssignedUnitId.HasValue && Model.AssignedUnit != null)
+                    {
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
+                             Görevlendirildi
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary-subtle text-secondary border px-3 py-2 rounded-pill fw-bold">
+                             Görev Yeri Bekleniyor
+                        </span>
+                    }
+                </div>
+
+                @if (app.AssignedUnitId.HasValue && Model.AssignedUnit != null)
+                {
+                    <div class="bg-success-subtle bg-opacity-25 border border-success-subtle rounded-4 p-4 mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                            <div>
+                                <span class="badge bg-primary font-monospace mb-1">@Model.AssignedUnit.Code</span>
+                                <h4 class="fw-bold text-dark mb-0">@Model.AssignedUnit.Name</h4>
+                                <div class="text-muted small mt-1">
+                                    <strong>Çalışma Lokasyonu:</strong> @Model.AssignedUnit.WorkLocation
+                                </div>
+                            </div>
+                            <form asp-controller="Admin" asp-action="RemoveAssignment" method="post" onsubmit="return confirm('Öğrencinin bu birimdeki görevlendirmesini kaldırmak istediğinize emin misiniz?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="applicationId" value="@app.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill">
+                                     Görevi Kaldır
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="row g-3 small">
+                            <div class="col-md-6">
+                                <div class="p-3 bg-white rounded-3 border">
+                                    <div class="fw-bold text-primary mb-1"> Birim Sorumlusu / Danışman:</div>
+                                    <div class="fw-bold text-dark fs-6">@Model.AssignedUnit.SupervisorName</div>
+                                    <div class="text-muted">@Model.AssignedUnit.SupervisorTitle</div>
+                                    <div class="mt-2 text-muted">
+                                        <div>@Model.AssignedUnit.SupervisorPhone</div>
+                                        <div>@Model.AssignedUnit.SupervisorEmail</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="p-3 bg-white rounded-3 border h-100">
+                                    <div class="fw-bold text-primary mb-1"> İşe Başlama & Görev Detayı:</div>
+                                    <div><strong>Başlama Tarihi:</strong> @(app.WorkStartDate.HasValue ? app.WorkStartDate.Value.ToString("dd.MM.yyyy") : "Belirtilmedi")</div>
+                                    <div class="mt-1"><strong>Atama Tarihi:</strong> @(app.AssignmentDate.HasValue ? app.AssignmentDate.Value.ToString("dd.MM.yyyy HH:mm") : "-")</div>
+                                    @if (!string.IsNullOrWhiteSpace(app.AssignmentNotes))
+                                    {
+                                        <div class="mt-2 p-2 bg-light rounded text-secondary">
+                                            <strong>Not:</strong> @app.AssignmentNotes
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @if (app.Status == "ONAYLANDI")
+                    {
+                        <div class="p-3 bg-light rounded-3 mb-3 border">
+                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-arrow-right-circle-fill text-primary me-1"></i> Birim Seçimi ve Görevlendirme Yap</h6>
+                            <p class="small text-muted mb-3">
+                                Öğrenci asil olarak onaylanmıştır. Çalışacağı üniversite birimini seçerek görev emrini oluşturabilirsiniz.
+                            </p>
+
+                            <form asp-controller="Admin" asp-action="AssignStudent" method="post" class="row g-3">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="ApplicationId" value="@app.Id" />
+
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-bold">Görevlendirilecek Birim</label>
+                                    <select name="UnitId" class="form-select" required>
+                                        <option value="">Lütfen Birim Seçiniz...</option>
+                                        @foreach (var u in Model.AvailableUnits)
+                                        {
+                                            var freeSpots = u.TotalQuota - u.AssignedCount;
+                                            var isFull = freeSpots <= 0;
+                                            <option value="@u.Id" disabled="@isFull">
+                                                [@u.Code] @u.Name (@(isFull ? "KONTENJAN DOLU" : $"Kalan Kontenjan: {freeSpots}")) - (@u.FacultyScope)
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">İşe Başlama Tarihi</label>
+                                    <input type="date" name="WorkStartDate" class="form-control" value="@DateTime.Today.AddDays(7).ToString("yyyy-MM-dd")" required />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Görevlendirme Notu / Açıklama</label>
+                                    <input type="text" name="Notes" class="form-control" placeholder="Örn: Hafta içi 09:00 - 17:00 mesai..." />
+                                </div>
+
+                                <div class="col-12 text-end">
+                                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                                         Birime Görevlendir
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="p-3 bg-light rounded-3 text-muted small border">
+                            
+                            Öğrencinin birim görevlendirmesini yapabilmek için öncelikle sağ panelden başvuru durumunu <strong>ONAYLANDI</strong> olarak güncellemeniz gerekmektedir.
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Sağ Kolon: Komisyon Kararı ve Durum Güncelleme Formu -->
+        <div class="col-lg-4">
+            <div class="modern-card p-4 sticky-top" style="top: 80px;">
+                <h5 class="fw-bold text-dark mb-3"><i class="bi bi-pencil-square me-1 text-primary"></i> Yetkili Kararı Ver</h5>
+
+                <form asp-controller="Admin" asp-action="UpdateStatus" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" value="@app.Id" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Başvuru Onay Durumu</label>
+                        <select name="Status" class="form-select">
+                            <option value="BEKLEMEDE" selected="@(app.Status == "BEKLEMEDE")">İnceleme Bekliyor</option>
+                            <option value="ONAYLANDI" selected="@(app.Status == "ONAYLANDI")">ONAYLA (Asil - Sigorta Girişi Yapılacak)</option>
+                            <option value="EKSIK_BELGE" selected="@(app.Status == "EKSIK_BELGE")">⚠️ Eksik Belge Talebi Yap</option>
+                            <option value="REDDEDILDI" selected="@(app.Status == "REDDEDILDI")">REDDET (Şartları Sağlamıyor)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Yetkili / Komisyon Notu</label>
+                        <textarea name="AdminNotes" rows="5" class="form-control small" placeholder="Öğrencinin durum sorgulamasında görebileceği notu veya eksik evrak açıklamasını yazınız...">@app.AdminNotes</textarea>
+                        <div class="form-text small text-muted">
+                            Bu alana yazacağınız gerekçe, öğrenci durumunu sorguladığında doğrudan karşısına çıkacaktır.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-pill shadow-sm">
+                         Kararı Kaydet ve Bildir
+                    </button>
+                </form>
+
+                <hr class="my-4" />
+
+                <!-- Student Quick Details for Insurance Entry -->
+                <div class="bg-light p-3 rounded-3 small">
+                    <div class="fw-bold text-dark mb-2"><i class="bi bi-clipboard2-data me-1"></i> Sigorta Hızlı Bilgileri</div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">T.C. Kimlik:</span>
+                        <span class="fw-bold font-monospace user-select-all">@app.TcNo</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Öğrenci No:</span>
+                        <span class="fw-bold font-monospace user-select-all">@app.StudentNo</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">IBAN:</span>
+                        <span class="fw-bold font-monospace user-select-all small">@app.Iban</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

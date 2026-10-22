@@ -1,174 +1,447 @@
+@using IskurOtomasyonu.Controllers
 @{
-    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
-    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
-    var appSection = ViewData["AppSection"]?.ToString() ?? "Student";
-    string Active(string targetController, string targetAction) =>
-        controller == targetController && action == targetAction ? "active" : string.Empty;
+    var staffSignedIn = LoginController.IsAdminLoggedIn(Context.Session);
+    var studentSignedIn = IskurController.IsStudentLoggedIn(Context.Session);
+    var signedIn = staffSignedIn || studentSignedIn;
+    var programPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Program";
+    var workspacePage = signedIn || new[] { "Admin", "Uyeler", "Kayit", "Basvuru", "Ayarlar", "Program" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString());
 }
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Kampüs İŞKUR öğrenci devam ve süreç takip sistemi" />
-    <title>@ViewData["Title"] · Kampüs İŞKUR</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <title>@ViewData["Title"] - İŞKUR Gençlik Programı Başvuru Portalı</title>
+    
+    <!-- Google Fonts: Montserrat (Selçuk Üniversitesi Kurumsal Yazı Tipi) & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5, Bootstrap Icons & Font Awesome 6 -->
+    <link rel="stylesheet" href="@Url.Content("~/lib/bootstrap/dist/css/bootstrap.min.css")" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    
+    <!-- Custom CSS -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/campus.css" asp-append-version="true" />
+    @if (workspacePage) { <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" /> }
+    @if (ViewContext.RouteData.Values["controller"]?.ToString() == "Program") { <link rel="stylesheet" href="~/css/program.css" asp-append-version="true" /> }
+    @if (programPage || signedIn) { <link rel="stylesheet" href="~/css/program-workspace.css" asp-append-version="true" /> }
+    @if (programPage) { <link rel="stylesheet" href="~/css/program-product.css" asp-append-version="true" /> }
 </head>
-<body>
-    <partial name="_IconSprite" />
-    <div class="app-shell">
-        <aside class="sidebar" id="appSidebar">
-            <div class="sidebar-brand">
-                <a asp-controller="Home" asp-action="Index" class="brand-link" aria-label="Kampüs İŞKUR ana sayfa">
-                    <span class="brand-mark">İK</span>
-                    <span class="brand-copy"><strong>Kampüs İŞKUR</strong><small>Süreç Takip Sistemi</small></span>
+<body class="d-flex flex-column min-vh-100 bg-light @(workspacePage ? "su-workspace-page" : "") @(programPage || signedIn ? "program-workspace" : "")">
+    <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+    <!-- Selçuk Üniversitesi Resmi Kurumsal Header & Navbar -->
+    <header class="su-official-header sticky-top">
+        <nav class="navbar navbar-expand-xl su-official-nav py-2" id="mainNavbarNav">
+            <div class="container-fluid px-lg-4">
+                <!-- Sol Taraf: Selçuk Üniversitesi Resmi Logo ve Kurumsal İsim -->
+                <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-1" asp-controller="@(signedIn ? "Program" : "Home")" asp-action="Index">
+                    <img src="~/img/selcuk_logo_tr.png" alt="Selçuk Üniversitesi" class="su-navbar-logo" />
+                    <div class="su-brand-divider-vertical d-none d-sm-block"></div>
+                    <div class="su-navbar-brand-labels d-none d-sm-flex flex-column">
+                        <span class="su-brand-title-main">İŞKUR GENÇLİK PROGRAMI</span>
+                        <span class="su-brand-subtitle-sub">TEKNOLOJİ FAKÜLTESİ · ÖĞRENCİ ÇALIŞMA VE TAKİP SİSTEMİ</span>
+                    </div>
                 </a>
-                <button class="icon-button sidebar-close d-lg-none" type="button" data-sidebar-close aria-label="Menüyü kapat">
-                    <svg class="icon"><use href="#i-close"></use></svg>
+
+                <!-- Mobil Menü Aç/Kapat Butonu -->
+                <button class="navbar-toggler su-mobile-toggler border-0 shadow-none px-2 py-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Menü">
+                    <span class="su-toggler-icon-bar"><i class="fa-solid fa-bars text-white fs-4"></i></span>
                 </button>
-            </div>
 
-            <div class="role-pill"><span class="role-dot"></span>@(appSection == "Coordinator" ? "Personel Paneli" : "Öğrenci Paneli")</div>
+                <!-- Menü Linkleri -->
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav ms-auto align-items-xl-center su-nav-list gap-xl-1 my-3 my-xl-0">
+                        @if(signedIn){
+                        <li class="nav-item workspace-user"><span class="workspace-user-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><span>@(studentSignedIn?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))<small>@(studentSignedIn?"Öğrenci oturumu":"Personel oturumu")</small></span><a asp-controller="@(studentSignedIn?"Iskur":"Login")" asp-action="Logout" class="workspace-logout" title="Çıkış yap"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a></li>
+                        }else{
+                        @if (!signedIn)
+                        {
+                        <li class="nav-item">
+                            <a class="nav-link su-nav-link" asp-controller="Home" asp-action="Index">
+                                <i class="fa-solid fa-house me-1 su-nav-icon"></i> ANA SAYFA
+                            </a>
+                        </li>
+                        }
 
-            <nav class="sidebar-nav" aria-label="Ana menü">
-                @if (appSection == "Coordinator")
-                {
-                    <span class="nav-caption">YÖNETİM</span>
-                    @if (User.IsInRole("Coordinator") || User.IsInRole("FacultySecretary") || User.IsInRole("DeanOffice") || User.IsInRole("FacultyAdministration")) {
-                    <a class="nav-link @Active("Coordinator", "Dashboard")" asp-controller="Coordinator" asp-action="Dashboard">
-                        <svg class="icon"><use href="#i-grid"></use></svg><span>Genel Bakış</span>
-                    </a>
-                    }
-                    <a class="nav-link @(action is "Students" or "StudentDetail" or "CreateStudent" or "EditStudent" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Students">
-                        <svg class="icon"><use href="#i-users"></use></svg><span>Öğrenciler</span>
-                    </a>
-                    @if (User.IsInRole("Coordinator") || User.IsInRole("FacultySecretary") || User.IsInRole("DeanOffice") || User.IsInRole("FacultyAdministration")) {
-                    <a class="nav-link" asp-controller="Coordinator" asp-action="Dashboard" asp-fragment="attendance-monitor">
-                        <svg class="icon"><use href="#i-clock"></use></svg><span>Devam İzleme</span><span class="nav-count warning">6</span>
-                    </a>
-                    <a class="nav-link @Active("Coordinator", "Approvals")" asp-controller="Coordinator" asp-action="Approvals">
-                        <svg class="icon"><use href="#i-check-square"></use></svg><span>Onay Bekleyenler</span>
-                    </a>
-                    <a class="nav-link @(action is "Applications" or "ApplicationDetail" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Applications">
-                        <svg class="icon"><use href="#i-file"></use></svg><span>Başvurular</span>
-                    </a>
-                    <a class="nav-link @Active("Coordinator", "Leaves")" asp-controller="Coordinator" asp-action="Leaves">
-                        <svg class="icon"><use href="#i-calendar"></use></svg><span>İzin Talepleri</span>
-                    </a>
-                    <a class="nav-link @Active("Coordinator", "Reports")" asp-controller="Coordinator" asp-action="Reports">
-                        <svg class="icon"><use href="#i-chart"></use></svg><span>Raporlar</span>
-                    </a>
-                    }
-                    <a class="nav-link" asp-controller="Home" asp-action="Rules"><svg class="icon"><use href="#i-file"></use></svg><span>Program Kuralları</span></a>
-                    <span class="nav-caption mt-4">SİSTEM</span>
-                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-calendar"></use></svg><span>Dönem ve Takvim</span></a>
-                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-file"></use></svg><span>Belge Şablonları</span></a>
-                    <a class="nav-link" href="#"><svg class="icon"><use href="#i-settings"></use></svg><span>Ayarlar</span></a>
-                }
-                else
-                {
-                    <span class="nav-caption">ÖĞRENCİ İŞLEMLERİ</span>
-                    <a class="nav-link @Active("Student", "Dashboard")" asp-controller="Student" asp-action="Dashboard">
-                        <svg class="icon"><use href="#i-grid"></use></svg><span>Genel Bakış</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Attendance")" asp-controller="Student" asp-action="Attendance">
-                        <svg class="icon"><use href="#i-calendar"></use></svg><span>Devam Takvimim</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Schedule")" asp-controller="Student" asp-action="Schedule"><svg class="icon"><use href="#i-calendar"></use></svg><span>Ders ve Çalışma Planım</span></a>
-                    <a class="nav-link @Active("Student", "WorkLog")" asp-controller="Student" asp-action="WorkLog">
-                        <svg class="icon"><use href="#i-edit"></use></svg><span>Çalışma Kaydı</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Payments")" asp-controller="Student" asp-action="Payments">
-                        <svg class="icon"><use href="#i-chart"></use></svg><span>Ödemelerim</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Leaves")" asp-controller="Student" asp-action="Leaves">
-                        <svg class="icon"><use href="#i-calendar"></use></svg><span>İzinlerim</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Application")" asp-controller="Student" asp-action="Application">
-                        <svg class="icon"><use href="#i-file"></use></svg><span>Başvurum</span>
-                    </a>
-                    <a class="nav-link @Active("Student", "Profile")" asp-controller="Student" asp-action="Profile">
-                        <svg class="icon"><use href="#i-user"></use></svg><span>Profilim</span>
-                    </a>
-                    <a class="nav-link" asp-controller="Home" asp-action="Rules"><svg class="icon"><use href="#i-file"></use></svg><span>Program Kuralları</span></a>
-                }
-            </nav>
-
-            <div class="sidebar-bottom">
-                <a class="role-switch" asp-controller="Home" asp-action="Index">
-                    <svg class="icon"><use href="#i-switch"></use></svg>
-                    <span><small>Kampüs hizmetleri</small><strong>Ana sayfaya dön</strong></span>
-                </a>
-                <div class="sidebar-user">
-                    <span class="avatar">@string.Concat((User.Identity?.Name ?? "Ö").Split(' ').Select(x => x[0]))</span>
-                    <span class="user-copy"><strong>@(User.Identity?.Name ?? "Demo kullanıcı")</strong><small>@(appSection == "Coordinator" ? "Personel hesabı" : "Öğrenci hesabı")</small></span>
-                    <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit" class="icon-button" aria-label="Çıkış yap"><svg class="icon"><use href="#i-logout"></use></svg></button></form>
+                        <li class="nav-item">
+                            @if (!string.IsNullOrWhiteSpace(Context.Session.GetString("StudentId")))
+                            {
+                                <div class="d-flex align-items-center gap-1 su-user-badge-wrap">
+                                    <a class="nav-link su-nav-link su-student-link text-warning fw-bold" asp-controller="Program" asp-action="Index" title="Öğrenci çalışma alanı">
+                                        <i class="fa-solid fa-user-graduate me-1"></i>
+                                        <span>@Context.Session.GetString("StudentFullName")</span>
+                                    </a>
+                                    <a class="nav-link su-nav-link" asp-controller="Kayit" asp-action="Index"><i class="fa-solid fa-file-arrow-up me-1"></i> Kayıt İşlemleri</a><a class="nav-link su-nav-link" asp-controller="Program" asp-action="Index">Plan / İzin / Devam</a>
+                                    <a class="nav-link su-nav-link su-logout-icon" asp-controller="Iskur" asp-action="Logout" title="Öğrenci Çıkışı">
+                                        <i class="fa-solid fa-power-off text-danger"></i> Çıkış Yap
+                                    </a>
+                                </div>
+                            }
+                            else if (Context.Session.GetString("IsAdminLoggedIn") == "true")
+                            {
+                                <div class="d-flex flex-wrap align-items-center gap-1 su-admin-badge-wrap">
+                                    <a class="nav-link su-nav-link text-white" asp-controller="Program" asp-action="Index">
+                                        <i class="fa-solid fa-user-tie me-1"></i> @(Context.Session.GetString("StaffFullName") ?? "Yönetim Panelim")
+                                    </a>
+                                    @if(LoginController.GetAdminRole(Context.Session) is "SUPER" or "FACULTY"){<a class="nav-link su-nav-link" asp-controller="Uyeler" asp-action="Index">
+                                        <i class="fa-solid fa-users me-1"></i> ÜYELERİ EKLE / DÜZENLE
+                                    </a>
+                                    <a class="nav-link su-nav-link" asp-controller="Yoklama" asp-action="Index">YOKLAMA / PUANTAJ</a><a class="nav-link su-nav-link text-warning" asp-controller="Admin" asp-action="Units">
+                                        <i class="fa-solid fa-building me-1"></i> BİRİMLER
+                                    </a>
+                                    <a class="nav-link su-nav-link text-success" asp-controller="Admin" asp-action="Index">
+                                        <i class="fa-solid fa-clipboard-check me-1"></i> BAŞVURULAR
+                                    </a>
+                                    }<a class="nav-link su-nav-link su-logout-icon" asp-controller="Login" asp-action="Logout" title="Yönetici Çıkışı">
+                                        <i class="fa-solid fa-power-off text-danger"></i> Çıkış Yap
+                                    </a>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="su-nav-action-btn border-0" data-bs-toggle="modal" data-bs-target="#suLoginModal">
+                                    <i class="fa-solid fa-right-to-bracket"></i>
+                                    <span>GİRİŞ YAP</span>
+                                </button>
+                            }
+                        </li>
+                        }
+                    </ul>
                 </div>
             </div>
-        </aside>
+        </nav>
+    </header>
 
-        <div class="sidebar-overlay" data-sidebar-close></div>
+    <!-- Main Content Container -->
+    <main id="main-content" tabindex="-1" role="main" class="flex-grow-1">
+        <partial name="_WorkdayNotice" />
+        @if(signedIn){<div class="program-layout"><partial name="_ProgramSidebar"/><div class="program-content">@RenderBody()</div></div>}else{@RenderBody()}
+    </main>
 
-        <section class="main-panel">
-            <header class="topbar">
-                <button class="icon-button d-lg-none" type="button" data-sidebar-open aria-label="Menüyü aç">
-                    <svg class="icon"><use href="#i-menu"></use></svg>
+    <!-- Selçuk Üniversitesi Ogrposta / Personel Tam Uyumlu Giriş Modalı -->
+    <div class="modal fade su-ogrposta-modal" id="suLoginModal" tabindex="-1" aria-labelledby="leftSystemTitle" aria-hidden="true" data-open-staff="@(ViewBag.OpenStaffLogin == true ? "true" : "false")" data-open-student="@(ViewBag.OpenStudentLogin == true ? "true" : "false")">
+        <div class="modal-dialog modal-dialog-centered su-ogrposta-dialog">
+            <div class="modal-content su-ogrposta-content border-0">
+                
+                <!-- Kapatma Butonu -->
+                <button type="button" class="su-ogrposta-close" data-bs-dismiss="modal" aria-label="Kapat">
+                    <i class="fa-solid fa-xmark"></i>
                 </button>
-                <div class="page-heading">
-                    <span class="breadcrumb-line">Kampüs İŞKUR <span>/</span> @(appSection == "Coordinator" ? "Yönetim" : "Öğrenci")</span>
-                    <h1>@ViewData["Title"]</h1>
-                    @if (ViewData["Subtitle"] is not null) { <p>@ViewData["Subtitle"]</p> }
-                </div>
-                <div class="topbar-actions">
-                    <label class="topbar-search d-none d-xl-flex">
-                        <svg class="icon"><use href="#i-search"></use></svg>
-                        <input type="search" placeholder="Öğrenci, kayıt veya belge ara" aria-label="Genel arama" />
-                        <kbd>Ctrl K</kbd>
-                    </label>
-                    <span class="term-badge d-none d-md-inline-flex"><svg class="icon"><use href="#i-calendar"></use></svg>2026–2027 Güz</span>
-                    <button class="icon-button notification-button" type="button" aria-label="Bildirimler">
-                        <svg class="icon"><use href="#i-bell"></use></svg><span class="notification-dot"></span>
-                    </button>
-                </div>
-            </header>
 
-            <main role="main" class="content-area">
-                @if (appSection == "Coordinator")
-                {
-                    <div class="source-banner mb-3" role="note">
-                        <span class="source-banner-mark">DE</span>
-                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci, aylık plan ve izin kayıtları veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
-                        <span class="source-banner-status">DEMO</span>
+                <div class="su-ogrposta-wrap" id="ogrpostaWrap">
+                    
+                    <!-- SOL PANEL: FOTOĞRAFLARDAKİ ORİJİNAL SELÇUK KURUMSAL ALANI -->
+                    <div class="su-ogrposta-left su-theme-student" id="ogrpostaLeftPanel">
+                        <div class="su-ogrposta-left-inner">
+                            <div class="su-ogrposta-logo-ring">
+                                <img src="~/img/selcuk_logo_tr_small.png" alt="Selçuk Üniversitesi" class="su-ogrposta-logo" />
+                            </div>
+                            <h2 class="su-ogrposta-uni-title">Selçuk Üniversitesi</h2>
+                            <h3 class="su-ogrposta-system-title" id="leftSystemTitle">İŞKUR Otomasyonu</h3>
+                            <p class="su-ogrposta-welcome-desc" id="leftSystemDesc">
+                                Güvenli ve kolay erişilebilir üniversite İŞKUR başvuru ve yönetim sistemine hoş geldiniz.
+                            </p>
+                        </div>
                     </div>
-                }
-                @if (TempData["SuccessMessage"] is string successMessage)
-                {
-                    <div class="alert app-alert alert-success alert-dismissible fade show" role="alert">
-                        <svg class="icon"><use href="#i-check-circle"></use></svg><span>@successMessage</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
-                    </div>
-                }
-                @RenderBody()
-            </main>
-        </section>
-    </div>
 
-    <div class="toast-container position-fixed bottom-0 end-0 p-3">
-        <div id="prototypeToast" class="toast border-0 shadow" role="status" aria-live="polite" aria-atomic="true">
-            <div class="toast-body d-flex align-items-center gap-2">
-                <span class="stat-icon green" style="width:30px;height:30px"><svg class="icon"><use href="#i-check-circle"></use></svg></span>
-                <span data-toast-message>İşlem başarıyla tamamlandı.</span>
-                <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Kapat"></button>
+                    <!-- SAĞ PANEL: FOTOĞRAFLARDAKİ GİRİŞ FORMU VE SEÇİCİ DİV -->
+                    <div class="su-ogrposta-right">
+                        
+                        <!-- Rol Seçici DİV (Öğrenci / Personel) -->
+                        <div class="su-role-selector-wrap mb-3">
+                            <div class="su-role-toggle-bar">
+                                <button type="button" class="su-role-toggle-btn active" id="roleBtnStudent" onclick="switchLoginRole('student')">
+                                    <i class="fa-solid fa-graduation-cap me-1"></i> Öğrenci
+                                </button>
+                                <button type="button" class="su-role-toggle-btn" id="roleBtnAdmin" onclick="switchLoginRole('admin')">
+                                    <i class="fa-solid fa-user-tie me-1"></i> Personel / Yönetici
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 1. ÖĞRENCİ FORMU (Fotoğraf 1 ile Birebir) -->
+                        <div class="su-login-form-pane active" id="paneStudentLogin">
+                            <div class="su-form-heading text-center mb-4">
+                                <h4 class="su-form-head-title">Öğrenci hesabınıza erişmek için<br />giriş yapınız</h4>
+                            </div>
+
+                            <form asp-controller="Iskur" asp-action="Login" method="post" id="studentLoginForm">
+                                @Html.AntiForgeryToken()
+                                @if (ViewBag.LoginError is string studentLoginError)
+                                {
+                                    <div class="alert alert-danger" role="alert">@studentLoginError</div>
+                                }
+                                @if (ViewBag.Redirect is string studentReturnUrl)
+                                {
+                                    <input type="hidden" name="redirect" value="@studentReturnUrl" />
+                                }
+                                
+                                <div class="su-field-group mb-3">
+                                    <label for="studentLoginEmail" class="su-field-label">Kullanıcı Adı</label>
+                                    <div class="su-input-with-addon">
+                                        <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
+                                        <input type="text" name="LoginModel.Email" id="studentLoginEmail" value="@ViewBag.StudentLoginEmail" class="su-input-field" inputmode="numeric" maxlength="9" pattern="[0-9]{9}" autocomplete="username" required />
+                                        <span class="su-domain-badge su-domain-badge--blue">@@ogr.selcuk.edu.tr</span>
+                                    </div>
+                                </div>
+
+                                <div class="su-field-group mb-3">
+                                    <label for="studentLoginPass" class="su-field-label">Parola</label>
+                                    <div class="su-input-with-addon">
+                                        <div class="su-addon-icon"><i class="fa-solid fa-lock"></i></div>
+                                        <input type="password" name="LoginModel.Password" id="studentLoginPass" autocomplete="current-password" class="su-input-field" placeholder="Parolanız" required />
+                                        <button type="button" class="su-addon-action" aria-label="Parolayı göster" aria-pressed="false" onclick="togglePassVisibility('studentLoginPass', this)">
+                                            <i class="fa-solid fa-eye text-muted"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between mb-3 su-opt-row">
+
+                                </div>
+
+                                <button type="submit" class="su-ogrposta-submit-btn su-btn-blue mb-3">
+                                    <i class="fa-solid fa-right-to-bracket me-2"></i>
+                                    <span>Oturum Aç</span>
+                                </button>
+
+                                <!-- Alt Bilgi Linkleri (Fotoğraf 1 Birebir) -->
+                                <div class="su-ogrposta-footer-links">
+                                    <a href="https://ogrposta.selcuk.edu.tr" target="_blank" class="su-footer-link-col">
+                                        <div class="su-icon-circle su-icon-circle--blue">
+                                            <i class="fa-solid fa-question"></i>
+                                        </div>
+                                        <div class="su-footer-link-title">Genel Bilgiler</div>
+                                        <div class="su-footer-link-sub">Öğrenci E-posta Kullanım Kuralları</div>
+                                    </a>
+                                    <a href="https://www.selcuk.edu.tr/Birim/bilgi_islem_daire_baskanligi" target="_blank" class="su-footer-link-col">
+                                        <div class="su-icon-circle su-icon-circle--blue">
+                                            <i class="fa-solid fa-phone"></i>
+                                        </div>
+                                        <div class="su-footer-link-title">İletişim</div>
+                                        <div class="su-footer-link-sub">Teknik destek</div>
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- 2. PERSONEL FORMU (Fotoğraf 2 ile Birebir) -->
+                        <div class="su-login-form-pane" id="paneAdminLogin">
+                            <div class="su-form-heading text-center mb-4">
+                                <h4 class="su-form-head-title">Personel / Yönetici oturumu için<br />giriş yapınız</h4>
+                            </div>
+
+                            <form asp-controller="Login" asp-action="Index" method="post" id="adminLoginForm">
+                                @Html.AntiForgeryToken()
+                                @if (ViewBag.StaffReturnUrl is string staffReturnUrl)
+                                {
+                                    <input type="hidden" name="returnUrl" value="@staffReturnUrl" />
+                                }
+                                @if (TempData["StaffLoginError"] is string staffLoginError)
+                                {
+                                    <div class="alert alert-danger" role="alert">@staffLoginError</div>
+                                }
+                                
+                                <div class="su-field-group mb-3">
+                                    <label for="adminLoginUsername" class="su-field-label">Kullanıcı Adı</label>
+                                    <div class="su-input-with-addon">
+                                        <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
+                                        <input type="text" name="username" id="adminLoginUsername" value="@TempData["StaffLoginUsername"]" class="su-input-field" placeholder="Kullanıcı adınız" autocomplete="username" required />
+                                        <span class="su-domain-badge su-domain-badge--teal">@@selcuk.edu.tr</span>
+                                    </div>
+                                </div>
+
+                                <div class="su-field-group mb-3">
+                                    <label for="adminLoginPass" class="su-field-label">Parola</label>
+                                    <div class="su-input-with-addon">
+                                        <div class="su-addon-icon"><i class="fa-solid fa-lock"></i></div>
+                                        <input type="password" name="password" id="adminLoginPass" class="su-input-field" placeholder="Parolanız" autocomplete="current-password" required />
+                                        <button type="button" class="su-addon-action" aria-label="Parolayı göster" aria-pressed="false" onclick="togglePassVisibility('adminLoginPass', this)">
+                                            <i class="fa-solid fa-eye text-muted"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+
+
+                                <div class="d-flex align-items-center justify-content-between mb-3 su-opt-row">
+                                    <a href="https://eposta.selcuk.edu.tr" target="_blank" class="su-form-link su-form-link--dark">
+                                        Parolamı Unuttum
+                                    </a>
+                                </div>
+
+                                <button type="submit" class="su-ogrposta-submit-btn su-btn-teal mb-3">
+                                    <i class="fa-solid fa-right-to-bracket me-2"></i>
+                                    <span>Oturum Aç</span>
+                                </button>
+
+                                <!-- Alt Bilgi Linkleri (Fotoğraf 2 Birebir) -->
+                                <div class="su-ogrposta-footer-links">
+                                    <a href="https://eposta.selcuk.edu.tr" target="_blank" class="su-footer-link-col">
+                                        <div class="su-icon-circle su-icon-circle--teal">
+                                            <i class="fa-solid fa-question"></i>
+                                        </div>
+                                        <div class="su-footer-link-title">S.S.S.</div>
+                                        <div class="su-footer-link-sub">Sık sorulan sorular</div>
+                                    </a>
+                                    <a href="https://www.selcuk.edu.tr/Birim/bilgi_islem_daire_baskanligi" target="_blank" class="su-footer-link-col">
+                                        <div class="su-icon-circle su-icon-circle--teal">
+                                            <i class="fa-solid fa-phone"></i>
+                                        </div>
+                                        <div class="su-footer-link-title">İletişim</div>
+                                        <div class="su-footer-link-sub">Teknik destek</div>
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+
             </div>
         </div>
     </div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Selçuk Üniversitesi Resmi Kurumsal Footer -->
+    <footer class="su-official-footer mt-auto text-white">
+        <div class="su-footer-top py-5 border-bottom border-white border-opacity-10">
+            <div class="container">
+                <div class="row g-4 align-items-start">
+                    <!-- Sol Sütun: Selçuk Üniversitesi Logosu ve Kimlik Bilgileri -->
+                    <div class="col-lg-7 col-md-7">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <img src="~/img/selcuk_logo_tr.png" alt="Selçuk Üniversitesi" class="su-footer-logo" />
+                            <div class="su-footer-brand-text">
+                                <div class="su-footer-uni-title">T.C. SELÇUK ÜNİVERSİTESİ</div>
+                                <div class="su-footer-dept-title">İŞKUR Gençlik Programı Koordinatörlüğü</div>
+                            </div>
+                        </div>
+                        <p class="su-footer-desc text-white-50 small mb-3">
+                            Üniversitemiz öğrencilerinin çalışma hayatına hazırlanmasını ve mesleki deneyim kazanmasını destekleyen resmi İUP evrak teslim ve başvuru takip sistemi.
+                        </p>
+                        <div class="su-footer-contact small text-white-50">
+                            <div class="mb-1"><i class="fa-solid fa-location-dot text-warning me-2"></i>Alaeddin Keykubat Yerleşkesi, 42130 Selçuklu / KONYA</div>
+                            <div class="mb-1"><i class="fa-solid fa-phone text-warning me-2"></i>Santral: 0 (332) 223 80 00</div>
+                            <div><i class="fa-solid fa-envelope text-warning me-2"></i>E-Posta: iskur@selcuk.edu.tr</div>
+                        </div>
+                    </div>
+
+                    <!-- Orta / Sağ Sütun: Hızlı Menü Bağlantıları -->
+                    <div class="col-lg-5 col-md-5">
+                        <h6 class="su-footer-heading text-warning fw-bold text-uppercase mb-3">Hızlı Menü</h6>
+                        <ul class="list-unstyled su-footer-links small mb-0">
+                            @if (!signedIn)
+                            {
+                                <li class="mb-2"><a asp-controller="Home" asp-action="Index"><i class="fa-solid fa-chevron-right me-1 text-warning"></i> Ana Sayfa</a></li>
+                            }
+                            <li class="mb-2"><a asp-controller="Iskur" asp-action="Index"><i class="fa-solid fa-chevron-right me-1 text-warning"></i> İŞKUR Bilgi Portalı</a></li>
+                            <li class="mb-2"><a asp-controller="Basvuru" asp-action="Sorgula"><i class="fa-solid fa-chevron-right me-1 text-warning"></i> Başvuru Durum Sorgulama</a></li>
+                            <li class="mb-2"><a asp-controller="Basvuru" asp-action="DownloadTaahhutname"><i class="fa-solid fa-chevron-right me-1 text-warning"></i> Taahhütname Formu (.docx)</a></li>
+                            <li><a href="https://www.selcuk.edu.tr" target="_blank" rel="noopener"><i class="fa-solid fa-chevron-right me-1 text-warning"></i> Selçuk Üniversitesi Resmi Sitesi</a></li>
+                    </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alt Telif Hakkı Şeridi -->
+        <div class="su-footer-bottom py-3">
+            <div class="container text-center text-md-between d-flex flex-wrap align-items-center justify-content-between small text-white-50">
+                <div>
+                    &copy; @DateTime.Now.Year T.C. Selçuk Üniversitesi Rektörlüğü - Tüm Hakları Saklıdır.
+                </div>
+                <div class="mt-2 mt-md-0">
+                    <span class="text-white-50">Öğrenci İşleri &amp; İŞKUR Koordinasyon Birimi</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="@Url.Content("~/lib/bootstrap/dist/js/bootstrap.bundle.min.js")"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        function switchLoginRole(role) {
+            var btnStudent = document.getElementById('roleBtnStudent');
+            var btnAdmin = document.getElementById('roleBtnAdmin');
+            var paneStudent = document.getElementById('paneStudentLogin');
+            var paneAdmin = document.getElementById('paneAdminLogin');
+            var leftPanel = document.getElementById('ogrpostaLeftPanel');
+            var systemTitle = document.getElementById('leftSystemTitle');
+            var systemDesc = document.getElementById('leftSystemDesc');
+
+            if (!btnStudent || !btnAdmin || !paneStudent || !paneAdmin) return;
+
+            if (role === 'student') {
+                btnStudent.classList.add('active');
+                btnAdmin.classList.remove('active');
+                paneStudent.classList.add('active');
+                paneAdmin.classList.remove('active');
+
+                if (leftPanel) {
+                    leftPanel.classList.remove('su-theme-staff');
+                    leftPanel.classList.add('su-theme-student');
+                }
+                if (systemTitle) systemTitle.textContent = "İŞKUR Otomasyonu";
+                if (systemDesc) systemDesc.textContent = "Güvenli ve kolay erişilebilir üniversite İŞKUR başvuru ve yönetim sistemine hoş geldiniz.";
+            } else {
+                btnAdmin.classList.add('active');
+                btnStudent.classList.remove('active');
+                paneAdmin.classList.add('active');
+                paneStudent.classList.remove('active');
+
+                if (leftPanel) {
+                    leftPanel.classList.remove('su-theme-student');
+                    leftPanel.classList.add('su-theme-staff');
+                }
+                if (systemTitle) systemTitle.textContent = "Personel İŞKUR Otomasyonu";
+                if (systemDesc) systemDesc.textContent = "Güvenli ve kolay erişilebilir üniversite İŞKUR başvuru ve yönetim sistemine hoş geldiniz.";
+            }
+        }
+
+        function togglePassVisibility(inputId, btn) {
+            var input = document.getElementById(inputId);
+            if (!input) return;
+            var icon = btn.querySelector('i');
+            var showing = input.type === 'password';
+            btn.setAttribute('aria-pressed', String(showing));
+            btn.setAttribute('aria-label', showing ? 'Parolayı gizle' : 'Parolayı göster');
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) {
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                }
+            } else {
+                input.type = 'password';
+                if (icon) {
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var loginModal = document.getElementById('suLoginModal');
+            if (loginModal && loginModal.dataset.openStaff === 'true') {
+                switchLoginRole('admin');
+                bootstrap.Modal.getOrCreateInstance(loginModal).show();
+            }
+            else if (loginModal && loginModal.dataset.openStudent === 'true') {
+                switchLoginRole('student');
+                bootstrap.Modal.getOrCreateInstance(loginModal).show();
+            }
+        });
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+
+
+
+
+
+

@@ -1,0 +1,13 @@
+/* Preserve the university header while keeping its full menu clear of the local logo. */
+@media (min-width:1024px) and (max-width:1450px) {
+    #mainNavbar .su-navbar__menu-list { flex-wrap:wrap!important; row-gap:8px; }
+    #mainNavbar .su-navbar__top-menu { min-width:0; }
+}
+
+
+/* This portal uses one local campus cover; carousel controls have no action here. */
+#main-slider .main-slider-component__nav,
+#main-slider .main-slider-component__bottom-controls { display:none; }
+
+#su-web-options-wrap button,
+#su-web-options-wrap [role="button"] { pointer-events:auto!important; cursor:pointer!important; opacity:1!important; filter:none!important; }

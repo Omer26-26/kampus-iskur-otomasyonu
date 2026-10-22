@@ -1,0 +1,36 @@
+@model IskurOtomasyonu.Models.AttendancePage
+@using IskurOtomasyonu.Services
+@using System.Globalization
+@{
+    var ids = Model.Members.Select(m => m.Id).ToHashSet();
+    var changes = Model.Data.WorkdayChanges.Where(r => ids.Contains(r.MemberId)).OrderByDescending(r => r.CreatedAt).ToList();
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+}
+<section class="card card-body mt-4">
+<h2 class="h5">Ders programı ve gün değişikliği talepleri</h2>
+@if (Model.IsAdmin) {
+<p class="small text-secondary">Ders programını inceleyin. Öğrencinin seçtiği gün hem öğleden önce hem öğleden sonra dersi varsa o haftanın çalışma gününü değiştirmesini isteyin.</p>
+@foreach (var member in Model.Members.Where(m => m.IsActive)) {
+    var profile = AttendanceService.Profile(Model.Data, member.Id);
+    <details class="border-bottom py-2"><summary>@member.FirstName @member.LastName</summary>
+    @if (profile?.ScheduleFile != null) {
+    <a asp-controller="OgrenciBelgeleri" asp-action="Schedule" asp-route-memberId="@member.Id" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary my-3">Ders programını aç</a>
+    <form asp-action="RequestWorkdayChange" method="post" class="row g-3">
+    <input type="hidden" name="memberId" value="@member.Id" />
+    <div class="col-md-3"><label for="change-date-@member.Id" class="form-label">Çakışan seçilmiş gün</label><input id="change-date-@member.Id" name="date" type="date" min="@AttendanceService.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+    <div class="col-md-5"><label for="change-reason-@member.Id" class="form-label">Öğrenciye açıklama</label><textarea id="change-reason-@member.Id" name="reason" class="form-control" minlength="5" maxlength="1000" required>Seçtiğiniz gün hem öğleden önce hem öğleden sonra dersiniz var. Bu haftanın çalışma günlerini ders programınıza uygun şekilde değiştiriniz.</textarea></div>
+    <div class="col-md-4"><label class="d-block mb-2"><input type="checkbox" name="morningClass" value="true" required /> Öğleden önce dersi var</label><label class="d-block mb-3"><input type="checkbox" name="afternoonClass" value="true" required /> Öğleden sonra dersi var</label><button class="btn btn-primary">Gün değişikliği talebi gönder</button></div>
+    </form>
+    } else { <p class="text-secondary mt-2">Öğrenci henüz ders programını yüklememiş.</p> }
+    </details>
+}
+}
+@if (changes.Count == 0) { <p class="text-secondary mb-0 mt-2">Gün değişikliği talebi bulunmuyor.</p> }
+@foreach (var change in changes) {
+    var member = Model.Members.First(m => m.Id == change.MemberId);
+    <div class="border-bottom py-3"><strong>@member.FirstName @member.LastName · @change.Date.ToString("dd MMMM yyyy dddd", culture)</strong><span class="badge ms-2 @(change.State == "BEKLIYOR" ? "bg-warning text-dark" : "bg-success")">@(change.State == "BEKLIYOR" ? "Düzeltme bekleniyor" : "Düzeltildi")</span><p class="mt-2 mb-1">@change.Reason</p><small class="text-secondary">@change.CreatedBy · @change.CreatedAt.AddHours(3).ToString("dd.MM.yyyy HH:mm")</small>
+    @if (change.State == "BEKLIYOR") { <a asp-action="Index" asp-route-plan="true" asp-route-week="@AttendanceService.Monday(change.Date).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary d-block mt-2">İlgili haftanın günlerini düzenle</a> }
+    else { <p class="small mt-2 mb-0">Yeni günler: @string.Join(", ", change.NewDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(d => int.TryParse(d, out var n) && n >= 1 && n <= 5 ? AttendanceService.Monday(change.Date).AddDays(n - 1).ToString("dddd", culture) : d))</p> }
+    </div>
+}
+</section>

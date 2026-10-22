@@ -1,0 +1,7 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
+@if(manager){<details class="card p-3 mb-3"><summary>Öğrenci kaydı</summary><form asp-action="Register" method="post" class="row g-2">
+@foreach(var field in new[]{("tcNo","T.C. kimlik no"),("studentNo","Öğrenci no"),("name","Ad soyad"),("faculty","Fakülte"),("department","Bölüm"),("email","E-posta"),("phone","Telefon"),("iban","IBAN")}){<label class="col-md-6">@field.Item2<input name="@field.Item1" required class="form-control" maxlength="200"/></label>}
+<label>Programa başlangıç<input name="start" type="date" required class="form-control"/></label><button class="btn btn-primary">Kaydet</button></form></details>
+}

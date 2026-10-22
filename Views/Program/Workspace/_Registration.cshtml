@@ -1,0 +1,17 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@{var manager=Model.Role is "SUPER" or "FACULTY";}
+@if(Model.Role=="STUDENT"&&Model.AccountProfile is {} account){
+    <div class="product-grid">
+        <section class="product-panel"><div class="product-panel-heading"><h2>Öğrenci profili</h2><p>Hesabınıza bağlı kayıt bilgileri.</p></div><dl class="program-profile-grid"><div><dt>Ad soyad</dt><dd>@account.Name</dd></div><div><dt>Öğrenci numarası</dt><dd>@account.StudentNo</dd></div><div><dt>Fakülte</dt><dd>@account.Faculty</dd></div><div><dt>Bölüm</dt><dd>@account.Department</dd></div></dl></section>
+        <section class="product-panel"><div class="product-panel-heading"><h2>Kayıt ve belgeler</h2><p>Ders programı ve başvuru evrakları.</p></div><p class="product-help">Belgelerinizi yükleyebilir, mevcut başvurunuzu ve kayıt durumunuzu takip edebilirsiniz.</p><a asp-controller="Kayit" asp-action="Index" class="btn btn-primary">Kayıt ve evrak işlemlerini aç</a>@if(!Model.Students.Any()){<div class="product-notice">Öğrenci hesabınız profilinize bağlı. Katılım başlangıcınızı yetkili birim doğruladığında çalışma işlemleriniz açılır.</div>}</section>
+    </div>
+}
+@if(manager){
+    <div class="product-grid">
+        <section class="product-panel"><div class="product-panel-heading"><h2>Katılım başlangıcını doğrula</h2><p>Hesabı bulunan, katılım dönemi henüz açılmamış öğrenciler.</p></div>
+        @if(Model.AwaitingParticipation.Any()){<form asp-action="StartParticipation" method="post"><label>Öğrenci<select name="studentId" required class="form-select"><option value="">Öğrenci seçiniz</option>@foreach(var student in Model.AwaitingParticipation){<option value="@student.Id">@student.Name · @student.StudentNo</option>}</select></label><label>Doğrulanmış başlangıç tarihi<input name="start" type="date" required class="form-control"/></label><button class="btn btn-primary">Katılımı başlat</button></form>}else{<div class="product-inline-empty"><h3>Başlangıç bekleyen öğrenci yok</h3><p>Bu alanda yalnız yetki alanınızdaki kayıtlar gösterilir.</p></div>}
+        <p class="product-help">Hesap açılış tarihi otomatik çalışma başlangıcı sayılmaz.</p></section>
+        <section class="product-panel"><div class="product-panel-heading"><h2>Başvuru ve evrak değerlendirmesi</h2><p>Fakülte kapsamındaki kayıtların belge durumları.</p></div><div class="product-actions"><a asp-controller="Admin" asp-action="Index" class="btn btn-primary">Başvuruları incele</a><a asp-controller="Uyeler" asp-action="Index" class="btn btn-outline-primary">Üye kayıtlarını aç</a></div><div class="product-notice">Evrak değerlendirmesi ve program katılımının başlangıcı ayrı işlemlerdir.</div></section>
+    </div>
+    <partial name="~/Views/Program/Workspace/_RegisterForm.cshtml" model="Model"/>
+}

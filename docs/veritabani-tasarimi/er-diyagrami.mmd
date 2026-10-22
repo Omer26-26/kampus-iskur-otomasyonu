@@ -1,0 +1,143 @@
+erDiagram
+    LegacyMember {
+        uniqueidentifier Id PK
+        nvarchar StudentNo
+    }
+    ProgramAdvisorAssignment {
+        uniqueidentifier Id PK
+        uniqueidentifier ParticipationId FK
+        uniqueidentifier AdvisorId FK
+        datetime2 From
+        datetime2 Until
+    }
+    ProgramIntegrityHistory {
+        nvarchar VersionId PK
+    }
+    ProgramMonthlyPlan {
+        uniqueidentifier Id PK
+        uniqueidentifier ParticipationId FK
+        int Year
+        int Month
+        nvarchar State
+        uniqueidentifier ApprovedBy FK
+    }
+    ProgramParticipation {
+        uniqueidentifier Id PK
+        uniqueidentifier StudentId FK
+        date Start
+        date End
+        uniqueidentifier AdvisorId FK
+        uniqueidentifier UnitId FK
+    }
+    ProgramPlanExcludedDay {
+        uniqueidentifier Id PK
+        uniqueidentifier PlanId FK
+        date Date
+    }
+    ProgramPlannedDay {
+        uniqueidentifier Id PK
+        uniqueidentifier PlanId FK
+        date Date
+        decimal Hours
+    }
+    ProgramProgramAttendance {
+        uniqueidentifier Id PK
+        uniqueidentifier PlannedDayId FK
+        uniqueidentifier WindowId FK
+        decimal Hours
+        uniqueidentifier CorrectedBy FK
+    }
+    ProgramProgramAudit {
+        bigint Id PK
+    }
+    ProgramProgramDepartment {
+        uniqueidentifier Id PK
+        nvarchar Name
+    }
+    ProgramProgramHoliday {
+        date Date PK
+        nvarchar Name
+    }
+    ProgramProgramLeave {
+        uniqueidentifier Id PK
+        uniqueidentifier ParticipationId FK
+        date Start
+        date End
+        nvarchar State
+        uniqueidentifier ReviewedBy FK
+    }
+    ProgramProgramNotice {
+        uniqueidentifier Id PK
+        uniqueidentifier ParticipationId FK
+        uniqueidentifier By FK
+        date Date
+        nvarchar State
+    }
+    ProgramProgramPolicy {
+        int Id PK
+    }
+    ProgramProgramStudent {
+        uniqueidentifier Id PK
+        nvarchar StudentNo
+        nvarchar Name
+        uniqueidentifier DepartmentId FK
+    }
+    ProgramProgramTask {
+        uniqueidentifier Id PK
+        uniqueidentifier ParticipationId FK
+        uniqueidentifier AssignedBy FK
+    }
+    ProgramProgramWorkUnit {
+        uniqueidentifier Id PK
+        nvarchar Name
+    }
+    ProgramQrWindow {
+        uniqueidentifier Id PK
+        uniqueidentifier CreatedBy FK
+        datetimeoffset Start
+        datetimeoffset End
+    }
+    ProgramTaskEvaluation {
+        uniqueidentifier Id PK
+        uniqueidentifier TaskId FK
+        uniqueidentifier By FK
+    }
+    Staff {
+        uniqueidentifier Id PK
+        nvarchar Role
+    }
+    StudentAccountLink {
+        uniqueidentifier AccountId PK, FK
+        uniqueidentifier ProgramStudentId FK
+        uniqueidentifier MemberId FK
+    }
+    Students {
+        uniqueidentifier Id PK
+        nvarchar StudentNo
+    }
+    ProgramParticipation ||--o{ ProgramAdvisorAssignment : ParticipationId
+    Staff ||--o{ ProgramAdvisorAssignment : AdvisorId
+    ProgramParticipation ||--o{ ProgramMonthlyPlan : ParticipationId
+    Staff o|--o{ ProgramMonthlyPlan : ApprovedBy
+    ProgramProgramStudent ||--o{ ProgramParticipation : StudentId
+    ProgramProgramWorkUnit o|--o{ ProgramParticipation : UnitId
+    Staff o|--o{ ProgramParticipation : AdvisorId
+    ProgramMonthlyPlan ||--o{ ProgramPlanExcludedDay : PlanId
+    ProgramMonthlyPlan ||--o{ ProgramPlannedDay : PlanId
+    ProgramPlannedDay ||--o| ProgramProgramAttendance : PlannedDayId
+    ProgramQrWindow o|--o{ ProgramProgramAttendance : WindowId
+    Staff o|--o{ ProgramProgramAttendance : CorrectedBy
+    ProgramParticipation ||--o{ ProgramProgramLeave : ParticipationId
+    Staff o|--o{ ProgramProgramLeave : ReviewedBy
+    ProgramParticipation ||--o{ ProgramProgramNotice : ParticipationId
+    Staff ||--o{ ProgramProgramNotice : By
+    ProgramProgramDepartment o|--o{ ProgramProgramStudent : DepartmentId
+    ProgramParticipation ||--o{ ProgramProgramTask : ParticipationId
+    Staff ||--o{ ProgramProgramTask : AssignedBy
+    Staff ||--o{ ProgramQrWindow : CreatedBy
+    ProgramProgramTask ||--o{ ProgramTaskEvaluation : TaskId
+    Staff ||--o{ ProgramTaskEvaluation : By
+    LegacyMember ||--o| StudentAccountLink : MemberId
+    ProgramProgramStudent ||--o| StudentAccountLink : ProgramStudentId
+    Students ||--o| StudentAccountLink : AccountId
+

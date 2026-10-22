@@ -1,0 +1,64 @@
+<style>.legacy-archive form[method=post],.legacy-archive button[data-bs-toggle],.legacy-archive a[href*="plan=true"]{display:none!important}</style>
+<div class="legacy-archive">
+<div class="container alert alert-info mt-3">Geçmiş puantaj arşivi · SQL kayıtları salt okunur. Gün durumları ve kilitli aylık raporlar korunur; bu kayıtlarda saat ölçümü bulunmaz. <a href="/Program">Yeni çalışma alanına dön</a></div>
+@model IskurOtomasyonu.Models.AttendancePage
+@using IskurOtomasyonu.Services
+@using System.Globalization
+@{
+    ViewData["Title"] = "Aylık Puantaj";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var month = Model.Week.ToString("yyyy-MM");
+    var length = DateTime.DaysInMonth(Model.Week.Year, Model.Week.Month);
+    var totals = new int[length];
+    var lockedRecords = Model.Data.Months.Where(m => m.Month == month && m.Locked && Model.Members.Any(p => p.Faculty == m.Faculty)).ToList();
+    var visibleTrainings = Model.Data.Trainings.Where(t => t.Date.ToString("yyyy-MM") == month && Model.Members.Any(m => t.Faculty == null || t.Faculty == m.Faculty)).OrderBy(t => t.Date).ToList();
+}
+<link rel="stylesheet" href="~/css/attendance.css" asp-append-version="true" />
+<div class="container-fluid px-lg-4 py-4 attendance-page">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4"><div><div class="small text-secondary">İŞKUR GENÇLİK PROGRAMI</div><h1 class="h3 fw-bold mt-2">@(Model.IsAdmin ? "Aylık Puantaj Çizelgesi" : "Puantajım ve Eğitimlerim")</h1></div><div class="d-flex gap-2 flex-wrap">@if (Model.IsAdmin) { <button class="btn btn-warning" data-bs-toggle="collapse" data-bs-target="#trainingForm">+ Eğitim ekle</button> } else { <a class="btn btn-outline-primary" asp-action="Index" asp-route-plan="true" asp-route-week="@Model.Week.ToString("yyyy-MM-dd")">Çalışma günlerimi düzenle</a> }<a asp-action="Export" asp-route-month="@month" class="btn btn-success">Excel indir (.xlsx)</a></div></div>
+    @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger">@error</div> }
+    @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success">@success</div> }
+    <div id="saveMessage" class="alert d-none" role="status" aria-live="polite"></div>
+    @if (lockedRecords.Count > 0) { <div class="alert alert-success"><strong>Onaylanmış ve kilitli puantaj</strong>@foreach (var record in lockedRecords) { <div class="small">@record.Faculty · @record.ApprovedBy · @record.ApprovedAt?.AddHours(3).ToString("dd.MM.yyyy HH:mm")</div> }</div> }
+    @if (Model.IsAdmin) {
+    <div class="collapse mb-3" id="trainingForm"><form asp-action="Training" method="post" class="card card-body"><input type="hidden" name="week" value="@Model.Week.ToString("yyyy-MM-dd")" /><div class="row g-3 align-items-end"><div class="col-md-7"><label class="form-label" for="trainingTitle">Zorunlu eğitim</label><select name="title" id="trainingTitle" class="form-select">@foreach (var title in AttendanceService.Titles) { <option>@title</option> }</select></div><div class="col-md-3"><label for="trainingDate" class="form-label">Eğitim tarihi</label><input type="date" name="date" id="trainingDate" min="@AttendanceService.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div><div class="col-md-2"><button class="btn btn-primary w-100">Eğitimi ekle</button></div></div></form></div>
+    }
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3"><div class="d-flex gap-3 align-items-center"><a class="btn btn-light" asp-action="Index" asp-route-month="@Model.Week.AddMonths(-1).ToString("yyyy-MM")" aria-label="Önceki ay">←</a><strong>@Model.Week.ToString("MMMM yyyy", culture)</strong><a class="btn btn-light" asp-action="Index" asp-route-month="@Model.Week.AddMonths(1).ToString("yyyy-MM")" aria-label="Sonraki ay">→</a></div><form method="get" class="d-flex gap-2"><input name="month" type="month" value="@month" class="form-control" aria-label="Ay seç" /><button class="btn btn-primary">Göster</button></form></div>
+    <div class="d-flex gap-3 flex-wrap small mb-3"><span class="attendance-key">P · Çalışma planlandı</span><span class="attendance-key">T · Eğitim planlandı</span><span class="attendance-key present">1 · Geldi</span><span class="attendance-key absent">G · Gelmedi</span><span class="attendance-key leave">İ · İzinli</span><span class="attendance-key training">E · Eğitime katıldı</span></div>
+    <p class="small text-secondary">P ve T gerçekleşmiş katılım sayılmaz. Toplam iş günü = 1 + E. Günlük çalışan sayısı yalnızca 1 olan hücreleri sayar. Başlangıç tarihinden önce ve son katılım tarihinden sonra gün planlanmaz.</p>
+    @if (Model.IsAdmin) {
+    <form asp-action="Finish" method="post" class="card card-body mb-3"><h2 class="h6">Günlük yoklamayı tamamla</h2><div class="d-flex flex-wrap align-items-center gap-3"><input type="date" name="date" class="form-control" style="max-width:200px" max="@AttendanceService.Today.ToString("yyyy-MM-dd")" value="@(Model.Week.ToString("yyyy-MM") == AttendanceService.Today.ToString("yyyy-MM") ? AttendanceService.Today.ToString("yyyy-MM-dd") : Model.Week.ToString("yyyy-MM-dd"))" aria-label="Yoklama günü" required /><label class="small"><input type="checkbox" name="checkedList" value="true" required /> Gelmeyenleri ve izinlileri işaretledim; kalanların katılımını kontrol ettim.</label><button class="btn btn-primary">Yoklamayı tamamla</button></div><p class="small text-secondary mt-2 mb-0">Bu işlem seçilen günün kalan P/T hücrelerini 1/E yapar. İzin ve devamsızlık kayıtları korunur.</p></form>
+    }
+    <div class="puantaj-scroll"><table class="puantaj" id="puantaj" data-url="@Url.Action("Mark")"><thead><tr><th class="name-col">İsim Soyisim</th><th class="unit-col">Birim</th>@for (var d = 0; d < length; d++) {
+        var date = Model.Week.AddDays(d);
+        <th class="@(date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "weekend" : "")" title="@date.ToString("dd MMMM yyyy dddd", culture)">@date.Day<span>@date.ToString("ddd", culture)</span>@if (Model.IsAdmin && Model.Members.Any(m => AttendanceService.Planned(Model.Data,m,date))) { <span class="@(Model.Members.Where(m => AttendanceService.Planned(Model.Data,m,date)).All(m => AttendanceService.Complete(Model.Data,m.Faculty,date)) ? "text-success" : "text-danger")">@(Model.Members.Where(m => AttendanceService.Planned(Model.Data,m,date)).All(m => AttendanceService.Complete(Model.Data,m.Faculty,date)) ? "✓" : "Açık")</span> }</th>
+    }<th class="total-col">Toplam</th></tr></thead><tbody>
+    @foreach (var member in Model.Members) {
+        var rowTotal = 0;
+        var profile = AttendanceService.Profile(Model.Data, member.Id);
+        var remaining = (profile?.IsReserve == true ? 7 : 10) - Model.Data.Entries.Count(e => e.MemberId == member.Id && e.Status == "İ");
+        <tr data-member="@member.Id"><td class="name-col"><strong>@member.FirstName @member.LastName</strong><small class="d-block text-secondary">@(profile?.Grade ?? "Sınıf belirtilmedi")</small>@if (profile?.ScheduleFile != null) { <a class="small" asp-controller="OgrenciBelgeleri" asp-action="Schedule" asp-route-memberId="@member.Id">Ders programı</a> }<small class="d-block text-secondary">İzin: <span class="remaining">@remaining</span> gün</small><small class="d-block text-secondary">Başlangıç: @(profile?.StartDate?.ToString("dd.MM.yyyy") ?? "Belirlenmedi")</small>@if (profile?.EndDate != null) { <small class="d-block text-secondary">Son gün: @profile.EndDate?.ToString("dd.MM.yyyy")</small> }</td><td class="unit-col">@Model.Units.GetValueOrDefault(member.Id, "Atanmadı")</td>
+        @for (var d = 0; d < length; d++) {
+            var date = Model.Week.AddDays(d);
+            var status = AttendanceService.Cell(Model.Data, member, date);
+            var weekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+            var training = AttendanceService.Training(Model.Data, member, date);
+            var conflict = AttendanceService.Count(Model.Data, member, AttendanceService.Monday(date)) > 3;
+            if (AttendanceService.Worked(status)) rowTotal++;
+            if (status == "1") totals[d]++;
+            <td class="day-cell @(weekend ? "weekend" : "")"><button type="button" class="puantaj-cell @(status == "G" ? "absent" : status == "İ" ? "leave" : status == "E" ? "training" : status is "P" or "T" ? "planned" : status == "1" ? "present" : "empty")" data-day="@d" data-date="@date.ToString("yyyy-MM-dd")" data-status="@status" data-training="@(training ? "true" : "false")" disabled="@(!Model.IsAdmin || weekend || status == "" || date > AttendanceService.Today || AttendanceService.Locked(Model.Data,member.Faculty,date))" title="@member.FirstName @member.LastName — @date.ToString("dd MMMM", culture)@(conflict ? " — Haftalık 3 gün sınırı aşıldı." : "")">@status</button></td>
+        }
+        <td class="total-col row-total">@rowTotal</td></tr>
+    }
+    @if (Model.Members.Count == 0) { <tr><td colspan="@(length + 3)" class="text-center py-5">Kaydı onaylanmış katılımcı bulunamadı.</td></tr> }
+    </tbody><tfoot><tr><th colspan="2" class="daily-label">Çalışan öğrenci sayısı</th>@for (var d = 0; d < length; d++) { <th class="daily-total" data-day="@d">@totals[d]</th> }<th id="grandTotal">@totals.Sum()</th></tr></tfoot></table></div>
+    @if (Model.IsAdmin) {
+    <form id="attendanceToken" class="d-none">@Html.AntiForgeryToken()</form>
+    <div id="cellMenu" class="cell-menu" role="dialog" aria-label="Yoklama durumu" hidden><strong class="small d-block mb-2">Yoklama durumu</strong><label class="small d-block my-2"><input type="checkbox" id="leaveReceived" /> İmzalı izin dilekçesi teslim alındı</label><button type="button" data-value="1">1 · Geldi</button><button type="button" data-value="G" class="absent">G · Gelmedi</button><button type="button" data-value="İ" class="leave">İ · İzinli</button><button type="button" data-value="E" class="training">E · Eğitime katıldı</button><button type="button" data-value="">Katılım onayını kaldır</button></div>
+    }
+    @if (visibleTrainings.Count > 0) { <section class="card card-body mt-4"><h2 class="h5">Bu ayın zorunlu eğitimleri</h2>@foreach (var training in visibleTrainings) { <div class="d-flex justify-content-between flex-wrap gap-2 py-2 border-bottom"><span>@training.Date.ToString("dd.MM.yyyy") · @training.Title</span>@if (Model.IsAdmin) { <a asp-action="TrainingPrint" asp-route-id="@training.Id" target="_blank" class="small">İmza listesini yazdır</a> }</div> }</section> }
+    @await Html.PartialAsync("_Workflow", Model)
+</div>
+@if (Model.IsAdmin) { <script src="~/js/attendance.js" asp-append-version="true"></script> }
+
+</div>

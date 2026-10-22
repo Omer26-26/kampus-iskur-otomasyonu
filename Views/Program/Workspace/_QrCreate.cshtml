@@ -1,0 +1,4 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
+@if(manager){<details class="card p-3 mb-3"><summary>Dinamik QR oturumu</summary><form asp-action="CreateWindow" method="post"><label>Başlangıç (Türkiye saati)<input type="datetime-local" name="start" required class="form-control"/></label><label>Bitiş<input type="datetime-local" name="end" required class="form-control"/></label><button class="btn btn-primary">QR ekranını aç</button></form></details>}

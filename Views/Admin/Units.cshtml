@@ -1,0 +1,310 @@
+@model List<IskurOtomasyonu.Models.UnitEntity>
+@{
+    ViewData["Title"] = "Üniversite Birimleri ve Kontenjan Yönetimi";
+    var adminRole = ViewBag.AdminRole as string ?? "SUPER";
+    var adminFaculty = ViewBag.AdminFaculty as string ?? "ALL";
+    var currentFaculty = ViewBag.CurrentFaculty as string ?? "";
+    var faculties = ViewBag.Faculties as List<string> ?? new List<string>();
+
+    int totalUnits = ViewBag.TotalUnits ?? 0;
+    int totalQuota = ViewBag.TotalQuota ?? 0;
+    int totalAssigned = ViewBag.TotalAssigned ?? 0;
+    int availableQuota = ViewBag.AvailableQuota ?? 0;
+}
+
+<div class="container-fluid py-4 px-lg-5">
+    <!-- Breadcrumb & Nav -->
+    <div class="su-page-heading d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a asp-controller="Admin" asp-action="Index" class="text-decoration-none text-muted small">
+                    <i class="bi bi-arrow-left"></i> Başvuru Listesine Dön
+                </a>
+            </div>
+            <span class="su-page-kicker">İŞKUR / ÇALIŞMA BİRİMLERİ</span><h1>
+                 Birim ve Kontenjan Yönetimi
+            </h1>
+            <p class="text-muted small mb-0">Selçuk Üniversitesi İŞKUR Gençlik Programı çalışma birimleri, kontenjan dolulukları ve danışman sorumluları.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <!-- Auto Assign Button -->
+            <form asp-controller="Admin" asp-action="AutoAssign" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-primary rounded-pill fw-bold shadow-sm" onclick="return confirm('Onaylanan ve henüz atanmamış tüm öğrenciler kontenjan durumuna göre otomatik olarak dağıtılsın mı?');">
+                     Öğrencileri Birimlere Dağıt
+                </button>
+            </form>
+
+            <!-- Add Unit Modal Trigger -->
+            @if (adminRole == "SUPER")
+            {
+                <button type="button" class="btn btn-success rounded-pill fw-bold shadow-sm text-white" data-bs-toggle="modal" data-bs-target="#unitModal" onclick="resetUnitForm()">
+                     Yeni Birim Tanımla
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 mb-4 shadow-sm" role="alert">
+             @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 mb-4 shadow-sm" role="alert">
+             @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <section class="su-metric-strip su-metric-strip-four" aria-label="Birim özeti">
+        <div><span>Toplam Birim</span><strong>@totalUnits</strong></div>
+        <div><span>Toplam Kontenjan</span><strong>@totalQuota</strong></div>
+        <div><span>Yerleşen Öğrenci</span><strong>@totalAssigned</strong></div>
+        <div><span>Kalan Kontenjan</span><strong>@availableQuota</strong></div>
+    </section>
+
+    <!-- Units Table / Grid -->
+    <div class="modern-card p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-2 border-bottom">
+            <h5 class="fw-bold text-dark mb-0">
+                 Üniversite Birimleri Listesi
+            </h5>
+            <div class="text-muted small">
+                Toplam <strong>@Model.Count</strong> birim listeleniyor.
+            </div>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="text-center py-5">
+                
+                <div class="fw-semibold text-secondary mt-2">Kayıtlı birim bulunamadı.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Birim Kodu & Adı</th>
+                            <th>Kategori / Kapsam</th>
+                            <th style="min-width: 180px;">Kontenjan Doluluk</th>
+                            <th>Birim Sorumlusu & İletişim</th>
+                            <th>Çalışma Lokasyonu</th>
+                            <th class="text-end pe-3">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var unit in Model)
+                        {
+                            var fillPercent = unit.TotalQuota > 0 ? (int)Math.Round((double)unit.AssignedCount / unit.TotalQuota * 100) : 0;
+                            var badgeClass = fillPercent >= 100 ? "bg-danger" : (fillPercent >= 75 ? "bg-warning text-dark" : "bg-success");
+                            var progressBarClass = fillPercent >= 100 ? "bg-danger" : (fillPercent >= 75 ? "bg-warning" : "bg-success");
+
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge bg-secondary font-monospace">@unit.Code</span>
+                                        <div>
+                                            <div class="fw-bold text-dark">@unit.Name</div>
+                                            @if (!string.IsNullOrWhiteSpace(unit.Description))
+                                            {
+                                                <div class="text-muted small" style="max-width: 320px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="@unit.Description">
+                                                    @unit.Description
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">@unit.Category</span>
+                                    <div class="text-muted small mt-1">
+                                        @(unit.FacultyScope == "GENEL" ? "Tüm Üniversite (Genel)" : unit.FacultyScope)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex justify-content-between align-items-center mb-1 small">
+                                        <span class="fw-bold text-dark">@unit.AssignedCount / @unit.TotalQuota Öğrenci</span>
+                                        <span class="badge @badgeClass rounded-pill">@fillPercent%</span>
+                                    </div>
+                                    <div class="progress" style="height: 7px;">
+                                        <div class="progress-bar @progressBarClass" role="progressbar" style="width: @Math.Min(fillPercent, 100)%" aria-valuenow="@fillPercent" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <div class="text-muted small mt-1">
+                                        Boş Kontenjan: <strong class="@(unit.TotalQuota - unit.AssignedCount <= 0 ? "text-danger" : "text-success")">@(Math.Max(0, unit.TotalQuota - unit.AssignedCount))</strong>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@unit.SupervisorName</div>
+                                    <div class="text-muted small">@unit.SupervisorTitle</div>
+                                    <div class="small text-muted mt-1">
+                                        <span class="me-2">@unit.SupervisorPhone</span>
+                                        <span>@unit.SupervisorEmail</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="small text-secondary">
+                                        @unit.WorkLocation
+                                    </span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" 
+                                                class="btn btn-outline-primary"
+                                                onclick='editUnit(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(unit)))'
+                                                title="Düzenle">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                        @if (adminRole == "SUPER")
+                                        {
+                                            <form asp-controller="Admin" asp-action="DeleteUnit" method="post" class="d-inline" onsubmit="return confirm('@unit.Name birimini silmek istediğinize emin misiniz?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@unit.Id" />
+                                                <button type="submit" class="btn btn-outline-danger" title="Sil">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal: Birim Ekle / Düzenle -->
+<div class="modal fade" id="unitModal" tabindex="-1" aria-labelledby="unitModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form asp-controller="Admin" asp-action="SaveUnit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="unitId" name="Id" value="@Guid.Empty" />
+
+                <div class="modal-header border-bottom px-4 pt-4">
+                    <h5 class="modal-title fw-bold text-dark" id="unitModalLabel">
+                         Birim Bilgileri
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-bold">Birim Adı</label>
+                            <input type="text" id="unitName" name="Name" class="form-control" placeholder="Örn: Bilgi İşlem Daire Başkanlığı" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Birim Kodu</label>
+                            <input type="text" id="unitCode" name="Code" class="form-control font-monospace" placeholder="Örn: BIDB-01" required />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Kategori</label>
+                            <select id="unitCategory" name="Category" class="form-select">
+                                <option value="Daire Başkanlığı">Daire Başkanlığı</option>
+                                <option value="Fakülte Sekreterliği">Fakülte Sekreterliği</option>
+                                <option value="Kütüphane">Kütüphane</option>
+                                <option value="Laboratuvar / Araştırma Merkezi">Laboratuvar / Araştırma Merkezi</option>
+                                <option value="Rektörlük Birimi">Rektörlük Birimi</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Fakülte Kapsamı</label>
+                            <select id="unitFacultyScope" name="FacultyScope" class="form-select">
+                                <option value="GENEL">GENEL (Tüm Üniversite)</option>
+                                @foreach (var f in faculties)
+                                {
+                                    <option value="@f">@f</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Toplam Kontenjan</label>
+                            <input type="number" id="unitTotalQuota" name="TotalQuota" class="form-control" min="1" max="500" value="10" required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Birim Sorumlusu Adı & Soyadı</label>
+                            <input type="text" id="unitSupervisorName" name="SupervisorName" class="form-control" placeholder="Örn: Ahmet Hakan KAYA" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Sorumlu Unvanı</label>
+                            <input type="text" id="unitSupervisorTitle" name="SupervisorTitle" class="form-control" placeholder="Örn: Şube Müdürü / Lab Koordinatörü" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Sorumlu Telefon</label>
+                            <input type="text" id="unitSupervisorPhone" name="SupervisorPhone" class="form-control" placeholder="Örn: 0332 223 25 00" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Sorumlu E-Posta</label>
+                            <input type="email" id="unitSupervisorEmail" name="SupervisorEmail" class="form-control" placeholder="Örn: birim@selcuk.edu.tr" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Çalışma Lokasyonu / Ofis</label>
+                            <input type="text" id="unitWorkLocation" name="WorkLocation" class="form-control" placeholder="Örn: Alaeddin Keykubat Kampüsü SKS Binası Zemin Kat" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Görev Tanımı & Açıklama</label>
+                            <textarea id="unitDescription" name="Description" class="form-control" rows="2" placeholder="Öğrencinin bu birimde yürüteceği faaliyetler ve sorumluluklar..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 pb-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                         Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function resetUnitForm() {
+        document.getElementById('unitModalLabel').innerHTML = ' Yeni Birim Ekle';
+        document.getElementById('unitId').value = '@Guid.Empty';
+        document.getElementById('unitName').value = '';
+        document.getElementById('unitCode').value = '';
+        document.getElementById('unitCategory').value = 'Daire Başkanlığı';
+        document.getElementById('unitFacultyScope').value = 'GENEL';
+        document.getElementById('unitTotalQuota').value = '10';
+        document.getElementById('unitSupervisorName').value = '';
+        document.getElementById('unitSupervisorTitle').value = '';
+        document.getElementById('unitSupervisorPhone').value = '';
+        document.getElementById('unitSupervisorEmail').value = '';
+        document.getElementById('unitWorkLocation').value = '';
+        document.getElementById('unitDescription').value = '';
+    }
+
+    function editUnit(u) {
+        document.getElementById('unitModalLabel').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i> Birimi Düzenle: ' + u.Name;
+        document.getElementById('unitId').value = u.Id;
+        document.getElementById('unitName').value = u.Name || '';
+        document.getElementById('unitCode').value = u.Code || '';
+        document.getElementById('unitCategory').value = u.Category || 'Daire Başkanlığı';
+        document.getElementById('unitFacultyScope').value = u.FacultyScope || 'GENEL';
+        document.getElementById('unitTotalQuota').value = u.TotalQuota || 10;
+        document.getElementById('unitSupervisorName').value = u.SupervisorName || '';
+        document.getElementById('unitSupervisorTitle').value = u.SupervisorTitle || '';
+        document.getElementById('unitSupervisorPhone').value = u.SupervisorPhone || '';
+        document.getElementById('unitSupervisorEmail').value = u.SupervisorEmail || '';
+        document.getElementById('unitWorkLocation').value = u.WorkLocation || '';
+        document.getElementById('unitDescription').value = u.Description || '';
+        
+        var modal = new bootstrap.Modal(document.getElementById('unitModal'));
+        modal.show();
+    }
+</script>

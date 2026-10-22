@@ -1,0 +1,183 @@
+@model List<IskurOtomasyonu.Models.ApplicationEntity>
+@{
+    ViewData["Title"] = "Yetkili Yönetim Paneli";
+    var currentStatus = ViewBag.CurrentStatus as string ?? "";
+    var currentType = ViewBag.CurrentType as string ?? "";
+    var searchTerm = ViewBag.SearchTerm as string ?? "";
+    var currentFaculty = ViewBag.CurrentFaculty as string ?? "";
+    var adminRole = ViewBag.AdminRole as string ?? "SUPER";
+    var adminFaculty = ViewBag.AdminFaculty as string ?? "ALL";
+    var faculties = ViewBag.Faculties as List<string> ?? new List<string>();
+
+    int totalCount = ViewBag.TotalCount ?? 0;
+    int pendingCount = ViewBag.PendingCount ?? 0;
+    int approvedCount = ViewBag.ApprovedCount ?? 0;
+    int missingDocsCount = ViewBag.MissingDocsCount ?? 0;
+    int rejectedCount = ViewBag.RejectedCount ?? 0;
+}
+
+<div class="container-fluid py-4 px-lg-5">
+    <header class="su-page-heading">
+        <span class="su-page-kicker">İŞKUR GENÇLİK PROGRAMI / YETKİLİ İŞLEMLERİ</span>
+        <h1>Başvuru ve Belge Yönetimi</h1>
+        <p class="text-muted">@(adminRole == "FACULTY" ? adminFaculty : "Selçuk Üniversitesi · Genel Koordinasyon") — Öğrenci evraklarını inceleyin, kayıt kararlarını ve arşiv işlemlerini yönetin.</p>
+        <div class="su-page-actions mt-4">
+            <a asp-controller="Uyeler" asp-action="Index" class="btn btn-primary">Üyeleri Ekle / Düzenle</a>
+            <a asp-controller="Uyeler" asp-action="Index" asp-route-state="TAMAMLANMADI" class="btn btn-outline-primary">Kaydı Tamamlanmayanlar</a>
+            <a asp-action="Units" class="btn btn-outline-secondary">Birim ve Kontenjanlar</a>
+            <a asp-action="DownloadBulkZip" asp-route-status="@currentStatus" asp-route-type="@currentType" asp-route-faculty="@currentFaculty" class="btn btn-outline-secondary">Toplu Evrak İndir</a>
+            <a asp-action="ExportCsv" asp-route-status="@currentStatus" asp-route-type="@currentType" asp-route-faculty="@currentFaculty" class="btn btn-outline-secondary">CSV Aktar</a>
+        </div>
+    </header>
+    <section class="su-metric-strip" aria-label="Başvuru özeti">
+        <div><span>Toplam Başvuru</span><strong>@totalCount</strong></div>
+        <div><span>İnceleme Bekleyen</span><strong>@pendingCount</strong></div>
+        <div><span>Onaylanan</span><strong>@approvedCount</strong></div>
+        <div><span>Eksik Evrak</span><strong>@missingDocsCount</strong></div>
+        <div><span>Reddedilen</span><strong>@rejectedCount</strong></div>
+    </section>
+    <!-- Filter & Search Bar -->
+    <div class="modern-card p-3 mb-4">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="@(adminRole == "SUPER" ? "col-md-3" : "col-md-4")">
+                <div class="input-group">
+                    
+                    <input type="text" name="search" aria-label="Başvurularda ara" class="form-control" placeholder="Ad, Soyad, TC, No veya Takip Kodu..." value="@searchTerm" />
+                </div>
+            </div>
+
+            @if (adminRole == "SUPER")
+            {
+                <div class="col-md-3">
+                    <select name="faculty" aria-label="Fakülte" class="form-select">
+                        <option value="">Tüm Fakülteler</option>
+                        @foreach (var f in faculties)
+                        {
+                            <option value="@f" selected="@(currentFaculty == f)">@f</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="@(adminRole == "SUPER" ? "col-md-2" : "col-md-3")">
+                <select name="status" aria-label="Başvuru durumu" class="form-select">
+                    <option value="">Tüm Durumlar</option>
+                    <option value="BEKLEMEDE" selected="@(currentStatus == "BEKLEMEDE")">İnceleme Bekleyenler</option>
+                    <option value="ONAYLANDI" selected="@(currentStatus == "ONAYLANDI")">Onaylananlar</option>
+                    <option value="EKSIK_BELGE" selected="@(currentStatus == "EKSIK_BELGE")">Eksik Belge Talebi</option>
+                    <option value="REDDEDILDI" selected="@(currentStatus == "REDDEDILDI")">Reddedilenler</option>
+                </select>
+            </div>
+
+            <div class="@(adminRole == "SUPER" ? "col-md-2" : "col-md-3")">
+                <select name="type" aria-label="Başvuru türü" class="form-select">
+                    <option value="">Tüm Başvuru Türleri</option>
+                    <option value="YURTTA_KALAN" selected="@(currentType == "YURTTA_KALAN")">Yurtta Kalan</option>
+                    <option value="YURTTA_KALMAYAN" selected="@(currentType == "YURTTA_KALMAYAN")">Yurtta Kalmayan</option>
+                </select>
+            </div>
+
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">Filtrele</button>
+                <a asp-action="Index" class="btn btn-outline-secondary" title="Filtreleri Temizle"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Applications Table -->
+    <div class="modern-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-uppercase">
+                    <tr>
+                        <th class="ps-3">Takip Kodu</th>
+                        <th>Öğrenci Bilgileri</th>
+                        <th>Fakülte / Bölüm</th>
+                        <th>Kategori</th>
+                        <th>Banka IBAN</th>
+                        <th>Tarih</th>
+                        <th>Durum</th>
+                        <th class="text-end pe-3">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody class="small">
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                
+                                Bu filtreleme kriterlerine uygun başvuru kaydı bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-bold text-primary font-monospace">@item.TrackingCode</td>
+                                <td>
+                                    <div class="fw-bold text-dark">@item.FirstName @item.LastName</div>
+                                    <div class="text-muted small">T.C: <strong>@item.TcNo</strong> | No: @item.StudentNo</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@item.Faculty</div>
+                                    <div class="text-muted small">@item.Department</div>
+                                </td>
+                                <td>
+                                    @if (item.ApplicationType == "YURTTA_KALAN")
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Yurtta Kalan</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info-subtle text-dark border border-info-subtle">Yurtta Kalmayan</span>
+                                    }
+                                </td>
+                                <td class="font-monospace small text-truncate" style="max-width: 140px;">@item.Iban</td>
+                                <td class="text-muted">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (item.Status == "BEKLEMEDE")
+                                    {
+                                        <span class="badge badge-status-beklemede px-2 py-1 rounded-pill">İnceleme Bekliyor</span>
+                                    }
+                                    else if (item.Status == "ONAYLANDI")
+                                    {
+                                        <span class="badge badge-status-onaylandi px-2 py-1 rounded-pill">Onaylandı</span>
+                                    }
+                                    else if (item.Status == "EKSIK_BELGE")
+                                    {
+                                        <span class="badge badge-status-eksik_belge px-2 py-1 rounded-pill">Eksik Belge</span>
+                                    }
+                                    else if (item.Status == "REDDEDILDI")
+                                    {
+                                        <span class="badge badge-status-reddedildi px-2 py-1 rounded-pill">Reddedildi</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.AssignedUnitName))
+                                    {
+                                        <div class="mt-1">
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle text-truncate" style="max-width: 160px; font-size: 0.72rem;" title="Görev Yeri: @item.AssignedUnitName">
+                                                @item.AssignedUnitName
+                                            </span>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-end pe-3">
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-action="Detail" asp-route-id="@item.Id" class="btn btn-outline-primary fw-semibold" title="Evrakları İncele">
+                                             İncele
+                                        </a>
+                                        <a asp-action="DownloadStudentZip" asp-route-id="@item.Id" class="btn btn-outline-warning text-dark fw-semibold" title="Bu Öğrencinin Tüm Evraklarını ZIP İndir">
+                                             ZIP
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+

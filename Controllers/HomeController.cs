@@ -1,21 +1,33 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using IskurOtomasyonu.Services;
+using IskurOtomasyonu.Models;
 
 namespace IskurOtomasyonu.Controllers;
 
-public class HomeController(WorkPlanPolicyProvider policies) : Controller
+public class HomeController : Controller
 {
-    public IActionResult Index() => View();
+    private readonly ILogger<HomeController> _logger;
 
-    public async Task<IActionResult> Rules() => View(await policies.GetAsync(DateOnly.FromDateTime(DateTime.Today)));
-
-    [Route("Home/Error")]
-    public IActionResult Error() => View();
-
-    [Route("Home/StatusCode")]
-    public IActionResult StatusCodePage(int code)
+    public HomeController(ILogger<HomeController> logger)
     {
-        Response.StatusCode = code;
-        return View("StatusCode", code);
+        _logger = logger;
+    }
+
+    public IActionResult Index()
+    {
+        if (IskurController.IsStudentLoggedIn(HttpContext.Session) || LoginController.IsAdminLoggedIn(HttpContext.Session))
+            return RedirectToAction("Index", "Program");
+        return View();
+    }
+
+    public IActionResult Privacy()
+    {
+        return View();
+    }
+
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error()
+    {
+        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
 }

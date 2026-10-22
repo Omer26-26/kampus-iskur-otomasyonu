@@ -1,76 +1,98 @@
-using IskurOtomasyonu.Data;
-using IskurOtomasyonu.Security;
 using IskurOtomasyonu.Services;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using IskurOtomasyonu.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
+var keyDirectory = builder.Configuration["DataProtection:KeyDirectory"];
+if (!string.IsNullOrWhiteSpace(keyDirectory))
+{
+    var protection = builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(keyDirectory, builder.Environment.ContentRootPath)))
+        .SetApplicationName("IskurOtomasyonu");
+    if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
+}
 
-builder.Services.AddControllersWithViews();
-builder.Services.AddDbContext<IskurDbContext>(options =>
+// Add services to the container.
+builder.Services.AddControllersWithViews(options =>
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("IskurDatabase"));
-});
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy(PolicyNames.FacultyManagement, policy =>
-        policy.RequireRole(RoleNames.FacultySecretary, RoleNames.DeanOffice, RoleNames.FacultyAdministration, RoleNames.Coordinator));
-    options.AddPolicy(PolicyNames.DepartmentManagement, policy =>
-        policy.RequireRole(RoleNames.DepartmentHead));
-    options.AddPolicy(PolicyNames.AdvisorWork, policy =>
-        policy.RequireRole(RoleNames.Advisor));
-});
-builder.Services.AddSingleton<ICourseScheduleProvider, DemoSumobCourseScheduleProvider>();
-builder.Services.AddScoped<DemoScheduleService>();
-builder.Services.AddScoped<WorkPlanPolicyProvider>();
-builder.Services.AddScoped<MonthlyPlanWorkflow>();
-builder.Services.AddScoped<LeaveService>();
-builder.Services.Configure<IskurOtomasyonu.Models.PaymentSettings>(builder.Configuration.GetSection("Payments"));
-builder.Services.AddScoped<PaymentEstimateService>();
-builder.Services.AddScoped<VizeStudentService>();
-builder.Services.AddSingleton<ApplicationService>();
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+    options.Filters.Add<IskurOtomasyonu.Services.LegacyRoleFilter>();
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.ResponseCacheAttribute
     {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/AccessDenied";
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        NoStore = true,
+        Location = Microsoft.AspNetCore.Mvc.ResponseCacheLocation.None
     });
+}).AddRazorRuntimeCompilation();
+
+// MSSQL Entity Framework Core DbContext
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (!string.IsNullOrEmpty(connectionString))
+{
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseSqlServer(connectionString));
+    builder.Services.AddDbContext<ProgramDbContext>(options => options.UseSqlServer(connectionString, sql => sql.MigrationsHistoryTable("ProgramMigrationHistory")));
+}
+builder.Services.AddDbContextFactory<LegacyDbContext>(options=>options.UseSqlServer(connectionString,sql=>sql.MigrationsHistoryTable("LegacyMigrationHistory")));
+builder.Services.AddSingleton<RelationalAttendanceStore>();
+builder.Services.AddScoped<ProgramIdentityService>();
+builder.Services.AddScoped<ProgramLegacyBridge>();
+builder.Services.AddScoped<ProgramAccess>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddRateLimiter(options => {
+    options.RejectionStatusCode=429;
+    options.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"local",_=>new FixedWindowRateLimiterOptions { PermitLimit=20,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
+});
+
+// Session desteği
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(8);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.Name = ".IskurAdmin.Session";
+});
+
+// Register application services
+builder.Services.AddHttpClient();
+var dataMode=builder.Configuration["DataBackend:Mode"]??"SqlServer";
+if(dataMode is not ("SqlServer" or "Supabase"))throw new InvalidOperationException("DataBackend:Mode SqlServer veya Supabase olmalıdır.");
+builder.Services.AddSingleton<SupabaseService>();
+builder.Services.AddScoped<SqlApplicationStore>();
+builder.Services.AddScoped<ISupabaseService>(sp=>dataMode=="SqlServer"?sp.GetRequiredService<SqlApplicationStore>():sp.GetRequiredService<SupabaseService>());
+builder.Services.AddSingleton<MemberService>();
+builder.Services.AddSingleton<AttendanceService>();
+builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddScoped<StaffService>();
+builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();
-
-if (app.Environment.IsDevelopment())
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<IskurDbContext>();
-    await db.Database.MigrateAsync();
-    await DemoDataSeeder.SeedAsync(db);
-}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+app.Use(async (context,next) => {context.Response.Headers["Referrer-Policy"]="no-referrer";context.Response.Headers["X-Content-Type-Options"]="nosniff";await next();});
+// Geçmiş wwwroot yüklemeleri de doğrudan statik URL ile sunulmaz.
+app.Use(async (context,next) => { if(context.Request.Path.StartsWithSegments("/uploads")) { context.Response.StatusCode=404; return; } await next(); });
+app.UseStaticFiles();
 app.UseRouting();
-app.UseAuthentication();
-
-app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}");
+app.UseRateLimiter();
+app.UseSession();
 
 app.UseAuthorization();
 
-app.MapStaticAssets();
-
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
-
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+

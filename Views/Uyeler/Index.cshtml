@@ -1,0 +1,68 @@
+@model List<IskurOtomasyonu.Models.RegistrationViewModel>
+@{
+    ViewData["Title"] = "Üyeleri Ekle / Düzenle";
+    var currentState = ViewBag.State as string ?? "";
+    var counts = ViewBag.Counts as Dictionary<string, int> ?? new();
+    var filters = new Dictionary<string, string> { [""] = "Tümü", ["TAMAMLANMADI"] = "Kaydı Tamamlanmayanlar", ["BASLAMADI"] = "Evrak Yüklemeyenler", ["EKSIK"] = "Eksik Evrak", ["INCELEME"] = "İnceleme Bekleyenler", ["ONAYLANDI"] = "Kayıt Tamamlananlar", ["REDDEDILDI"] = "Onaylanmayanlar", ["KAPATILDI"] = "Kapatılan Kayıtlar" };
+}
+<div class="container py-4">
+    <div class="su-page-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div><span class="su-page-kicker">İŞKUR / KAZANAN ÖĞRENCİLER</span><h1>Üyeleri Ekle / Düzenle</h1><p class="text-muted mb-0">İŞKUR kazanan öğrenciler · @(ViewBag.Scope ?? "Tüm fakülteler")</p></div>
+        <div class="d-flex flex-wrap gap-2"><a asp-action="Edit" class="btn btn-primary">Manuel Üye Ekle</a><a asp-action="Import" class="btn btn-outline-primary">CSV / Excel Yükle</a></div>
+    </div>
+    @if (TempData["SuccessMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
+    @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <div class="alert alert-info">Kazanan öğrenciler, evrak yüklememiş olsalar da listelenir. Kayıt, tüm evraklar yüklenip yetkili onayı verildiğinde tamamlanır. Tamamlanmamış kaydı gerekçeyle kapatıp yerine yeni öğrenci ekleyebilirsiniz.</div>
+    <div class="su-filter-nav">
+    @foreach (var filter in filters)
+    {
+        var count = filter.Key == "" ? counts.Values.Sum() : filter.Key == "TAMAMLANMADI" ? counts.GetValueOrDefault("BASLAMADI") + counts.GetValueOrDefault("EKSIK") : counts.GetValueOrDefault(filter.Key);
+        <a asp-action="Index" asp-route-state="@filter.Key" asp-route-search="@ViewBag.Search"  aria-current="@(currentState == filter.Key ? "page" : null)">@filter.Value <small>@count</small></a>
+    }
+    </div>
+    <form method="get" class="su-search-bar">
+        <input type="hidden" name="state" value="@currentState" />
+        <label for="search" class="visually-hidden">Üye ara</label>
+        <input id="search" name="search" value="@ViewBag.Search" class="form-control" placeholder="Ad, soyad, öğrenci numarası veya bölüm ara" />
+        <button class="btn btn-outline-primary">Ara</button><a asp-action="Index" class="btn btn-outline-secondary">Temizle</a>
+    </form>
+    <div class="card shadow-sm"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Öğrenci</th><th>Öğrenci No</th><th>Fakülte / Bölüm</th><th>Kayıt / Evrak Durumu</th><th>İşlem</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model)
+            {
+                var member = row.Member!;
+                var uploadedCount = row.RequiredDocuments.Keys.Count(key => row.Documents.Any(d => d.DocumentCategory == key && d.FileSize > 0));
+                <tr>
+                    <td class="fw-semibold">@member.FirstName @member.LastName<br /><small class="text-muted">@member.Email</small></td>
+                    <td>@member.StudentNo</td><td>@member.Faculty<br /><small class="text-muted">@member.Department</small></td>
+                    <td><span class="badge @(row.State == "ONAYLANDI" ? "bg-success" : row.State == "KAPATILDI" ? "bg-secondary" : "bg-warning text-dark")">@row.StateLabel</span>
+                        <div class="small mt-2">@(row.Application == null ? "Henüz evrak yüklenmedi" : $"{uploadedCount} / {row.RequiredDocuments.Count} evrak türü yüklendi")</div>
+                        @if (!member.IsActive) { <div class="small text-muted">@member.ClosureReason</div> }
+                    </td>
+                    <td style="min-width:240px">
+                        <div class="d-flex flex-wrap gap-2"><a asp-action="Edit" asp-route-id="@member.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                        @if (row.Application != null) { <a asp-controller="Admin" asp-action="Detail" asp-route-id="@row.Application.Id" class="btn btn-sm btn-primary">Evrakları İncele / Onayla</a> }
+                        @if (!member.IsActive) { <a asp-action="Edit" class="btn btn-sm btn-outline-primary">Yerine Öğrenci Ekle</a> }</div>
+                        @if (row.State == "BASLAMADI" || row.State == "EKSIK")
+                        {
+                            <details class="mt-2"><summary class="small text-danger">Tamamlanmamış Kaydı Kapat</summary>
+                                <form asp-action="Close" method="post" class="mt-2">
+                                    <input type="hidden" name="id" value="@member.Id" />
+                                    <label class="form-label small" for="reason-@member.Id">Kapatma gerekçesi</label><input id="reason-@member.Id" name="reason" class="form-control form-control-sm" maxlength="500" required />
+                                    <small class="d-block text-muted mt-1">Bu öğrenci artık evrak yükleyemez. Yerine öğrenci ayrıca eklenir.</small>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger mt-2">Kaydı Kapat</button>
+                                </form>
+                            </details>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="5" class="text-center text-muted py-5">Bu filtreye uygun öğrenci bulunamadı.</td></tr> }
+            </tbody>
+        </table>
+    </div></div>
+    <p class="text-muted small mt-2">@Model.Count üye listeleniyor.</p>
+    <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-secondary">Yönetim Paneline Dön</a>
+</div>

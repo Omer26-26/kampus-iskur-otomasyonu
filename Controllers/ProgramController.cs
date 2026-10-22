@@ -1,0 +1,443 @@
+using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using IskurOtomasyonu.Data;
+using IskurOtomasyonu.Models;
+using IskurOtomasyonu.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
+namespace IskurOtomasyonu.Controllers;
+
+// Her okuma ve yazma aynı kayıt kapsamı sorgusunu kullanır. Model binding entity kabul etmez.
+public class ProgramController(ProgramDbContext db, ApplicationDbContext accounts, ProgramAccess access, TimeProvider clock) : Controller
+{
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        if (!await access.Load(HttpContext.Session)) { context.Result = HttpMethods.IsGet(Request.Method) ? RedirectToAction("Index","Iskur",new { tab="login",redirect=Request.Path+Request.QueryString }) : StatusCode(401); return; }
+        if(!ModelState.IsValid){context.Result=BadRequest("İstek alanlarının biçimi geçersiz.");return;}
+        await next();
+    }
+    private IQueryable<Participation> Scoped => access.Scope(db.Participations.Include(p => p.Student));
+    private void Audit(string action, object record, string detail = "") => db.Audits.Add(new() { Actor = access.ActorId.ToString(), Action = action, Record = record.ToString() ?? "", Detail = detail });
+    private async Task<ProgramPolicy> Policy() => await db.Policies.SingleOrDefaultAsync(p => p.Id == 1) ?? new();
+    private IActionResult Done(string message)
+    {
+        TempData["ProgramMessage"] = message;
+        // Fetch must not consume the flash message by following a redirect before navigation.
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return Json(new { saved = true });
+        return RedirectToAction(nameof(Index));
+    }
+    private static bool Text(string? value, int max = 2000) => !string.IsNullOrWhiteSpace(value) && value.Length <= max;
+    private async Task<ProgramDepartment> DepartmentFor(string faculty,string name)
+    {
+        var value=db.Departments.Local.FirstOrDefault(d=>d.Faculty==faculty&&d.Name==name)??await db.Departments.SingleOrDefaultAsync(d=>d.Faculty==faculty&&d.Name==name);
+        if(value==null){value=new(){Faculty=faculty,Name=name};db.Departments.Add(value);}return value;
+    }
+    private async Task<ProgramWorkUnit> UnitFor(string faculty,string name)
+    {
+        var value=db.Units.Local.FirstOrDefault(d=>d.Faculty==faculty&&d.Name==name)??await db.Units.SingleOrDefaultAsync(d=>d.Faculty==faculty&&d.Name==name);
+        if(value==null){value=new(){Faculty=faculty,Name=name};db.Units.Add(value);}return value;
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Catalog(string kind,string faculty,string name,bool active)
+    {
+        if(!access.Manager||(access.Role!="SUPER"&&faculty!=access.Faculty)||!Text(faculty,200)||!Text(name,150))return StatusCode(403);
+        if(kind=="department"){var item=await DepartmentFor(faculty,name);item.Active=active;}
+        else if(kind=="unit"){var item=await UnitFor(faculty,name);item.Active=active;}
+        else return BadRequest();
+        Audit("Bölüm/birim yönetimi",kind,$"{name}; Aktif={active}");await db.SaveChangesAsync();return Done("Bölüm/birim kaydı güncellendi. Geçmiş atamalar korundu.");
+    }
+    [HttpPost, ValidateAntiForgeryToken,RequestSizeLimit(11*1024*1024)]
+    public async Task<IActionResult> AttachLeaveDocument(Guid id,IFormFile document,[FromServices] IWebHostEnvironment env)
+    {
+        if(access.Role!="STUDENT"||document==null)return StatusCode(403);
+        var scoped=db.Leaves.Where(l=>l.Id==id&&Scoped.Select(p=>p.Id).Contains(l.ParticipationId));
+        if(!await scoped.AnyAsync())return StatusCode(403);
+        var error=RegistrationService.ValidateFile(document);if(error!=null)return BadRequest(error);
+        var folder=Path.Combine(env.ContentRootPath,"App_Data","leave-documents");Directory.CreateDirectory(folder);
+        var file=Guid.NewGuid().ToString("N")+Path.GetExtension(document.FileName).ToLowerInvariant();
+        var path=Path.Combine(folder,file);var committed=false;var created=false;
+        await using var tx=await db.Database.BeginTransactionAsync();
+        try
+        {
+            // One atomic conditional update reserves the slot even for concurrent requests.
+            var changed=await scoped.Where(l=>l.State=="Bekliyor"&&l.DocumentPath==null)
+                .ExecuteUpdateAsync(update=>update.SetProperty(l=>l.DocumentPath,file).SetProperty(l=>l.DocumentName,Path.GetFileName(document.FileName)));
+            if(changed==0)return Conflict("Yalnızca bekleyen talebe bir belge eklenebilir.");
+            await using(var stream=new FileStream(path,FileMode.CreateNew)){created=true;await document.CopyToAsync(stream);}
+            Audit("İzin belgesi ekleme",id);await db.SaveChangesAsync();await tx.CommitAsync();committed=true;
+            return Done("Belge özel depoya kaydedildi.");
+        }
+        finally { if(!committed&&created)System.IO.File.Delete(path); }
+    }
+    [HttpGet]
+    public async Task<IActionResult> LeaveDocument(Guid id,[FromServices] IWebHostEnvironment env)
+    {
+        if(access.Role!="STUDENT"&&!access.Manager)return StatusCode(403);
+        var leave=await db.Leaves.SingleOrDefaultAsync(l=>l.Id==id&&Scoped.Select(p=>p.Id).Contains(l.ParticipationId));
+        if(leave?.DocumentPath==null||Path.GetFileName(leave.DocumentPath)!=leave.DocumentPath)return NotFound();
+        var path=Path.Combine(env.ContentRootPath,"App_Data","leave-documents",leave.DocumentPath);if(!System.IO.File.Exists(path))return NotFound();
+        Audit("İzin belgesi indirme",id);await db.SaveChangesAsync();return PhysicalFile(path,"application/octet-stream",leave.DocumentName??"belge");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveStaff(string username,string fullName,string role,string faculty,string? department,string? password,bool active=true)
+    {
+        if(access.Role!="SUPER") return StatusCode(403);
+        if(role is not ("SUPER" or "FACULTY" or "HEAD" or "ADVISOR") || !Text(username,150) || !Text(fullName,200) || !FacultyConstants.Faculties.Contains(faculty) || role is "HEAD" or "ADVISOR" && !Text(department,150)) return BadRequest();
+        username=username.Trim().ToLowerInvariant();if(!username.Contains('@'))username+="@selcuk.edu.tr";
+        var staff=await accounts.Staff.SingleOrDefaultAsync(s=>s.Username==username);
+        if(staff?.Id==access.ActorId && (!active || role!="SUPER")) return BadRequest("Kendi yönetici erişiminizi kapatamazsınız.");
+        if(staff==null){if(password==null||password.Length<12)return BadRequest("Yeni personel parolası en az 12 karakter olmalıdır.");staff=new(){Id=Guid.NewGuid(),Username=username};accounts.Staff.Add(staff);}
+        if(!string.IsNullOrEmpty(password)){if(password.Length<12||password.Length>200)return BadRequest();var salt=RandomNumberGenerator.GetBytes(16);staff.PasswordSalt=Convert.ToBase64String(salt);staff.PasswordHash=Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password,salt,100_000,HashAlgorithmName.SHA256,32));}
+        staff.FullName=fullName;staff.Role=role;staff.Faculty=faculty;staff.Department=department??"";staff.IsActive=active;
+        await accounts.SaveChangesAsync();Audit("Personel yetkisi güncelleme",staff.Id);await db.SaveChangesAsync();return Done("Personel yetkileri güncellendi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportLegacy([FromServices] ProgramLegacyBridge bridge)
+    {
+        if(!access.Manager)return StatusCode(403);
+        var result=await bridge.ImportAsync(access.Role=="SUPER"?null:access.Faculty);
+        Audit("SQL arşivinden profil aktarımı","LegacyMember",$"{result.Profiles} profil; {result.Periods} dönem; {result.AwaitingStart} başlangıç bekliyor.");await db.SaveChangesAsync();
+        return Done($"{result.Profiles} profil ve {result.Periods} kayıtlı katılım dönemi eklendi. {result.AwaitingStart} öğrenci başlangıç tarihi bekliyor. Geçmiş puantaj SQL arşivinden görüntülenir.");
+    }
+    [HttpGet]
+    public async Task<IActionResult> Index(int? year, int? month, Guid? student, string? department, Guid? advisor, bool? active, bool? completed,DateOnly? programStart,DateOnly? programEnd,DateOnly? workDate,string? leaveState)
+    {
+        var today = ProgramRules.Today(clock.GetUtcNow()); var y = year ?? today.Year; var m = month ?? today.Month;
+        if (y is < 2000 or > 2100 || m is < 1 or > 12) return BadRequest();
+        if(Request.Query["view"]=="management"&&!access.Manager)return StatusCode(403);
+        ViewBag.Staff=await accounts.Staff.Where(s=>s.IsActive&&(access.Role=="SUPER"||s.Faculty==access.Faculty)&&(access.Role!="HEAD"||s.Department==access.Department)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync();
+        var q = Scoped;
+        if (student != null) q = q.Where(p => p.StudentId == student);
+        if (department != null) q = q.Where(p => p.Student.Department == department);
+        if (advisor != null) q = q.Where(p => p.AdvisorId == advisor);
+        if (active != null) q = q.Where(p => p.Student.Active == active);
+        if(completed!=null)q=q.Where(p=>db.Tasks.Any(t=>t.ParticipationId==p.Id&&t.Completed==completed));
+        if(programStart!=null)q=q.Where(p=>p.Start>=programStart);
+        if(programEnd!=null)q=q.Where(p=>p.End!=null&&p.End<=programEnd);
+        if(workDate!=null)q=q.Where(p=>db.Days.Any(d=>d.Plan.ParticipationId==p.Id&&d.Date==workDate));
+        if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
+        var people = await q.AsNoTracking().ToListAsync(); var ids = people.Select(p => p.Id).ToList();
+        var plans = await db.Plans.Include(p => p.Days).Include(p=>p.Exclusions).Where(p => ids.Contains(p.ParticipationId) && p.Year == y && p.Month == m).AsNoTracking().ToListAsync();
+        var tasks = db.Tasks.Include(t => t.Evaluations).Where(t => ids.Contains(t.ParticipationId));
+        if (completed != null) tasks = tasks.Where(t => t.Completed == completed);
+        var result = new ProgramDashboard { SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, Year = y, Month = m, Students = people, Plans = plans,
+            Assignments=await db.Assignments.Where(a=>ids.Contains(a.ParticipationId)).AsNoTracking().ToListAsync(),
+            AccountProfile=access.Role=="STUDENT"?await db.Students.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==access.ProgramStudentId):null,
+            AwaitingParticipation=access.Manager?await db.Students.AsNoTracking().Where(s=>(access.Role=="SUPER"||s.Faculty==access.Faculty)&&!db.Participations.Any(p=>p.StudentId==s.Id)).ToListAsync():[],
+            Leaves = await db.Leaves.Where(l => ids.Contains(l.ParticipationId)).AsNoTracking().ToListAsync(),
+            Tasks = await tasks.AsNoTracking().ToListAsync(), Notices = await db.Notices.Where(n => ids.Contains(n.ParticipationId)).AsNoTracking().ToListAsync(),
+            Attendance = await db.Attendance.Include(a => a.PlannedDay).ThenInclude(d => d.Plan).Where(a => ids.Contains(a.PlannedDay.Plan.ParticipationId)).AsNoTracking().ToListAsync(),
+            Holidays = await db.Holidays.Where(h => h.Date.Year == y).AsNoTracking().ToListAsync(), Policy = await Policy() };
+        Audit("Kayıt görüntüleme", "Program", $"{y}-{m:00}; {people.Count} katılım"); await db.SaveChangesAsync();
+        var visibleAdvisorIds=people.Where(p=>p.AdvisorId!=null).Select(p=>p.AdvisorId!.Value)
+            .Concat(result.Assignments.Select(a=>a.AdvisorId))
+            .Concat(plans.Where(p=>p.ApprovedBy!=null).Select(p=>p.ApprovedBy!.Value))
+            .Concat(result.Leaves.Where(l=>l.ReviewedBy!=null).Select(l=>l.ReviewedBy!.Value)).Distinct().ToList();
+        var staffOptions=(List<StaffOption>)ViewBag.Staff;
+        ViewBag.ActiveAdvisorIds=staffOptions.Where(s=>s.Role=="ADVISOR").Select(s=>s.Id).ToHashSet();
+        staffOptions.AddRange(await accounts.Staff.Where(s=>visibleAdvisorIds.Contains(s.Id)&&!staffOptions.Select(o=>o.Id).Contains(s.Id)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync());
+        return View(result);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartParticipation(Guid studentId,DateOnly start)
+    {
+        if(!access.Manager||start==default)return StatusCode(403);
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var person=await db.Students.SingleOrDefaultAsync(s=>s.Id==studentId&&(access.Role=="SUPER"||s.Faculty==access.Faculty));
+        if(person==null)return NotFound();
+        if(await db.Participations.AnyAsync(p=>p.StudentId==studentId))return Conflict("Bu öğrenci için katılım zaten var. Yeni dönem işlemini kullanınız.");
+        db.Participations.Add(new(){Student=person,Start=start,Decision="Yetkili tarafından başlangıç tarihi doğrulanarak açıldı."});
+        Audit("İlk katılım",studentId,start.ToString("yyyy-MM-dd"));await db.SaveChangesAsync();await tx.CommitAsync();return Done("Hesaba bağlı ilk katılım açıldı.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start)
+    {
+        if (!access.Manager || access.Role != "SUPER" && faculty != access.Faculty) return StatusCode(403);
+        var person = new ProgramStudent { TcNo = tcNo, StudentNo = studentNo, Name = name, Faculty = faculty, Department = department, Email = email?.Trim().ToLowerInvariant() ?? "", Phone = phone, Iban = iban?.Replace(" ", "").ToUpperInvariant() ?? "", RegistrationYear = start.Year };
+        var validation = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(person, new(person), validation, true) || !System.Text.RegularExpressions.Regex.IsMatch(tcNo ?? "", @"^[1-9][0-9]{10}$") || start == default) return BadRequest("Profil alanları geçersiz.");
+        var existing = await db.Students.SingleOrDefaultAsync(p => p.TcNo == tcNo);
+        if (existing != null) return BadRequest("Öğrenci zaten kayıtlı. Yeni katılım dönemi kullanınız.");
+        if (await db.Students.AnyAsync(p => p.StudentNo == studentNo || p.Email == person.Email)) return Conflict("Mükerrer numara/e-posta.");
+        person.AcademicDepartment=await DepartmentFor(faculty,department);
+        if(!person.AcademicDepartment.Active)return BadRequest("Bölüm pasif.");
+        db.Students.Add(person); db.Participations.Add(new() { Student = person, Start = start }); Audit("Öğrenci kaydı", person.Id);
+        try { await db.SaveChangesAsync(); } catch (DbUpdateException) { return Conflict("Kayıt veri bütünlüğü kuralına uymuyor."); }
+        return Done("Öğrenci ve ilk katılım dönemi kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> NewPeriod(Guid id, DateOnly start)
+    {
+        if (!access.Manager || start == default) return StatusCode(403);
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (await db.Participations.AnyAsync(x => x.StudentId == p.StudentId && (x.End == null || x.End >= start))) return BadRequest("Önce önceki katılımı bitiriniz; dönemler çakışamaz.");
+        db.Participations.Add(new() { StudentId = p.StudentId, Start = start }); p.Student.Active = true; Audit("Yeni katılım", p.StudentId);
+        await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Önceki kayıtlar korunarak yeni dönem açıldı.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(Guid id, string email, string phone)
+    {
+        if (access.Role != "STUDENT" && !access.Manager) return StatusCode(403);
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
+        if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) || !Text(email,150) || !new System.ComponentModel.DataAnnotations.PhoneAttribute().IsValid(phone) || !Text(phone,30)) return BadRequest();
+        p.Student.Email = email.Trim().ToLowerInvariant(); p.Student.Phone = phone; Audit("İletişim değişikliği", p.StudentId);
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var linked=await db.AccountLinks.AsNoTracking().SingleOrDefaultAsync(l=>l.ProgramStudentId==p.StudentId);
+        if(linked!=null&&db.Database.IsSqlServer()){
+            if(await accounts.Students.AnyAsync(s=>s.Id!=linked.AccountId&&s.StudentEmail==p.Student.Email))return Conflict("E-posta başka bir hesaba ait.");
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Students SET StudentEmail={p.Student.Email},Phone={phone} WHERE Id={linked.AccountId}; UPDATE LegacyMember SET Email={p.Student.Email},Phone={phone} WHERE Id={linked.MemberId};");
+        }
+        try { await db.SaveChangesAsync();await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict(); }
+        return Done("İletişim bilgileri güncellendi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Assign(Guid id, string? unit, Guid? advisor)
+    {
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
+        if (unit != null) { if (!access.Manager || !Text(unit,200)) return StatusCode(403); var workUnit=await UnitFor(p.Student.Faculty,unit.Trim());if(!workUnit.Active)return BadRequest("Çalışma birimi pasif.");p.WorkUnit=workUnit;p.Unit = unit.Trim(); }
+        if (advisor != null)
+        {
+            if (access.Role != "HEAD") return StatusCode(403);
+            if (!await accounts.Staff.AnyAsync(s => s.Id == advisor && s.Role == "ADVISOR" && s.IsActive && s.Faculty == p.Student.Faculty && s.Department == p.Student.Department)) return BadRequest("Danışman aynı bölümde aktif olmalıdır.");
+            var previous = await db.Assignments.Where(a => a.ParticipationId == id && a.Until == null).ToListAsync();
+            foreach (var a in previous) a.Until = clock.GetUtcNow().UtcDateTime;
+            p.AdvisorId = advisor; db.Assignments.Add(new() { ParticipationId = id, AdvisorId = advisor.Value });
+        }
+        Audit("Atama değişikliği", id); await db.SaveChangesAsync(); return Done("Atama geçmişi korunarak güncellendi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> EndPeriod(Guid id, DateOnly end, string decision)
+    {
+        if (!access.Manager || !Text(decision)) return StatusCode(403);
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
+        if (end < p.Start || p.End != null) return BadRequest("Dönem kapanmış veya tarih geçersiz.");
+        if (await db.Attendance.AnyAsync(a => a.PlannedDay.Plan.ParticipationId == id && a.PlannedDay.Date > end)) return BadRequest("Bitiş tarihinden sonra gerçekleşmiş devam kaydı var.");
+        p.End = end; p.Decision = decision; p.Student.Active = false; Audit("Yetkili dönem bitirme kararı", id, decision);
+        await db.SaveChangesAsync(); return Done("Yetkili kararı kaydedildi; geçmiş silinmedi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates, string[] slots, bool[] classes, bool declaration, string? explanation,DateOnly[]? exams=null)
+    {
+        if (access.Role != "STUDENT" && !access.Manager) return StatusCode(403);
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active) return StatusCode(403);
+        if (dates.Length != slots.Length || dates.Length != classes.Length || dates.Length > 31 || (explanation?.Length ?? 0) > 2000) return BadRequest();
+        var selections = dates.Select((d,i) => new PlanSelection(d, slots[i], classes[i])).ToList(); var policy = await Policy();
+        var error = ProgramRules.ValidatePlan(p,year,month,selections,await db.Holidays.ToListAsync(),policy,clock.GetUtcNow(),access.Manager,declaration,explanation,exams);
+        if (error != null) return BadRequest(error);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var plan = await db.Plans.Include(x => x.Days).Include(x=>x.Exclusions).SingleOrDefaultAsync(x => x.ParticipationId == id && x.Year == year && x.Month == month);
+        if (plan != null && await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == plan.Id)) return BadRequest("Devam kaydı bulunan plan değiştirilemez.");
+        if (plan != null && await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State != "Reddedildi" && l.Start <= new DateOnly(year,month,1).AddMonths(1).AddDays(-1) && l.End >= new DateOnly(year,month,1))) return BadRequest("Bu ayın izin talepleri varken plan değiştirilemez.");
+        var other = await db.Days.Where(d => d.Plan.ParticipationId == id && (d.Plan.Year != year || d.Plan.Month != month)).Select(d => d.Date).ToListAsync();
+        if (other.Concat(dates).GroupBy(AttendanceService.Monday).Any(g => g.Count() > 3)) return BadRequest("Komşu ay dahil haftada en fazla üç gün olabilir.");
+        if (plan == null) { plan = new() { ParticipationId = id, Year = year, Month = month }; db.Plans.Add(plan); }
+        else { Audit("Önceki plan", plan.Id, JsonSerializer.Serialize(plan.Days.Select(d => new { d.Date,d.Slot,d.Hours }))); db.Days.RemoveRange(plan.Days);db.Exclusions.RemoveRange(plan.Exclusions); }
+        plan.Exclusions=(exams??[]).Distinct().Select(d=>new PlanExcludedDay{Date=d}).ToList();
+        plan.Days = selections.Select(d => new PlannedDay { Date = d.Date, Slot = d.Slot, HasClass = d.HasClass, Hours = ProgramRules.Hours(d.Slot,policy.DailyHours) }).ToList();
+        plan.State = "Bekliyor"; plan.ApprovedBy = null; plan.Explanation = explanation ?? ""; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
+        plan.ProfileSnapshot = JsonSerializer.Serialize(new { p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId });
+        Audit("Aylık plan kaydı",plan.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Aylık plan onay için kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApprovePlan(Guid id, bool approve, string? note)
+    {
+        if (!access.Manager) return StatusCode(403);
+        if ((note?.Length ?? 0) > 2000) return BadRequest("Değerlendirme notu en fazla 2000 karakter olabilir.");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var plan = await db.Plans.Include(p=>p.Participation).ThenInclude(p=>p.Student).SingleOrDefaultAsync(p => p.Id == id && Scoped.Select(s => s.Id).Contains(p.ParticipationId));
+        if (plan == null) return StatusCode(403);
+        if (plan.State != "Bekliyor") return Conflict("Bu plan daha önce değerlendirildi. Güncel kayıtları yenileyiniz.");
+        if (await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == id)) return Conflict("Devam kaydı bulunan planın kararı değiştirilemez.");
+        plan.State = approve ? "Onaylandı" : "Reddedildi"; plan.ApprovedBy = access.ActorId; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
+        if(approve){var p=plan.Participation;plan.ProfileSnapshot=JsonSerializer.Serialize(new{p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId});}
+        Audit("Plan değerlendirmesi",id,note ?? ""); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Plan değerlendirildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Leave(Guid id, DateOnly start, DateOnly end, string type, string reason)
+    {
+        if (access.Role != "STUDENT" || !Text(reason) || type is not ("İzin" or "Sağlık raporu" or "Özel durum") || start == default || end < start || end.DayNumber-start.DayNumber > 365) return BadRequest();
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active || start < p.Start || p.End != null && end > p.End) return StatusCode(403);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State != "Reddedildi" && l.Start <= end && l.End >= start)) return Conflict("Çakışan izin talebi var.");
+        var days = await db.Days.Where(d => d.Plan.ParticipationId == id && d.Plan.State == "Onaylandı" && d.Date >= start && d.Date <= end).ToListAsync();
+        if (days.Count == 0) return BadRequest("Tarihlerde onaylı çalışma günü yok.");
+        if (await db.Attendance.AnyAsync(a => days.Select(d => d.Id).Contains(a.PlannedDayId))) return BadRequest("Devam kaydı olan güne izin istenemez.");
+        var leave = new ProgramLeave { ParticipationId = id, Start = start, End = end, Type = type, Reason = reason, Days = days.Sum(d => d.Slot == "Tam" ? 1m : .5m) };
+        db.Leaves.Add(leave); Audit("İzin başvurusu",leave.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Talep değerlendirmeye alındı.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReviewLeave(Guid id, bool approve, string note)
+    {
+        if (!access.Manager || !Text(note)) return StatusCode(403);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var leave = await db.Leaves.SingleOrDefaultAsync(l => l.Id == id && Scoped.Select(p => p.Id).Contains(l.ParticipationId));
+        if (leave == null) return StatusCode(403); if (leave.State != "Bekliyor") return Conflict();
+        if (approve && await db.Attendance.AnyAsync(a => a.PlannedDay.Plan.ParticipationId == leave.ParticipationId && a.PlannedDay.Date >= leave.Start && a.PlannedDay.Date <= leave.End)) return Conflict("Devam kaydıyla çakışıyor.");
+        leave.State = approve ? "Onaylandı" : "Reddedildi"; leave.ReviewNote = note; leave.ReviewedBy = access.ActorId; leave.ReviewedAt = clock.GetUtcNow().UtcDateTime;
+        Audit("İzin değerlendirmesi",id,$"{leave.State}: {note}"); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("İzin değerlendirildi. Sınır aşımları idari inceleme gerektirir.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateWindow(string start, string end)
+    {
+        if(!DateTime.TryParseExact(start,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var localStart)||!DateTime.TryParseExact(end,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var localEnd))return BadRequest("Türkiye saatiyle geçerli aralık giriniz.");
+        var starts=new DateTimeOffset(DateTime.SpecifyKind(localStart,DateTimeKind.Unspecified),TimeSpan.FromHours(3));var ends=new DateTimeOffset(DateTime.SpecifyKind(localEnd,DateTimeKind.Unspecified),TimeSpan.FromHours(3));
+        if (!access.Manager || ends <= starts || ends-starts > TimeSpan.FromHours(12) || ends <= clock.GetUtcNow()) return BadRequest();
+        var w = new QrWindow { CreatedBy = access.ActorId, Faculty = access.Role == "SUPER" ? "ALL" : access.Faculty, Start = starts, End = ends, Secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
+        db.Windows.Add(w); Audit("QR oturumu",w.Id); await db.SaveChangesAsync(); return RedirectToAction(nameof(Qr),new { id = w.Id });
+    }
+    [HttpGet]
+    public async Task<IActionResult> Qr(Guid id)
+    {
+        if (!access.Manager) return StatusCode(403);
+        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
+        if (w == null) return StatusCode(403);
+        ViewBag.WindowId = id; return View();
+    }
+    [HttpGet]
+    public async Task<IActionResult> Token(Guid id)
+    {
+        if (!access.Manager) return StatusCode(403);
+        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
+        if (w == null) return StatusCode(403); var now = clock.GetUtcNow();
+        if (now < w.Start || now >= w.End) return BadRequest("QR zaman aralığı kapalı.");
+        var token = ProgramRules.Token(w,now);
+        var url = Url.Action(nameof(Index),"Program",new { token },Request.Scheme)!;
+        using var generator = new QRCoder.QRCodeGenerator();
+        using var data = generator.CreateQrCode(url,QRCoder.QRCodeGenerator.ECCLevel.Q);
+        using var qr = new QRCoder.SvgQRCode(data);
+        return Json(new { token, svg = qr.GetGraphic(6), expires = Math.Min(w.End.ToUnixTimeSeconds(), (now.ToUnixTimeSeconds()/30+1)*30) });
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Scan(string token)
+    {
+        if (access.Role != "STUDENT" || token == null || token.Length > 200 || !Guid.TryParseExact(token.Split('.')[0],"N",out var id)) return BadRequest();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var w = await db.Windows.SingleOrDefaultAsync(w => w.Id == id); var now = clock.GetUtcNow();
+        if (w == null || !ProgramRules.ValidToken(w,token,now)) return BadRequest("QR geçersiz veya süresi dolmuş.");
+        var today = ProgramRules.Today(now);
+        var days = await db.Days.Include(d => d.Plan).ThenInclude(p => p.Participation).ThenInclude(p => p.Student)
+            .Where(d => d.Date == today && d.Plan.State == "Onaylandı" && Scoped.Select(p => p.Id).Contains(d.Plan.ParticipationId)).ToListAsync();
+        var day = days.SingleOrDefault(d => d.Plan.Participation.Student.Active && (w.Faculty == "ALL" || w.Faculty == d.Plan.Participation.Student.Faculty) && d.Date >= d.Plan.Participation.Start && (d.Plan.Participation.End == null || d.Date <= d.Plan.Participation.End));
+        if (day == null) return BadRequest("Bugün onaylı planınız veya uygun katılımınız yok.");
+        var hour = now.ToOffset(TimeSpan.FromHours(3)).Hour;
+        if (day.Slot == "Öğleden önce" && hour >= 12 || day.Slot == "Öğleden sonra" && hour < 12) return BadRequest("Çalışma dilimi dışında.");
+        if (await db.Leaves.AnyAsync(l => l.ParticipationId == day.Plan.ParticipationId && l.State == "Onaylandı" && l.Start <= today && l.End >= today)) return Conflict("Onaylı izin var.");
+        if (await db.Attendance.AnyAsync(a => a.PlannedDayId == day.Id)) return Conflict("Bu günün devamı zaten kayıtlı.");
+        db.Attendance.Add(new() { PlannedDayId = day.Id, WindowId = id, At = now, Hours = day.Hours }); Audit("QR devam",day.Id);
+        try { await db.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict("Devam zaten kayıtlı veya veri bütünlüğü hatası."); }
+        return Done("Devam doğrulandı; planın saat karşılığı kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CorrectAttendance(Guid id, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal hours, string reason)
+    {
+        if (!access.Manager || !Text(reason)) return StatusCode(403);
+        var row = await db.Attendance.Include(a => a.PlannedDay).SingleOrDefaultAsync(a => a.Id == id && Scoped.Select(p => p.Id).Contains(a.PlannedDay.Plan.ParticipationId));
+        if (row == null) return StatusCode(403); if (hours < 0 || hours > row.PlannedDay.Hours) return BadRequest();
+        Audit("Devam düzeltmesi",id,$"{row.Hours} -> {hours}; {reason}"); row.Hours = hours; row.CorrectedBy = access.ActorId; row.Reason = reason;
+        await db.SaveChangesAsync(); return Done("Düzeltme gerekçe, kullanıcı ve zamanıyla kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Task(Guid id, string description, DateOnly due)
+    {
+        if (access.Role != "ADVISOR" || !Text(description) || due < ProgramRules.Today(clock.GetUtcNow())) return BadRequest();
+        if (!await Scoped.AnyAsync(p => p.Id == id)) return StatusCode(403);
+        var task = new ProgramTask { ParticipationId = id, Description = description, Due = due, AssignedBy = access.ActorId };
+        db.Tasks.Add(task); Audit("Görev atama",task.Id); await db.SaveChangesAsync(); return Done("Görev atandı.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Evaluate(Guid id, string note, bool completed)
+    {
+        if (access.Role != "ADVISOR" || !Text(note)) return StatusCode(403);
+        var task = await db.Tasks.SingleOrDefaultAsync(t => t.Id == id && Scoped.Select(p => p.Id).Contains(t.ParticipationId));
+        if (task == null) return StatusCode(403);
+        db.Evaluations.Add(new() { TaskId = id, By = access.ActorId, Note = note, Completed = completed });
+        task.Completed = completed; task.CompletedAt = completed ? clock.GetUtcNow().UtcDateTime : null;
+        Audit("Görev değerlendirmesi",id); await db.SaveChangesAsync(); return Done("Yeni değerlendirme eklendi; önceki değerlendirmeler korundu.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Notify(Guid id, DateOnly date, string message)
+    {
+        if (access.Role != "ADVISOR" || !Text(message) || date == default) return BadRequest();
+        if (!await Scoped.AnyAsync(p => p.Id == id)) return StatusCode(403);
+        db.Notices.Add(new() { ParticipationId = id, Date = date, Message = message, By = access.ActorId }); Audit("Bölüme devamsızlık bildirimi",id);
+        await db.SaveChangesAsync(); return Done("Bildirim bölüm başkanına iletildi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Escalate(Guid id, string note)
+    {
+        if (access.Role != "HEAD" || !Text(note)) return StatusCode(403);
+        var notice = await db.Notices.SingleOrDefaultAsync(n => n.Id == id && Scoped.Select(p => p.Id).Contains(n.ParticipationId)); if (notice == null) return StatusCode(403);
+        notice.State = "Dekanlıkta"; Audit("Dekanlığa bildirim",id,note); await db.SaveChangesAsync(); return Done("Dekanlığa iletildi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Settings([ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal leaveDays, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal dailyHours, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal warningDays, int absenceLimit, int editFromDay, int editUntilDay,int maxPlanningMonthsAhead=1)
+    {
+        if (access.Role != "SUPER") return StatusCode(403);
+        if (leaveDays < 0 || leaveDays > 365 || dailyHours <= 0 || dailyHours > 12 || warningDays < 0 || warningDays > leaveDays || absenceLimit < 1 || editFromDay < 1 || editUntilDay > 31 || editUntilDay < editFromDay||maxPlanningMonthsAhead<0||maxPlanningMonthsAhead>12) return BadRequest();
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var p = await db.Policies.SingleOrDefaultAsync(p => p.Id == 1); if (p == null) { p = new(){Id=0}; db.Policies.Add(p); }
+        Audit("Önceki parametreler",1,JsonSerializer.Serialize(p)); p.LeaveDays=leaveDays; p.DailyHours=dailyHours; p.WarningDays=warningDays; p.AbsenceLimit=absenceLimit; p.EditFromDay=editFromDay; p.EditUntilDay=editUntilDay;
+        p.MaxPlanningMonthsAhead=maxPlanningMonthsAhead;
+        await db.SaveChangesAsync();await tx.CommitAsync(); return Done("Parametreler güncellendi; kayıtlı plan saatleri korundu.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Holiday(DateOnly date, string name)
+    {
+        if (access.Role != "SUPER" || date == default || !Text(name,200)) return BadRequest();
+        if (await db.Days.AnyAsync(d => d.Date == date)) return Conflict("Bu tarihte plan var; önce yetkili plan düzeltmesi gerekir.");
+        var h = await db.Holidays.FindAsync(date); if (h == null) db.Holidays.Add(new() { Date = date, Name = name }); else h.Name = name;
+        Audit("Tatil tanımı",date); await db.SaveChangesAsync(); return Done("Tatil kaydedildi.");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Report(int year, int? month, Guid? student, string? department, Guid? advisor, bool? active, bool export = false,DateOnly? programStart=null,DateOnly? programEnd=null,DateOnly? workDate=null,string? leaveState=null,bool? completed=null,decimal? minHours=null,string? attendance=null,bool risk=false)
+    {
+        if (year is < 2000 or > 2100 || month is < 1 or > 12) return BadRequest();
+        var q = Scoped;
+        if (student != null) q=q.Where(p=>p.StudentId==student); if(department!=null) q=q.Where(p=>p.Student.Department==department); if(advisor!=null) q=q.Where(p=>p.AdvisorId==advisor); if(active!=null) q=q.Where(p=>p.Student.Active==active);
+        if(programStart!=null)q=q.Where(p=>p.Start>=programStart);if(programEnd!=null)q=q.Where(p=>p.End!=null&&p.End<=programEnd);
+        if(workDate!=null)q=q.Where(p=>db.Days.Any(d=>d.Plan.ParticipationId==p.Id&&d.Date==workDate));
+        if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
+        if(completed!=null)q=q.Where(p=>db.Tasks.Any(t=>t.ParticipationId==p.Id&&t.Completed==completed));
+        var people = await q.AsNoTracking().ToListAsync(); var ids=people.Select(p=>p.Id).ToList();
+        var plans=await db.Plans.Include(p=>p.Days).Where(p=>ids.Contains(p.ParticipationId)&&p.Year==year&&(month==null||p.Month==month)).AsNoTracking().ToListAsync();
+        var attendanceRows=await db.Attendance.Include(a=>a.PlannedDay).Where(a=>ids.Contains(a.PlannedDay.Plan.ParticipationId)&&a.PlannedDay.Date.Year==year&&(month==null||a.PlannedDay.Date.Month==month)).AsNoTracking().ToListAsync();
+        var leaves=await db.Leaves.Where(l=>ids.Contains(l.ParticipationId)).AsNoTracking().ToListAsync(); var policy=await Policy();
+        var tasks=await db.Tasks.Where(t=>ids.Contains(t.ParticipationId)).AsNoTracking().ToListAsync();
+        var rows=new List<string[]>();
+        foreach(var plan in plans) {
+            var p=people.Single(p=>p.Id==plan.ParticipationId); var days=plan.Days; var done=attendanceRows.Where(a=>days.Any(d=>d.Id==a.PlannedDayId)).ToList();
+            var allowed=leaves.Where(l=>l.ParticipationId==p.Id&&l.State=="Onaylandı").ToList();
+            var absent=plan.State != "Onaylandı" ? 0 : days.Count(d=>d.Date<ProgramRules.Today(clock.GetUtcNow())&&!done.Any(a=>a.PlannedDayId==d.Id)&&!allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date));
+            using var snapshot=JsonDocument.Parse(plan.ProfileSnapshot); string Snap(string key,string fallback)=>snapshot.RootElement.TryGetProperty(key,out var value)?value.ToString():fallback;
+            var own=leaves.Where(l=>l.ParticipationId==p.Id).ToList(); var used=ProgramRules.Used(own); var pending=own.Where(l=>l.Type=="İzin"&&l.State=="Bekliyor").Sum(l=>l.Days);
+            var warning=ProgramRules.Warning(used,pending,policy,absent);var total=done.Sum(a=>a.Hours);
+            if(minHours!=null&&total<minHours||attendance=="Var"&&done.Count==0||attendance=="Yok"&&absent==0||risk&&warning=="")continue;
+            rows.Add([access.Manager||access.Role=="STUDENT"?Snap("TcNo",p.Student.TcNo):"Gizli",Snap("Name",p.Student.Name),access.Manager||access.Role=="STUDENT"?Snap("Iban",p.Student.Iban):"Gizli",Snap("Department",p.Student.Department),Snap("Unit",p.Unit),$"{plan.Year}-{plan.Month:00}",string.Join(" ",days.OrderBy(d=>d.Date).Select(d=>$"{d.Date:dd}:{d.Slot}")),string.Join(" ",done.Select(a=>a.PlannedDay.Date.ToString("dd"))),total.ToString(System.Globalization.CultureInfo.InvariantCulture),days.Where(d=>allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date&&l.Type=="İzin")).Sum(d=>d.Slot=="Tam"?1m:.5m).ToString(),absent.ToString(),used.ToString(),pending.ToString(),(policy.LeaveDays-used).ToString(),warning,Snap("AdvisorId",p.AdvisorId?.ToString()??"Atanmadı"),tasks.Count(t=>t.ParticipationId==p.Id&&!t.Completed).ToString(),tasks.Count(t=>t.ParticipationId==p.Id&&t.Completed).ToString(),p.Student.Active?"Aktif":"Pasif",plan.State]);
+        }
+        Audit(export?"CSV dışa aktarma":"Rapor görüntüleme","Program",$"{year}/{month}; {rows.Count} satır"); await db.SaveChangesAsync();
+        string[] headers=["T.C.","Ad soyad","IBAN","Bölüm","Birim","Ay/Yıl","Planlanan günler","Gerçekleşen günler","Saat","İzinli gün","Devamsızlık","Kullanılan izin","Bekleyen izin","Kalan izin","Uyarı","Danışman","Tamamlanmamış görev","Tamamlanan görev","Öğrenci durumu","Plan durumu"];
+        if(export) { var csv=string.Join(";",headers.Select(ProgramRules.Csv))+"\r\n"+string.Join("\r\n",rows.Select(r=>string.Join(";",r.Select(ProgramRules.Csv)))); return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),"text/csv; charset=utf-8","Iskur_rapor.csv"); }
+        ViewBag.Headers=headers; return View(rows);
+    }
+}
+

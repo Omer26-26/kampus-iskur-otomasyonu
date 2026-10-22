@@ -1,0 +1,554 @@
+@model IskurOtomasyonu.Models.ApplicationSubmitViewModel
+
+<section class="su-form-section">
+            <div class="mb-4"><h2 class="h5 fw-bold">Evrak Teslimi</h2><p class="text-muted small">Kimlik bilgilerinizi kontrol edin, barınma durumunuzu seçin ve gerekli belgeleri yükleyin.</p></div>
+            @if (!string.IsNullOrEmpty(ViewBag.ErrorMessage))
+            {
+                <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4 shadow-sm" role="alert">
+                     @ViewBag.ErrorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+            }
+
+            <!-- Step Wizard Progress Bar -->
+            <div class="wizard-steps mb-5">
+                <div class="wizard-step-item active" id="stepIndicator1">
+                    <div class="wizard-step-circle">1</div>
+                    <div class="wizard-step-title">Öğrenci Bilgileri</div>
+                </div>
+                <div class="wizard-step-item" id="stepIndicator2">
+                    <div class="wizard-step-circle">2</div>
+                    <div class="wizard-step-title">Başvuru Türü</div>
+                </div>
+                <div class="wizard-step-item" id="stepIndicator3">
+                    <div class="wizard-step-circle">3</div>
+                    <div class="wizard-step-title">Belge Yükleme</div>
+                </div>
+                <div class="wizard-step-item" id="stepIndicator4">
+                    <div class="wizard-step-circle">4</div>
+                    <div class="wizard-step-title">Onay & Gönderim</div>
+                </div>
+            </div>
+
+            <!-- Main Form Card -->
+            <div asp-validation-summary="All" class="text-danger"></div><form asp-controller="Basvuru" asp-action="Submit" method="post" enctype="multipart/form-data" id="applicationForm">
+                @Html.AntiForgeryToken()
+
+                <!-- Hidden Input for Application Type -->
+                <input type="hidden" asp-for="ApplicationType" id="applicationTypeInput" value="@Model.ApplicationType" />
+
+                <!-- ========================================== -->
+                <!-- ADIM 1: ÖĞRENCİ VE KİMLİK BİLGİLERİ -->
+                <!-- ========================================== -->
+                <div class="wizard-step-content" id="stepContent1">
+                    <div class="modern-card p-4 p-md-5 mb-4">
+                        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            
+                            <div>
+                                <h4 class="fw-bold mb-0 text-dark">Adım 1: Kimlik ve İletişim Bilgileri</h4>
+                                <span class="text-muted small">Kura çekilişinde asil çıkan hak sahibinin bilgileri olmalıdır.</span>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="TcNo" class="form-label fw-bold">T.C. Kimlik Numarası <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    
+                                    <input asp-for="TcNo" readonly class="form-control form-control-lg" maxlength="11" placeholder="11 haneli T.C. Kimlik Numaranız" required />
+                                </div>
+                                <span asp-validation-for="TcNo" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="StudentNo" class="form-label fw-bold">Öğrenci Numarası <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    
+                                    <input asp-for="StudentNo" readonly class="form-control form-control-lg" placeholder="Örn: 20240105021" required />
+                                </div>
+                                <span asp-validation-for="StudentNo" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="FirstName" class="form-label fw-bold">Adınız <span class="text-danger">*</span></label>
+                                <input asp-for="FirstName" readonly class="form-control form-control-lg" placeholder="Adınız" required />
+                                <span asp-validation-for="FirstName" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="LastName" class="form-label fw-bold">Soyadınız <span class="text-danger">*</span></label>
+                                <input asp-for="LastName" readonly class="form-control form-control-lg" placeholder="Soyadınız" required />
+                                <span asp-validation-for="LastName" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Phone" class="form-label fw-bold">Cep Telefonu <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    
+                                    <input asp-for="Phone" readonly class="form-control form-control-lg" placeholder="05XX XXX XX XX" required />
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Email" class="form-label fw-bold">E-Posta Adresi <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    
+                                    <input asp-for="Email" readonly type="email" class="form-control form-control-lg" placeholder="ornek@universite.edu.tr" required />
+                                </div>
+                                <span asp-validation-for="Email" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Faculty" class="form-label fw-bold">Fakülte / Yüksekokul <span class="text-danger">*</span></label>
+                                <input asp-for="Faculty" class="form-control form-control-lg" readonly />
+                                <span asp-validation-for="Faculty" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Department" class="form-label fw-bold">Bölüm / Program <span class="text-danger">*</span></label>
+                                <input asp-for="Department" readonly class="form-control form-control-lg" placeholder="Örn: Bilgisayar Mühendisliği" required />
+                                <span asp-validation-for="Department" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="Iban" class="form-label fw-bold">Banka IBAN Numarası <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    
+                                    <input asp-for="Iban" class="form-control form-control-lg font-monospace text-uppercase" placeholder="TR00 0000 0000 0000 0000 0000 00" maxlength="34" required />
+                                </div>
+                                <div class="form-text small text-muted">Ödemeler bu hesaba yatırılacaktır. Hesap öğrencinin kendi adına açılmış olmalıdır.</div>
+                                <span asp-validation-for="Iban" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end mt-4 pt-3 border-top">
+                            <button type="button" class="btn btn-primary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(2)">
+                                İleri: Başvuru Türü Seçimi <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- ADIM 2: BAŞVURU TÜRÜ SEÇİMİ -->
+                <!-- ========================================== -->
+                <div class="wizard-step-content d-none" id="stepContent2">
+                    <div class="modern-card p-4 p-md-5 mb-4">
+                        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            
+                            <div>
+                                <h4 class="fw-bold mb-0 text-dark">Adım 2: Başvuru Durumunuzu Seçiniz</h4>
+                                <span class="text-muted small">Barınma ve hane geliri durumunuza uygun kategoriyi seçiniz.</span>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Kategori 1: Yurtta Kalan -->
+                            <div class="col-md-6">
+                                <div class="category-select-card selected h-100" data-category="YURTTA_KALAN">
+                                    <i class="bi bi-check-circle-fill badge-check"></i>
+                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                        
+                                        <div>
+                                            <h5 class="fw-bold mb-0">1. Yurtta Kalan Öğrenci</h5>
+                                            <span class="badge bg-primary text-white">8 Belge İstenir</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-muted small mb-3">
+                                        Resmi KYK veya özel yurtta ikamet eden öğrenciler bu seçeneği kullanmalıdır. Aile hane gelir beyanı şartı <strong>aranmaz</strong>.
+                                    </p>
+                                    <div class="bg-light p-2 rounded small text-secondary">
+                                         Yurt barınma durumunuz Tarihçeli Yerleşim Yeri belgeniz ile teyit edilir.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Kategori 2: Yurtta Kalmayan -->
+                            <div class="col-md-6">
+                                <div class="category-select-card h-100" data-category="YURTTA_KALMAYAN">
+                                    <i class="bi bi-check-circle-fill badge-check"></i>
+                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                        
+                                        <div>
+                                            <h5 class="fw-bold mb-0">2. Yurtta Kalmayan Öğrenci</h5>
+                                            <span class="badge bg-secondary text-white">Hane Gelir Sınırı (3 Asgari Ücret)</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-muted small mb-3">
+                                        Ailesiyle veya evde ikamet eden öğrenciler için geçerlidir. Aynı hanede ikamet eden bireylerin toplam net maaşının <strong>3 asgari ücreti aşmaması</strong> şarttır.
+                                    </p>
+                                    <div class="bg-light p-2 rounded small text-secondary">
+                                         Hanedeki 18+ yaştaki herkesin SGK dökümü ve gelir beyanı (bordro vb.) gereklidir.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-5 pt-3 border-top">
+                            <button type="button" class="btn btn-outline-secondary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(1)">
+                                <i class="bi bi-arrow-left me-1"></i> Geri: Öğrenci Bilgileri
+                            </button>
+                            <button type="button" class="btn btn-primary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(3)">
+                                İleri: Belge Yükleme <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- ADIM 3: BELGE YÜKLEME EKRANI -->
+                <!-- ========================================== -->
+                <div class="wizard-step-content d-none" id="stepContent3">
+                    <div class="modern-card p-4 p-md-5 mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+                            <div class="d-flex align-items-center gap-3">
+                                
+                                <div>
+                                    <h4 class="fw-bold mb-0 text-dark">Adım 3: İstenen Belgelerin Yüklenmesi</h4>
+                                    <span class="text-muted small">Belgeleri PDF, JPG veya PNG formatında yükleyebilirsiniz.</span>
+                                </div>
+                            </div>
+
+                            <!-- Taahhütname İndir Butonu -->
+                            <a asp-controller="Basvuru" asp-action="DownloadTaahhutname" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm">
+                                 Taahhütname Word (.docx) İndir
+                            </a>
+                        </div>
+
+                        <!-- Taahhütname Islak İmza Hatırlatması -->
+                        <div class="warning-callout mb-4">
+                            <div class="d-flex align-items-start gap-2">
+                                
+                                <div>
+                                    <strong class="text-dark">Önemli Kural - Katılımcı Taahhütnamesi:</strong>
+                                    <div class="small text-secondary mt-1">
+                                        Taahhütname Word dosyasını indirip çıktısını alınız. <strong>Her sayfanın altındaki ilgili sütunlar ıslak imzalı / paraflı</strong> olmak zorundadır. Islak imzalanan belgeyi taratıp veya net fotoğrafını çekerek aşağıdaki Taahhütname alanına yükleyiniz.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================================================== -->
+                        <!-- 1. KATEGORİ: YURTTA KALAN ÖĞRENCİ BELGELERİ -->
+                        <!-- ==================================================== -->
+                        <div id="docsYurttaKalan">
+                            <h5 class="fw-bold text-primary mb-3">Yurtta Kalan Öğrenci İçin Zorunlu 8 Belge</h5>
+                            <div class="row g-3">
+                                <!-- 1. Öğrenci Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">1. Öğrenci Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Barkodlu veya Üniversite Onaylı</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. Kimlik Fotokopisi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">2. Kimlik Fotokopisi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> T.C. Kimlik Kartı Önlü ve Arkalı</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. Adli Sicil Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">3. Adli Sicil Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet üzerinden alınmış barkodlu belge</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="AdliSicil" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. Banka IBAN Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">4. Banka Hesap IBAN Bilgisi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> Dekont, hesap cüzdanı veya banka ekran görüntüsü</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="IbanBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 5. Tarihçeli Yerleşim Yeri -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">5. Tarihçeli Yerleşim Yeri Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Tarihçeli Yerleşim Yeri ve Diğer Adres</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 6. SGK Tescil ve Hizmet Dökümü -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">6. SGK Tescil ve Hizmet Dökümü <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> Katılımcının e-Devlet Barkodlu SGK dökümü</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="SgkDokumu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 7. Sağlık Raporu -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">7. Sağlık Raporu <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> Aile Hekimi veya Sağlık Kuruluşundan</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 8. İŞKUR Katılımcı Taahhütnamesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card border-danger-subtle bg-danger-subtle bg-opacity-10">
+                                        <label class="form-label fw-bold text-danger mb-1">8. Katılımcı Taahhütnamesi (Islak İmzalı) <span class="text-danger">*</span></label>
+                                        <div class="text-danger small mb-2"> Her sayfası ıslak imzalı taranmış dosya</div>
+                                        <div class="file-dropzone border-danger">
+                                            <input type="file" asp-for="Taahhutname" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">İmzalı Taahhütnameyi Yükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================================================== -->
+                        <!-- 2. KATEGORİ: YURTTA KALMAYAN ÖĞRENCİ BELGELERİ -->
+                        <!-- ==================================================== -->
+                        <div id="docsYurttaKalmayan" class="d-none">
+                            <h5 class="fw-bold mb-3" style="color: #0d9488;">Yurtta Kalmayan Öğrenci İçin Zorunlu Belgeler (Hane Geliri Sınırı)</h5>
+                            
+                            <div class="row g-3">
+                                <!-- 1. T.C. Kimlik Fotokopisi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">1. T.C. Kimlik Fotokopisi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2">Önlü arkalı T.C. Kimlik Kartı</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" name="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. Nüfus Kayıt Örneği Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">2. Nüfus Kayıt Örneği Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Vukuatlı Nüfus Kayıt Örneği</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="NufusKayit" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. Öğrenci Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">3. Öğrenci Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Barkodlu Belge</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" name="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. Adli Sicil Kaydı -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">4. Adli Sicil Kaydı <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Adli Sicil Kaydı</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" name="AdliSicil" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 5. Tarihçeli Yerleşim Yeri -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">5. Tarihçeli Yerleşim Yeri ve Diğer Adres <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet Barkodlu Belge</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" name="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 6. Aynı Hanede İkamet Eden Kişi Belgesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">6. Aynı Hanede İkamet Eden Kişi Belgesi <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2"> e-Devlet [Aynı Hanede İkamet Eden Kişi Belgesi Sorgulama]</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="AyniHanedeIkamet" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 7. SGK Tescil ve Hizmet Dökümü (Hanedekiler - Çoklu) -->
+                                <div class="col-12">
+                                    <div class="document-upload-card border-info-subtle">
+                                        <label class="form-label fw-bold mb-1">7. SGK Tescil ve Hizmet Dökümü (Katılımcı ve 18 Yaş Üstü Hanedekiler) <span class="text-danger">*</span></label>
+                                        <div class="text-secondary small mb-2">
+                                             Katılımcının ve aynı hanede ikamet edenlerden 18 yaş üstündekilerin e-Devlet Barkodlu belgesi. <strong>Her bir hane üyesinin kendi e-Devletinden alınacaktır.</strong> Birden fazla dosya seçebilirsiniz.
+                                        </div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="SgkDokumuHane" multiple accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Tüm Hane Bireylerinin SGK Dökümlerini Seçin (Çoklu Seçim)</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 8. Hane Gelir Beyanı (Maaş Bordrosu vb. - Çoklu) -->
+                                <div class="col-12">
+                                    <div class="document-upload-card border-info-subtle">
+                                        <label class="form-label fw-bold mb-1">8. Hane Gelir Beyanı (Maaş Bordrosu, Vergi Beyannamesi vb.) <span class="text-danger">*</span></label>
+                                        <div class="text-secondary small mb-2">
+                                             Aynı adreste ikamet eden aile üyelerinin gelir durumunu gösteren belgeler (Maaş Bordrosu, Gelir Vergisi Beyannamesi vb. Toplam net gelir 3 asgari ücreti aşmamalıdır). Birden fazla dosya seçebilirsiniz.
+                                        </div>
+                                        <div class="file-dropzone">
+                                            <input type="file" asp-for="HaneGelirBeyani" multiple accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Tüm Gelir Belgelerini Seçin (Çoklu Seçim)</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 9. Sağlık Raporu -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card">
+                                        <label class="form-label fw-bold mb-1">9. Sağlık Raporu <span class="text-danger">*</span></label>
+                                        <div class="text-muted small mb-2">Aile Hekimi veya Yetkili Sağlık Kuruluşu</div>
+                                        <div class="file-dropzone">
+                                            <input type="file" name="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 10. İŞKUR Katılımcı Taahhütnamesi -->
+                                <div class="col-md-6">
+                                    <div class="document-upload-card border-danger-subtle bg-danger-subtle bg-opacity-10">
+                                        <label class="form-label fw-bold text-danger mb-1">10. Katılımcı Taahhütnamesi (Islak İmzalı) <span class="text-danger">*</span></label>
+                                        <div class="text-danger small mb-2"> Her sayfa altı ıslak imzalı / paraflı</div>
+                                        <div class="file-dropzone border-danger">
+                                            <input type="file" name="Taahhutname" accept=".pdf,.jpg,.jpeg,.png" />
+                                            
+                                            <div class="small fw-semibold text-dark mt-1">İmzalı Taahhütnameyi Yükleyin</div>
+                                            <div class="file-feedback"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-5 pt-3 border-top">
+                            <button type="button" class="btn btn-outline-secondary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(2)">
+                                <i class="bi bi-arrow-left me-1"></i> Geri: Başvuru Türü
+                            </button>
+                            <button type="button" class="btn btn-primary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(4)">
+                                İleri: Kontrol ve Gönder <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- ADIM 4: ONAY VE GÖNDERİM -->
+                <!-- ========================================== -->
+                <div class="wizard-step-content d-none" id="stepContent4">
+                    <div class="modern-card p-4 p-md-5 mb-4">
+                        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            
+                            <div>
+                                <h4 class="fw-bold mb-0 text-dark">Adım 4: Beyan Onayı ve Başvuruyu Tamamlama</h4>
+                                <span class="text-muted small">Lütfen yasal beyanı inceleyip onaylayarak başvurunuzu sisteme iletiniz.</span>
+                            </div>
+                        </div>
+
+                        <div class="card bg-light border-0 p-4 rounded-4 mb-4">
+                            <h6 class="fw-bold text-dark mb-2"> Doğruluk ve Yasal Yükümlülük Beyanı</h6>
+                            <p class="small text-secondary mb-0">
+                                İŞKUR Gençlik Programı kapsamında yukarıda beyan etmiş olduğum tüm kimlik, iletişim, öğrenim, ikametgâh, yurt barınma ve hane halkı gelir bilgilerinin ve yüklediğim belgelerin gerçeğe uygun olduğunu, yanlış veya eksik evrak vermem halinde hak sahipliğimin iptal edileceğini ve tarafıma haksız ödenen meblağları yasal faiziyle geri ödeyeceğimi kabul ve taahhüt ederim.
+                            </p>
+                        </div>
+
+                        <div class="form-check mb-4">
+                            <input class="form-check-input" type="checkbox" id="confirmationCheck" required />
+                            <label class="form-check-label fw-semibold text-dark" for="confirmationCheck">
+                                Beyan metnini ve program şartlarını okudum, anladım ve kabul ediyorum. Taahhütnamenin her sayfasının altını ıslak imzalı olarak yüklediğimi onaylıyorum.
+                            </label>
+                        </div>
+
+                        <div class="d-flex justify-content-between pt-3 border-top">
+                            <button type="button" class="btn btn-outline-secondary btn-lg px-4 rounded-pill fw-semibold" onclick="goToStep(3)">
+                                <i class="bi bi-arrow-left me-1"></i> Geri: Belge Yükleme
+                            </button>
+                            <button type="submit" class="btn btn-success btn-lg px-5 rounded-pill fw-bold shadow">
+                                 Evrakları Kaydet / İncelemeye Gönder
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+</section>

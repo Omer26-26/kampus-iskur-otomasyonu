@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1300" viewBox="0 0 1440 1300" role="img" aria-labelledby="title desc">
+<title id="title">Vize kapsamı · Öğrenci, kullanıcı, danışman ve aylık plan</title><desc id="desc">SQL Server fiziksel şemasındaki tablolar, birincil ve yabancı anahtarlar. Tam alanlar veri sözlüğündedir.</desc>
+<defs><marker id="many" markerWidth="18" markerHeight="18" refX="15" refY="9" orient="auto"><path d="M2 9L15 2M2 9L15 9M2 9L15 16" fill="none" stroke="#8292aa" stroke-width="1.5"/></marker><marker id="one" markerWidth="18" markerHeight="18" refX="15" refY="9" orient="auto"><path d="M10 2V16M15 2V16" stroke="#8292aa" stroke-width="1.5"/></marker></defs>
+<style>text{font-family:Segoe UI,Arial,sans-serif}.edge{fill:none;stroke:#8292aa;stroke-width:1.6}.edge-label{font-size:11px;fill:#4e637f;paint-order:stroke;stroke:#f5f7fb;stroke-width:5px;stroke-linejoin:round}.label{font-size:14px;fill:#fff;font-weight:700}.physical{font-size:10px;fill:#cad6e9}.field{font-size:12px;fill:#273e60}.key{font-size:9px;fill:#8a6900;font-weight:700}.type{font-size:10px;fill:#708098}.note{font-size:12px;fill:#61728d}</style>
+<rect width="1440" height="1300" fill="#f5f7fb"/>
+<text x="40" y="40" fill="#0e1d3f" font-size="23" font-weight="700">Vize kapsamı · Öğrenci, kullanıcı, danışman ve aylık plan</text>
+<text class="note" x="40" y="66">PK: birincil anahtar · FK: fiziksel yabancı anahtar · çatallı uç: çok kayıt · çift çizgi: tek kayıt</text>
+<path class="edge" d="M400 560H320" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="552" text-anchor="middle">R01</text>
+<path class="edge" d="M180.0 320V450" marker-end="url(#many)"/>
+<text class="edge-label" x="227.0" y="385.0" text-anchor="middle">R02</text>
+<path class="edge" d="M680 560H760" marker-end="url(#many)"/>
+<text class="edge-label" x="720.0" y="552" text-anchor="middle">R03</text>
+<path class="edge" d="M180.0 320V417.0H900.0V450" marker-end="url(#many)"/>
+<text class="edge-label" x="540.0" y="410.0" text-anchor="middle">R04</text>
+<path class="edge" d="M540.0 320V450" marker-end="url(#many)"/>
+<text class="edge-label" x="587.0" y="385.0" text-anchor="middle">R05</text>
+<path class="edge" d="M180.0 790V725.0H540.0V660" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="718.0" text-anchor="middle">R06</text>
+<path class="edge" d="M180.0 320V401.0H540.0V450" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="394.0" text-anchor="middle">R07</text>
+<path class="edge" d="M900.0 660V757.0H540.0V790" marker-end="url(#many)"/>
+<text class="edge-label" x="720.0" y="750.0" text-anchor="middle">R08</text>
+<path class="edge" d="M900.0 660V790" marker-end="url(#many)"/>
+<text class="edge-label" x="947.0" y="725.0" text-anchor="middle">R09</text>
+<path class="edge" d="M760 220H680" marker-end="url(#many)"/>
+<text class="edge-label" x="720.0" y="212" text-anchor="middle">R10</text>
+<path class="edge" d="M1260.0 790V660" marker-end="url(#one)"/>
+<text class="edge-label" x="1307.0" y="725.0" text-anchor="middle">R11</text>
+<path class="edge" d="M540.0 320V417.0H1260.0V450" marker-end="url(#one)"/>
+<text class="edge-label" x="900.0" y="410.0" text-anchor="middle">R12</text>
+<path class="edge" d="M1260.0 320V450" marker-end="url(#one)"/>
+<text class="edge-label" x="1307.0" y="385.0" text-anchor="middle">R13</text>
+<rect x="40" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 110H310Q320 110 320 120V167H40V120Q40 110 50 110" fill="#0e1d3f"/>
+<text class="label" x="54" y="134">Personel kullanıcıları</text>
+<text class="physical" x="54" y="153">Staff</text>
+<text class="key" x="52" y="189">PK </text>
+<text class="field" x="92" y="189">Id</text>
+<text class="type" x="308" y="189" text-anchor="end">GUID</text>
+<text class="key" x="52" y="206"></text>
+<text class="field" x="92" y="206">Username</text>
+<text class="type" x="308" y="206" text-anchor="end">nvarchar(150)</text>
+<text class="key" x="52" y="223"></text>
+<text class="field" x="92" y="223">Role</text>
+<text class="type" x="308" y="223" text-anchor="end">nvarchar(20)</text>
+<text class="key" x="52" y="240"></text>
+<text class="field" x="92" y="240">Faculty</text>
+<text class="type" x="308" y="240" text-anchor="end">nvarchar(200)</text>
+<text class="key" x="52" y="257"></text>
+<text class="field" x="92" y="257">Department</text>
+<text class="type" x="308" y="257" text-anchor="end">nvarchar(150)</text>
+<text class="key" x="52" y="274"></text>
+<text class="field" x="92" y="274">IsActive</text>
+<text class="type" x="308" y="274" text-anchor="end">bit</text>
+<text class="note" x="54" y="307" font-size="10">9 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 110H670Q680 110 680 120V167H400V120Q400 110 410 110" fill="#0e1d3f"/>
+<text class="label" x="414" y="134">Öğrenci profilleri</text>
+<text class="physical" x="414" y="153">ProgramProgramStudent</text>
+<text class="key" x="412" y="189">PK </text>
+<text class="field" x="452" y="189">Id</text>
+<text class="type" x="668" y="189" text-anchor="end">GUID</text>
+<text class="key" x="412" y="206"></text>
+<text class="field" x="452" y="206">StudentNo</text>
+<text class="type" x="668" y="206" text-anchor="end">nvarchar(30)</text>
+<text class="key" x="412" y="223"></text>
+<text class="field" x="452" y="223">Name</text>
+<text class="type" x="668" y="223" text-anchor="end">nvarchar(200)</text>
+<text class="key" x="412" y="240">FK</text>
+<text class="field" x="452" y="240">DepartmentId</text>
+<text class="type" x="668" y="240" text-anchor="end">GUID</text>
+<text class="key" x="412" y="257"></text>
+<text class="field" x="452" y="257">RegistrationYear</text>
+<text class="type" x="668" y="257" text-anchor="end">int</text>
+<text class="key" x="412" y="274"></text>
+<text class="field" x="452" y="274">Active</text>
+<text class="type" x="668" y="274" text-anchor="end">bit</text>
+<text class="note" x="414" y="307" font-size="10">12 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 110H1030Q1040 110 1040 120V167H760V120Q760 110 770 110" fill="#0e1d3f"/>
+<text class="label" x="774" y="134">Bölümler</text>
+<text class="physical" x="774" y="153">ProgramProgramDepartment</text>
+<text class="key" x="772" y="189">PK </text>
+<text class="field" x="812" y="189">Id</text>
+<text class="type" x="1028" y="189" text-anchor="end">GUID</text>
+<text class="key" x="772" y="206"></text>
+<text class="field" x="812" y="206">Faculty</text>
+<text class="type" x="1028" y="206" text-anchor="end">nvarchar(200)</text>
+<text class="key" x="772" y="223"></text>
+<text class="field" x="812" y="223">Name</text>
+<text class="type" x="1028" y="223" text-anchor="end">nvarchar(150)</text>
+<text class="key" x="772" y="240"></text>
+<text class="field" x="812" y="240">Active</text>
+<text class="type" x="1028" y="240" text-anchor="end">bit</text>
+<text class="note" x="774" y="307" font-size="10">4 alan · tam liste veri sözlüğünde</text>
+<rect x="1120" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M1130 110H1390Q1400 110 1400 120V167H1120V120Q1120 110 1130 110" fill="#0e1d3f"/>
+<text class="label" x="1134" y="134">Öğrenci giriş hesapları</text>
+<text class="physical" x="1134" y="153">Students</text>
+<text class="key" x="1132" y="189">PK </text>
+<text class="field" x="1172" y="189">Id</text>
+<text class="type" x="1388" y="189" text-anchor="end">GUID</text>
+<text class="key" x="1132" y="206"></text>
+<text class="field" x="1172" y="206">StudentNo</text>
+<text class="type" x="1388" y="206" text-anchor="end">nvarchar(30)</text>
+<text class="key" x="1132" y="223"></text>
+<text class="field" x="1172" y="223">StudentEmail</text>
+<text class="type" x="1388" y="223" text-anchor="end">nvarchar(150)</text>
+<text class="note" x="1134" y="307" font-size="10">13 alan · tam liste veri sözlüğünde</text>
+<rect x="40" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 450H310Q320 450 320 460V507H40V460Q40 450 50 450" fill="#0e1d3f"/>
+<text class="label" x="54" y="474">Danışman atama geçmişi</text>
+<text class="physical" x="54" y="493">ProgramAdvisorAssignment</text>
+<text class="key" x="52" y="529">PK </text>
+<text class="field" x="92" y="529">Id</text>
+<text class="type" x="308" y="529" text-anchor="end">GUID</text>
+<text class="key" x="52" y="546">FK</text>
+<text class="field" x="92" y="546">ParticipationId</text>
+<text class="type" x="308" y="546" text-anchor="end">GUID</text>
+<text class="key" x="52" y="563">FK</text>
+<text class="field" x="92" y="563">AdvisorId</text>
+<text class="type" x="308" y="563" text-anchor="end">GUID</text>
+<text class="key" x="52" y="580"></text>
+<text class="field" x="92" y="580">From</text>
+<text class="type" x="308" y="580" text-anchor="end">datetime2</text>
+<text class="key" x="52" y="597"></text>
+<text class="field" x="92" y="597">Until</text>
+<text class="type" x="308" y="597" text-anchor="end">datetime2</text>
+<text class="note" x="54" y="647" font-size="10">5 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 450H670Q680 450 680 460V507H400V460Q400 450 410 450" fill="#0e1d3f"/>
+<text class="label" x="414" y="474">Katılım dönemleri</text>
+<text class="physical" x="414" y="493">ProgramParticipation</text>
+<text class="key" x="412" y="529">PK </text>
+<text class="field" x="452" y="529">Id</text>
+<text class="type" x="668" y="529" text-anchor="end">GUID</text>
+<text class="key" x="412" y="546">FK</text>
+<text class="field" x="452" y="546">StudentId</text>
+<text class="type" x="668" y="546" text-anchor="end">GUID</text>
+<text class="key" x="412" y="563"></text>
+<text class="field" x="452" y="563">Start</text>
+<text class="type" x="668" y="563" text-anchor="end">date</text>
+<text class="key" x="412" y="580"></text>
+<text class="field" x="452" y="580">End</text>
+<text class="type" x="668" y="580" text-anchor="end">date</text>
+<text class="key" x="412" y="597">FK</text>
+<text class="field" x="452" y="597">AdvisorId</text>
+<text class="type" x="668" y="597" text-anchor="end">GUID</text>
+<text class="key" x="412" y="614">FK</text>
+<text class="field" x="452" y="614">UnitId</text>
+<text class="type" x="668" y="614" text-anchor="end">GUID</text>
+<text class="note" x="414" y="647" font-size="10">8 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 450H1030Q1040 450 1040 460V507H760V460Q760 450 770 450" fill="#0e1d3f"/>
+<text class="label" x="774" y="474">Aylık çalışma planları</text>
+<text class="physical" x="774" y="493">ProgramMonthlyPlan</text>
+<text class="key" x="772" y="529">PK </text>
+<text class="field" x="812" y="529">Id</text>
+<text class="type" x="1028" y="529" text-anchor="end">GUID</text>
+<text class="key" x="772" y="546">FK</text>
+<text class="field" x="812" y="546">ParticipationId</text>
+<text class="type" x="1028" y="546" text-anchor="end">GUID</text>
+<text class="key" x="772" y="563"></text>
+<text class="field" x="812" y="563">Year</text>
+<text class="type" x="1028" y="563" text-anchor="end">int</text>
+<text class="key" x="772" y="580"></text>
+<text class="field" x="812" y="580">Month</text>
+<text class="type" x="1028" y="580" text-anchor="end">int</text>
+<text class="key" x="772" y="597">FK</text>
+<text class="field" x="812" y="597">ApprovedBy</text>
+<text class="type" x="1028" y="597" text-anchor="end">GUID</text>
+<text class="note" x="774" y="647" font-size="10">9 alan · tam liste veri sözlüğünde</text>
+<rect x="1120" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M1130 450H1390Q1400 450 1400 460V507H1120V460Q1120 450 1130 450" fill="#0e1d3f"/>
+<text class="label" x="1134" y="474">Hesap / profil bağlantısı</text>
+<text class="physical" x="1134" y="493">StudentAccountLink</text>
+<text class="key" x="1132" y="529">PK FK</text>
+<text class="field" x="1172" y="529">AccountId</text>
+<text class="type" x="1388" y="529" text-anchor="end">GUID</text>
+<text class="key" x="1132" y="546">FK</text>
+<text class="field" x="1172" y="546">ProgramStudentId</text>
+<text class="type" x="1388" y="546" text-anchor="end">GUID</text>
+<text class="key" x="1132" y="563">FK</text>
+<text class="field" x="1172" y="563">MemberId</text>
+<text class="type" x="1388" y="563" text-anchor="end">GUID</text>
+<text class="note" x="1134" y="647" font-size="10">3 alan · tam liste veri sözlüğünde</text>
+<rect x="40" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 790H310Q320 790 320 800V847H40V800Q40 790 50 790" fill="#0e1d3f"/>
+<text class="label" x="54" y="814">Çalışma birimleri</text>
+<text class="physical" x="54" y="833">ProgramProgramWorkUnit</text>
+<text class="key" x="52" y="869">PK </text>
+<text class="field" x="92" y="869">Id</text>
+<text class="type" x="308" y="869" text-anchor="end">GUID</text>
+<text class="key" x="52" y="886"></text>
+<text class="field" x="92" y="886">Faculty</text>
+<text class="type" x="308" y="886" text-anchor="end">nvarchar(200)</text>
+<text class="key" x="52" y="903"></text>
+<text class="field" x="92" y="903">Name</text>
+<text class="type" x="308" y="903" text-anchor="end">nvarchar(200)</text>
+<text class="key" x="52" y="920"></text>
+<text class="field" x="92" y="920">Active</text>
+<text class="type" x="308" y="920" text-anchor="end">bit</text>
+<text class="note" x="54" y="987" font-size="10">4 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 790H670Q680 790 680 800V847H400V800Q400 790 410 790" fill="#0e1d3f"/>
+<text class="label" x="414" y="814">Sınav / dışlanan günler</text>
+<text class="physical" x="414" y="833">ProgramPlanExcludedDay</text>
+<text class="key" x="412" y="869">PK </text>
+<text class="field" x="452" y="869">Id</text>
+<text class="type" x="668" y="869" text-anchor="end">GUID</text>
+<text class="key" x="412" y="886">FK</text>
+<text class="field" x="452" y="886">PlanId</text>
+<text class="type" x="668" y="886" text-anchor="end">GUID</text>
+<text class="key" x="412" y="903"></text>
+<text class="field" x="452" y="903">Date</text>
+<text class="type" x="668" y="903" text-anchor="end">date</text>
+<text class="note" x="414" y="987" font-size="10">4 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 790H1030Q1040 790 1040 800V847H760V800Q760 790 770 790" fill="#0e1d3f"/>
+<text class="label" x="774" y="814">Planlanan günler</text>
+<text class="physical" x="774" y="833">ProgramPlannedDay</text>
+<text class="key" x="772" y="869">PK </text>
+<text class="field" x="812" y="869">Id</text>
+<text class="type" x="1028" y="869" text-anchor="end">GUID</text>
+<text class="key" x="772" y="886">FK</text>
+<text class="field" x="812" y="886">PlanId</text>
+<text class="type" x="1028" y="886" text-anchor="end">GUID</text>
+<text class="key" x="772" y="903"></text>
+<text class="field" x="812" y="903">Date</text>
+<text class="type" x="1028" y="903" text-anchor="end">date</text>
+<text class="key" x="772" y="920"></text>
+<text class="field" x="812" y="920">Slot</text>
+<text class="type" x="1028" y="920" text-anchor="end">nvarchar(max)</text>
+<text class="key" x="772" y="937"></text>
+<text class="field" x="812" y="937">Hours</text>
+<text class="type" x="1028" y="937" text-anchor="end">decimal(9,2)</text>
+<text class="key" x="772" y="954"></text>
+<text class="field" x="812" y="954">HasClass</text>
+<text class="type" x="1028" y="954" text-anchor="end">bit</text>
+<text class="note" x="774" y="987" font-size="10">6 alan · tam liste veri sözlüğünde</text>
+<rect x="1120" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M1130 790H1390Q1400 790 1400 800V847H1120V800Q1120 790 1130 790" fill="#0e1d3f"/>
+<text class="label" x="1134" y="814">Arşiv üye kimliği</text>
+<text class="physical" x="1134" y="833">LegacyMember</text>
+<text class="key" x="1132" y="869">PK </text>
+<text class="field" x="1172" y="869">Id</text>
+<text class="type" x="1388" y="869" text-anchor="end">GUID</text>
+<text class="key" x="1132" y="886"></text>
+<text class="field" x="1172" y="886">StudentNo</text>
+<text class="type" x="1388" y="886" text-anchor="end">nvarchar(450)</text>
+<text class="note" x="1134" y="987" font-size="10">12 alan · tam liste veri sözlüğünde</text>
+<text class="note" x="40" y="1055" font-weight="700">Fiziksel ilişki anahtarı</text>
+<text class="note" x="40" y="1080" style="font-size:10px">R01  ProgramParticipation.Id → ProgramAdvisorAssignment.ParticipationId</text>
+<text class="note" x="760.0" y="1080" style="font-size:10px">R02  Staff.Id → ProgramAdvisorAssignment.AdvisorId</text>
+<text class="note" x="40" y="1101" style="font-size:10px">R03  ProgramParticipation.Id → ProgramMonthlyPlan.ParticipationId</text>
+<text class="note" x="760.0" y="1101" style="font-size:10px">R04  Staff.Id → ProgramMonthlyPlan.ApprovedBy</text>
+<text class="note" x="40" y="1122" style="font-size:10px">R05  ProgramProgramStudent.Id → ProgramParticipation.StudentId</text>
+<text class="note" x="760.0" y="1122" style="font-size:10px">R06  ProgramProgramWorkUnit.Id → ProgramParticipation.UnitId</text>
+<text class="note" x="40" y="1143" style="font-size:10px">R07  Staff.Id → ProgramParticipation.AdvisorId</text>
+<text class="note" x="760.0" y="1143" style="font-size:10px">R08  ProgramMonthlyPlan.Id → ProgramPlanExcludedDay.PlanId</text>
+<text class="note" x="40" y="1164" style="font-size:10px">R09  ProgramMonthlyPlan.Id → ProgramPlannedDay.PlanId</text>
+<text class="note" x="760.0" y="1164" style="font-size:10px">R10  ProgramProgramDepartment.Id → ProgramProgramStudent.DepartmentId</text>
+<text class="note" x="40" y="1185" style="font-size:10px">R11  LegacyMember.Id → StudentAccountLink.MemberId</text>
+<text class="note" x="760.0" y="1185" style="font-size:10px">R12  ProgramProgramStudent.Id → StudentAccountLink.ProgramStudentId</text>
+<text class="note" x="40" y="1206" style="font-size:10px">R13  Students.Id → StudentAccountLink.AccountId</text>
+<text class="note" x="40" y="1272">21 Ekim 2026 · Fiziksel SQL Server metadata kaynağı · Bu görünüm: 12 tablo / 13 FK · Tam ER kaynağı: er-diyagrami.mmd</text></svg>

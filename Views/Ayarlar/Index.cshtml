@@ -1,0 +1,181 @@
+@model IskurOtomasyonu.Models.SupabaseConfigViewModel
+@if(ViewBag.LocalSql==true){
+<div class="container py-4"><h1>Veri bağlantısı</h1><p>@(ViewBag.SqlConnected==true?"Yerel veritabanı bağlantısı hazır.":"Yerel veritabanına bağlanılamadı.")</p><p>Bu ortamda bulut hesabı gerekmez. Veriler kalıcı veritabanında, belgeler özel dosya alanında tutulur.</p></div>
+return;
+}
+@{
+    ViewData["Title"] = "Supabase Bağlantı ve Veritabanı Ayarları";
+}
+
+<div class="container su-form-page">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="su-page-heading">
+                
+                <div>
+                    <span class="su-page-kicker">İŞKUR / SİSTEM AYARLARI</span><h1>Veritabanı ve Depolama</h1>
+                    <p class="text-muted small mb-0">Supabase projenizin API URL ve Key anahtarlarını yapılandırın.</p>
+                </div>
+            </div>
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
+                     @TempData["SuccessMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            @if (TempData["WarningMessage"] != null)
+            {
+                <div class="alert alert-warning alert-dismissible fade show rounded-3 mb-4" role="alert">
+                     @TempData["WarningMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            <!-- Connection Status Card -->
+            <div class="modern-card p-4 mb-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-semibold text-uppercase">BAĞLANTI DURUMU</span>
+                        <h5 class="fw-bold mt-1 mb-0">
+                            @if (Model.IsConnected)
+                            {
+                                <span class="text-success"> Supabase Bağlantısı Aktif</span>
+                            }
+                            else
+                            {
+                                <span class="text-warning"> Henüz Supabase Bağlantısı Yapılmadı (Yerel Depolama Kullanılıyor)</span>
+                            }
+                        </h5>
+                    </div>
+                    <span class="badge @(Model.IsConnected ? "bg-success" : "bg-warning text-dark") px-3 py-2 rounded-pill">
+                        @(Model.IsConnected ? "Çevrimiçi" : "Beklemede")
+                    </span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Not: Supabase anahtarları girilmemiş olsa dahi sistem yerel depolama ve veritabanı yedeği sayesinde kesintisiz çalışmaya devam eder.
+                </div>
+            </div>
+
+            <!-- Credentials Form -->
+            <div class="modern-card p-4 p-md-5 mb-4">
+                <h5 class="fw-bold text-dark mb-3">API Anahtarlarını Güncelle</h5>
+
+                <form asp-controller="Ayarlar" asp-action="Save" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label asp-for="Url" class="form-label fw-bold">Supabase Project URL</label>
+                        <div class="input-group">
+                            
+                            <input asp-for="Url" class="form-control" placeholder="https://xxxxxxxxxxxx.supabase.co" required />
+                        </div>
+                        <div class="form-text small text-muted">Supabase Dashboard > Project Settings > API > Project URL</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Key" class="form-label fw-bold">Supabase sunucu service_role / secret anahtarı</label>
+                        <div class="input-group">
+                            
+                            <input asp-for="Key" type="password" class="form-control font-monospace" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
+                        </div>
+                        <div class="form-text small text-muted">Supabase Dashboard > Project Settings > API > Project API Keys (yalnız sunucu anahtarı)</div>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary px-4 rounded-pill fw-bold">
+                             Kaydet ve Bağlantıyı Sına
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- SQL Schema Setup Guide -->
+            <div class="modern-card p-4 p-md-5">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="fw-bold text-dark mb-0">Supabase Tablolarını Oluşturma Adımları</h5>
+                    <button class="btn btn-outline-primary btn-sm rounded-pill" onclick="copySqlCode(this)">
+                        <i class="bi bi-clipboard me-1"></i> SQL Kodunu Kopyala
+                    </button>
+                </div>
+
+                <ol class="small text-secondary ps-3 mb-3">
+                    <li class="mb-1">Supabase hesabınıza giriş yapıp projenizi açınız.</li>
+                    <li class="mb-1">Sol menüdeki <strong>SQL Editor</strong> sekmesine tıklayınız ve <strong>New Query</strong> butonuna basınız.</li>
+                    <li class="mb-1">Aşağıdaki SQL betiğini yapıştırıp sağ alttaki <strong>Run</strong> butonuna basınız.</li>
+                    <li>Bu işlem <code>applications</code> ve <code>application_documents</code> tabloları ile <code>documents</code> Storage bucket'ını otomatik oluşturacaktır.</li>
+                </ol>
+
+                <div class="bg-dark text-light p-3 rounded-3 position-relative overflow-auto" style="max-height: 280px;">
+                    <pre class="mb-0 small text-success font-monospace" id="sqlSchemaText">
+-- 1. BAŞVURULAR TABLOSU
+create table if not exists public.applications (
+    id uuid primary key default gen_random_uuid(),
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    tc_no varchar(11) not null,
+    first_name varchar(100) not null,
+    last_name varchar(100) not null,
+    phone varchar(20) not null,
+    email varchar(150) not null,
+    student_no varchar(30) not null,
+    faculty varchar(150) not null,
+    department varchar(150) not null,
+    iban varchar(34) not null,
+    application_type varchar(50) not null,
+    status varchar(30) default 'BEKLEMEDE' not null,
+    tracking_code varchar(30) not null unique,
+    admin_notes text
+);
+
+-- 2. BAŞVURU BELGELERİ TABLOSU
+create table if not exists public.application_documents (
+    id uuid primary key default gen_random_uuid(),
+    application_id uuid references public.applications(id) on delete cascade not null,
+    document_category varchar(100) not null,
+    document_name varchar(255) not null,
+    file_name varchar(255) not null,
+    file_path text not null,
+    file_size bigint default 0,
+    content_type varchar(100),
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 3. GÜVENLİK VE STORAGE
+alter table public.applications enable row level security;
+alter table public.application_documents enable row level security;
+
+create policy "Herkes basvuru yapabilir" on public.applications for insert with check (true);
+create policy "Basvurular sorgulanabilir" on public.applications for select using (true);
+create policy "Basvurular guncellenebilir" on public.applications for update using (true);
+create policy "Belge yuklenebilir" on public.application_documents for insert with check (true);
+create policy "Belgeler okunabilir" on public.application_documents for select using (true);
+
+insert into storage.buckets (id, name, public) values ('documents', 'documents', true)
+on conflict (id) do update set public = true;
+                    </pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copySqlCode(btn) {
+            const sqlText = document.getElementById('sqlSchemaText').innerText;
+            navigator.clipboard.writeText(sqlText).then(() => {
+                const old = btn.innerHTML;
+                btn.innerHTML = ' Kopyalandı!';
+                btn.classList.add('btn-success');
+                setTimeout(() => {
+                    btn.innerHTML = old;
+                    btn.classList.remove('btn-success');
+                }, 2000);
+            });
+        }
+    </script>
+}

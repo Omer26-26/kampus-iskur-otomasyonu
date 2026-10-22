@@ -1,0 +1,31 @@
+@model IskurOtomasyonu.Models.MemberImportViewModel
+@{ ViewData["Title"] = "Toplu Üye Ekle"; }
+<div class="container su-form-page">
+    <div class="su-page-heading d-flex flex-wrap justify-content-between gap-3">
+        <div><span class="su-page-kicker">İŞKUR / TOPLU ÖĞRENCİ KAYDI</span><h1>CSV / Excel ile Üye Ekle</h1><p class="text-muted mb-0">İŞKUR kazanan öğrenciler · @(ViewBag.Scope ?? "Tüm fakülteler")</p></div>
+        <a asp-action="Edit" class="btn btn-outline-primary align-self-start">Manuel Üye Ekle</a>
+    </div>
+    @if (Model.Error != null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+    <div class="card card-body shadow-sm mb-4">
+        <p>CSV veya Excel (.xlsx) dosyasıyla en fazla 500 öğrenciyi ekleyebilirsiniz. Excel dosyasının ilk sayfası okunur. Dosya boyutu en fazla 5 MB olmalıdır.</p>
+        <p><strong>Sütunlar:</strong> Ad, Soyad, TC Kimlik No, Öğrenci No, Fakülte, Bölüm, Telefon.</p>
+        <p>T.C. kimlik, öğrenci numarası ve telefon sütunlarını Excel'de <strong>Metin</strong> biçiminde tutunuz. Öğrenci numarası 9 haneli olmalıdır. E-posta otomatik oluşturulur. Bu işlem kazanan öğrenci listesini kaydeder; öğrenci şifresi istenmez.</p>
+        @if (ViewBag.Scope != null) { <p>Fakülte sütununu boş bırakabilirsiniz; <strong>@ViewBag.Scope</strong> kullanılır. Başka fakülteye ait satırlar kaydedilmez.</p> }
+        <p class="mb-3">Geçerli satırlar kaydedilir; hatalı ve daha önce eklenmiş satırlar sonuç tablosunda gösterilir. Mevcut üyeler ve hesap şifreleri değiştirilmez.</p>
+        <a asp-action="ImportTemplate" class="btn btn-outline-secondary align-self-start mb-3">CSV Şablonunu İndir</a>
+        <form asp-action="Import" method="post" enctype="multipart/form-data">
+            <label for="memberFile" class="form-label">Öğrenci dosyası</label>
+            <input id="memberFile" name="file" type="file" accept=".csv,.xlsx" class="form-control mb-3" required />
+            <button type="submit" class="btn btn-primary">Dosyadan Üyeleri Ekle</button>
+        </form>
+    </div>
+    @if (Model.Results.Count > 0)
+    {
+        <div class="alert alert-info" role="status">@Model.Results.Count(r => r.Success) öğrenci eklendi, @Model.Results.Count(r => !r.Success) satırda sorun var. Hatalı satırları düzeltip tekrar yükleyebilirsiniz.</div>
+        <div class="table-responsive"><table class="table table-bordered align-middle">
+            <thead><tr><th>Dosya Satırı</th><th>Öğrenci No</th><th>Sonuç</th><th>Açıklama</th></tr></thead>
+            <tbody>@foreach (var row in Model.Results) { <tr><td>@row.Row</td><td>@row.StudentNo</td><td><span class="badge @(row.Success ? "bg-success" : "bg-danger")">@(row.Success ? "Eklendi" : "Kontrol Gerekli")</span></td><td>@row.Message</td></tr> }</tbody>
+        </table></div>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Üye Listesine Dön</a>
+</div>

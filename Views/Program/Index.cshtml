@@ -1,0 +1,42 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Models
+@{
+    var manager=Model.Role is "SUPER" or "FACULTY";
+    var selected=Model.SelectedView;
+    var screen=ProgramWorkspace.Screens[selected];
+    ViewData["Title"]=screen.Title;
+    var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","ADVISOR"=>"Danışman öğretim elemanı","HEAD"=>"Bölüm başkanı","FACULTY"=>"Fakülte sekreterliği / Dekanlık",_=>"Sistem yöneticisi"};
+    var recordViews=new[]{"registration","plan","leave","attendance","tasks"};
+    var descriptions=System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.ToDictionary(x=>x.Key,x=>new{x.Value.Title,x.Value.Description}));
+}
+<div class="container py-4 su-program program-product" data-user-role="@Model.Role" data-initial-view="@selected" data-workspace-screens="@descriptions">
+    <header class="program-heading">
+        <div><span class="program-eyebrow">SELÇUK ÜNİVERSİTESİ / İŞKUR GENÇLİK PROGRAMI</span><h1 data-workspace-heading tabindex="-1">@screen.Title</h1><p data-workspace-description>@screen.Description</p></div>
+        <div class="program-role">@roleName<strong>@(new DateTime(Model.Year,Model.Month,1).ToString("MMMM yyyy",System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))</strong></div>
+    </header>
+    @if(TempData["ProgramMessage"] is string message){<div class="alert alert-success" role="status">@message</div>}
+    <partial name="Workspace/_Filters" model="Model"/>
+    <section data-workspace-section="overview" hidden="@(selected!="overview")" aria-label="Dönem özeti">
+        <partial name="Workspace/_Metrics" model="Model"/><partial name="Workspace/_Overview" model="Model"/>
+    </section>
+    <section data-workspace-section="registration" hidden="@(selected!="registration")" aria-label="Öğrenci kayıt işlemleri"><partial name="Workspace/_Registration" model="Model"/></section>
+    <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Danışman ve atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
+    <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
+        <partial name="Workspace/_QrCreate" model="Model"/>
+        @if(Model.Role=="STUDENT"){
+            <div class="product-panel"><div class="product-panel-heading"><h2>QR ile devam doğrula</h2><p>Telefon kameranızla QR bağlantısını açabilir veya kodu aşağıya yapıştırabilirsiniz.</p></div>
+            <form asp-action="Scan" method="post"><label for="scan-token">QR içeriği<input name="token" id="scan-token" class="form-control" required maxlength="200" autocomplete="off"/></label><button class="btn btn-primary">Devamı doğrula</button></form>
+            <p class="product-help">Bugünün onaylı çalışma planı ve uygun saat dilimi gerekir. Aynı gün için tekrar devam kaydı oluşturulmaz.</p></div>
+        }
+    </section>
+    <section data-workspace-section="reports" hidden="@(selected!="reports")" aria-label="Rapor filtreleri ve gerçek kayıtlar"><partial name="Workspace/_Reports" model="Model"/></section>
+    @if(manager){<section data-workspace-section="management" hidden="@(selected!="management")" aria-label="Program yönetimi"><partial name="Workspace/_Management" model="Model"/><partial name="Workspace/_System" model="Model"/></section>}
+    <section data-workspace-section="registration plan leave attendance tasks" hidden="@(!recordViews.Contains(selected))">
+        <h2 id="program-records" class="program-section-title" tabindex="-1"><span data-workspace-title>@screen.Title</span><span>@Model.Students.Count katılım dönemi</span></h2>
+        @if(!Model.Students.Any()){
+            <div class="program-empty"><i class="bi bi-folder2-open" aria-hidden="true"></i><h3 data-workspace-empty-title>@screen.Title için katılım kaydı bulunamadı</h3><p>@(Model.Role=="STUDENT"?"Katılım başlangıcınız yetkili birim tarafından doğrulandığında plan, izin ve görev işlemleriniz burada açılır.":Model.Role=="ADVISOR"?"Size atanmış katılım kaydı bulunmuyor veya seçili filtrelerde sonuç yok. Atamalarınızı yetkili birimle kontrol edin.":"Seçili filtrelerde veya yetki alanınızda katılım kaydı bulunamadı. Dönem ve kayıt filtrelerini kontrol edin.")</p></div>
+        }
+        <partial name="Workspace/_Participations" model="Model"/>
+    </section>
+</div>
+@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script>}

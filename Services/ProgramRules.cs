@@ -1,0 +1,51 @@
+using System.Security.Cryptography;
+using System.Text;
+using IskurOtomasyonu.Models;
+namespace IskurOtomasyonu.Services;
+public static class ProgramRules
+{
+    public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(3)).DateTime);
+    public static string? ValidatePlan(Participation p, int year, int month, IReadOnlyList<PlanSelection> days, IEnumerable<ProgramHoliday> holidays, ProgramPolicy policy, DateTimeOffset now, bool manager, bool declaration, string? explanation,IReadOnlyCollection<DateOnly>? exams=null)
+    {
+        if (year < 2000 || year > 2100 || month < 1 || month > 12) return "Geçersiz ay/yıl.";
+        var today = Today(now);
+        if(!manager && (year-today.Year)*12+month-today.Month>policy.MaxPlanningMonthsAhead)return "Bu dönem için plan oluşturma henüz açılmadı.";
+        if (!manager && (today.Day < policy.EditFromDay || today.Day > policy.EditUntilDay || new DateOnly(year, month, 1) < new DateOnly(today.Year, today.Month, 1))) return "Plan düzenleme süresi kapalı.";
+        if (!declaration) return "Ders ve sınav günleri beyanını onaylayınız.";
+        if (days.Count == 0 || days.Select(d => d.Date).Distinct().Count() != days.Count) return "En az bir gün seçiniz; aynı gün tekrarlanamaz.";
+        var blocked = holidays.Select(h => h.Date).ToHashSet();
+        if(exams!=null){if(exams.Any(d=>d.Year!=year||d.Month!=month))return "Sınav günleri seçili aya ait olmalıdır.";blocked.UnionWith(exams);}
+        if (days.Any(d => d.Date.Year != year || d.Date.Month != month || d.Date < p.Start || p.End != null && d.Date > p.End || d.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || blocked.Contains(d.Date))) return "Günler katılım dönemi içinde olmalı; tatil ve hafta sonu seçilemez.";
+        if (days.Any(d => d.Slot is not ("Tam" or "Öğleden önce" or "Öğleden sonra"))) return "Geçersiz çalışma dilimi.";
+        if (days.Any(d => d.HasClass) && string.IsNullOrWhiteSpace(explanation)) return "Ders bulunan gün için gerekçe ve yetkili değerlendirmesi gerekir.";
+        if (days.GroupBy(d => AttendanceService.Monday(d.Date)).Any(g => g.Count() > 3)) return "Haftada en fazla üç tarih seçilebilir; yarım gün bir tarih sayılır.";
+        // Sınır haftaları komşu ayla birlikte servis katmanında kontrol edilir.
+        var first = new DateOnly(year, month, 1); var last = first.AddMonths(1).AddDays(-1);
+        foreach (var week in Enumerable.Range(0, last.Day).Select(n => AttendanceService.Monday(first.AddDays(n))).Distinct())
+        {
+            var eligible = Enumerable.Range(0, 5).Select(n => week.AddDays(n)).Where(d => d >= first && d <= last && d >= p.Start && (p.End == null || d <= p.End) && !blocked.Contains(d));
+            if (eligible.Any() && !days.Any(d => AttendanceService.Monday(d.Date) == week)) return "Uygun gün bulunan her hafta en az bir çalışma günü seçiniz.";
+        }
+        return null;
+    }
+    public static decimal Hours(string slot, decimal fullDay) => slot == "Tam" ? fullDay : fullDay / 2;
+    public static string Token(QrWindow window, DateTimeOffset now)
+    {
+        var bucket = now.ToUnixTimeSeconds() / 30;
+        var data = $"{window.Id:N}.{bucket}";
+        return data + "." + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(window.Secret), Encoding.UTF8.GetBytes(data)));
+    }
+    public static bool ValidToken(QrWindow window, string token, DateTimeOffset now)
+    {
+        if (now < window.Start || now >= window.End) return false;
+        var expected = Encoding.UTF8.GetBytes(Token(window, now));
+        return CryptographicOperations.FixedTimeEquals(expected, Encoding.UTF8.GetBytes(token));
+    }
+    public static decimal Used(IEnumerable<ProgramLeave> leaves) => leaves.Where(l => l.State == "Onaylandı" && l.Type == "İzin").Sum(l => l.Days);
+    public static string Warning(decimal used, decimal pending, ProgramPolicy p, int absent) => used > p.LeaveDays || used + pending > p.LeaveDays ? "İzin sınırı aşımı veya aşım riski — yetkili incelemesi" : absent >= p.AbsenceLimit ? "Devamsızlık incelemesi gerekli" : p.LeaveDays - used <= p.WarningDays ? "İzin sınırına yaklaşıyor" : "";
+    public static string Csv(string? value)
+    {
+        var text=value??"";var start=text.TrimStart(' ','\t','\r','\n');
+        return "\""+(start.Length>0&&"=+-@".Contains(start[0])?"'":"")+text.Replace("\"","\"\"")+"\"";
+    }
+}

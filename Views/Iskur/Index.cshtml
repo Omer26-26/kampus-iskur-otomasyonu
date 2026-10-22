@@ -1,0 +1,843 @@
+@model IskurOtomasyonu.Models.IskurPageViewModel
+@{
+    ViewData["Title"] = "Selçuk Üniversitesi & İŞKUR Gençlik Programı";
+    var faculties = ViewBag.Faculties as List<string> ?? new List<string>();
+    var isStudentLoggedIn = IskurOtomasyonu.Controllers.IskurController.IsStudentLoggedIn(Context.Session);
+    var isStaffLoggedIn = IskurOtomasyonu.Controllers.LoginController.IsAdminLoggedIn(Context.Session);
+}
+
+<!-- Google Fonts: Plus Jakarta Sans / Montserrat -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<div class="su-editorial-page">
+    
+    <!-- ======================================================== -->
+    <!-- 1. HERO BÖLÜMÜ: ASİMETRİK 2 SÜTUNLU EDİTORYAL GİRİŞ     -->
+    <!-- ======================================================== -->
+    <section class="su-hero-section">
+        <div class="container py-5 py-lg-6 pb-lg-7">
+            
+            <!-- Breadcrumb Navigation -->
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb su-hero-breadcrumb mb-0">
+                    @if (!isStaffLoggedIn && !isStudentLoggedIn)
+                    {
+                        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
+                    }
+                    <li class="breadcrumb-item active" aria-current="page">İŞKUR Gençlik Programı</li>
+                </ol>
+            </nav>
+
+
+            <div class="row align-items-center gy-5 gx-lg-5">
+                
+                <!-- Sol Sütun: Tipografi & Eylem Butonu -->
+                <div class="col-lg-6 col-xl-7 su-reveal">
+                    
+
+
+                    <h1 class="su-hero-heading mb-4">
+                        İŞKUR Üniversite<br />Gençlik Programı
+                    </h1>
+
+                    <p class="su-hero-lead mb-4">
+                        Üniversitemiz öğrencilerinin mesleki deneyim ve iş disiplini kazanmasını amaçlayan; günlük <strong>1.375 ₺ harçlık desteği</strong> ve <strong>SGK güvencesi</strong> sağlayan resmi İşgücü Uyum Programı (İUP) kabul ve takip sistemi.
+                    </p>
+
+                    <div class="d-flex flex-wrap align-items-center gap-3 pt-2">
+                        @if (isStudentLoggedIn)
+                        {
+                            <a asp-controller="Program" asp-action="Index" class="su-btn-amber">
+                                Öğrenci Profilim <span class="ms-2">→</span>
+                            </a>
+                            <a asp-controller="Kayit" asp-action="Index" class="su-btn-ghost-light">
+                                Kayıt İşlemleri
+                            </a>
+                        }
+                        else if (isStaffLoggedIn)
+                        {
+                            <a asp-controller="Admin" asp-action="Index" class="su-btn-amber">Yönetim Panelim <span class="ms-2">→</span></a>
+                            <a asp-controller="Uyeler" asp-action="Index" class="su-btn-ghost-light">Üyeleri Ekle / Düzenle</a>
+                        }
+                        else
+                        {
+                            <button type="button" class="su-btn-amber" onclick="openLoginOverlay()">
+                                Giriş Yap <span class="ms-2">→</span>
+                            </button>
+                            <a href="#program-detaylari" class="su-btn-ghost-light">
+                                Program Şartlarını İncele
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <!-- Sağ Sütun: İŞKUR Logosu + Program Özet Paneli -->
+                <div class="col-lg-6 col-xl-5 su-reveal su-reveal-delay-2">
+                    <div class="su-hero-right-panel">
+                        <!-- Logo Alanı -->
+                        <div class="su-hero-logo-area">
+                            <img src="~/img/iskur-logo-color.png" alt="İŞKUR - Türkiye İş Kurumu" class="su-hero-iskur-logo" />
+                        </div>
+                        <!-- Hairline Divider -->
+                        <div class="su-hero-panel-divider"></div>
+                        <!-- Program Özet Bilgileri -->
+                        <div class="su-hero-panel-stats">
+                            <div class="su-hero-panel-stat-row">
+                                <div class="su-hero-stat-num">1.375 ₺</div>
+                                <div class="su-hero-stat-label">Günlük Net Cep Harçlığı</div>
+                            </div>
+                            <div class="su-hero-panel-stat-row">
+                                <div class="su-hero-stat-num">22,5 Saat</div>
+                                <div class="su-hero-stat-label">Haftalık Azami Süre (En Fazla 3 Gün)</div>
+                            </div>
+                            <div class="su-hero-panel-stat-row border-0">
+                                <div class="su-hero-stat-num">140 Gün</div>
+                                <div class="su-hero-stat-label">Azami Fiili Yararlanma Süresi</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- GİRİŞ YAPMIŞ ÖĞRENCİ PANELİ (SADECE GİRİŞTE GÖRÜNÜR)       -->
+    <!-- ======================================================== -->
+    @if (isStudentLoggedIn && Model.CurrentStudent != null)
+    {
+        <div class="container pt-5">
+            <div id="studentProfile" class="su-logged-student-bar p-4 rounded-3 border bg-white mb-4 shadow-sm">
+                <div class="row align-items-center gy-3">
+                    <div class="col-md-7">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="su-student-initial">
+                                @(Model.CurrentStudent.FirstName.Length > 0 ? Model.CurrentStudent.FirstName[0].ToString().ToUpper() : "Ö")
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h5 class="fw-bold mb-0 text-dark">@Model.CurrentStudent.FirstName @Model.CurrentStudent.LastName</h5>
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1 rounded-pill small">Aktif Oturum</span>
+                                </div>
+                                <div class="text-secondary small mt-1">
+                                    <strong>@Model.CurrentStudent.Faculty</strong> &bull; @Model.CurrentStudent.Department &bull; @Model.CurrentStudent.Grade
+                                </div>
+                                <div class="text-muted small mt-1">
+                                    Öğrenci No: <strong>@Model.CurrentStudent.StudentNo</strong> &bull; @Model.CurrentStudent.StudentEmail
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-5 text-md-end">
+                        <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                            <a asp-controller="Kayit" asp-action="Index" class="btn btn-dark rounded-pill px-4 py-2 fw-semibold small">
+                                Kayıt İşlemleri
+                            </a>
+                            @if (Model.ExistingApplication != null)
+                            {
+                                <a asp-controller="Basvuru" asp-action="Sorgula" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold small">
+                                    Takip: @Model.ExistingApplication.TrackingCode
+                                </a>
+                            }
+                            <a asp-controller="Iskur" asp-action="Logout" class="btn btn-outline-danger rounded-pill px-3 py-2 fw-semibold small">
+                                Çıkış
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                @if (Model.ExistingApplication != null)
+                {
+                    <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small text-secondary">
+                        <div>
+                            <span class="fw-semibold">Mevcut Başvuru Durumu:</span>
+                            @if (Model.ExistingApplication.Status == "ONAYLANDI")
+                            {
+                                <span class="badge bg-success ms-1">ONAYLANDI</span>
+                            }
+                            else if (Model.ExistingApplication.Status == "REDDEDILDI")
+                            {
+                                <span class="badge bg-danger ms-1">REDDEDİLDİ</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark ms-1">İNCELEMEDE</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(Model.ExistingApplication.AssignedUnitName))
+                            {
+                                <span class="ms-3 text-dark fw-semibold">Görev Birimi: @Model.ExistingApplication.AssignedUnitName</span>
+                            }
+                        </div>
+                        <div class="text-muted">
+                            Kayıt: @Model.ExistingApplication.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- ======================================================== -->
+    <!-- 3. EDİTORYAL GENEL BAKIŞ VE PROGRAM TANITIMI             -->
+    <!-- ======================================================== -->
+    <section class="py-5 py-lg-6" id="program-detaylari">
+        <div class="container">
+            <div class="row gx-lg-5 gy-5 align-items-start">
+                
+                <!-- Sol Sütun: Başlık, Spot ve Alıntı -->
+                <div class="col-lg-5 su-reveal">
+                    <div class="su-section-num mb-2">01 / GENEL ÇERÇEVE</div>
+                    <h2 class="su-editorial-title mb-4">
+                        Mesleki Deneyim, Gelir Desteği ve Sosyal Güvence.
+                    </h2>
+                    <p class="su-lead-paragraph mb-4">
+                        İŞKUR Gençlik Programı, üniversite öğrencilerinin işgücü piyasasına uyumunu kolaylaştıran, teorik eğitimlerini pratik çalışma alışkanlığıyla pekiştiren resmi bir kamu istihdam modelidir.
+                    </p>
+                    <div class="su-pullquote mb-4">
+                        "Selçuk Üniversitesi ve İŞKUR iş birliğiyle yürütülen bu program, öğrencilerimize mali desteğin ötesinde kurumsal çalışma disiplini ve referans kazandırmaktadır."
+                    </div>
+
+
+                </div>
+
+                <!-- Sağ Sütun: Açıklayıcı Akıcı Metin ve Özet İlkeler (Hairline Çizgilerle) -->
+                <div class="col-lg-7 ps-lg-5 su-reveal su-reveal-delay-2">
+                    <p class="text-secondary mb-4 leading-relaxed fs-6">
+                        5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanununun ekli listesinde yer alan devlet üniversiteleri ile Türkiye İş Kurumu (İŞKUR) koordinasyonunda hayata geçirilen program, öğrencilerimize eğitimlerini aksatmadan kampüs birimlerinde görev alma imkânı sunar.
+                    </p>
+
+                    <div class="su-editorial-checklist mt-4 pt-3 border-top">
+                        <div class="su-check-row py-3 border-bottom">
+                            <div class="row align-items-baseline">
+                                <div class="col-md-4 fw-bold text-dark">Ders Uyumlu Takvim</div>
+                                <div class="col-md-8 text-secondary small">Haftalık en fazla 22,5 saat ve 3 gün uygulanır. Fakülte ders programınızı aksatmayacak esnek çalışma saatleri düzenlenir.</div>
+                            </div>
+                        </div>
+                        <div class="su-check-row py-3 border-bottom">
+                            <div class="row align-items-baseline">
+                                <div class="col-md-4 fw-bold text-dark">Düzenli Aylık Ödeme</div>
+                                <div class="col-md-8 text-secondary small">Fiilen katılım sağlanan her gün için 1.375 ₺ net harçlık, doğrudan öğrencinin kendi banka IBAN hesabına yatırılır.</div>
+                            </div>
+                        </div>
+                        <div class="su-check-row py-3 border-bottom">
+                            <div class="row align-items-baseline">
+                                <div class="col-md-4 fw-bold text-dark">SGK Güvencesi</div>
+                                <div class="col-md-8 text-secondary small">5510 sayılı Kanun 5/1-e bendi uyarınca iş kazası ve meslek hastalığı primleri İŞKUR tarafından eksiksiz karşılanır.</div>
+                            </div>
+                        </div>
+                        <div class="su-check-row py-3">
+                            <div class="row align-items-baseline">
+                                <div class="col-md-4 fw-bold text-dark">Kurumsal Referans</div>
+                                <div class="col-md-8 text-secondary small">Programı tamamlayan öğrencilerimize Selçuk Üniversitesi Rektörlüğü ve ilgili birim koordinatörlüğü onaylı resmi katılım teyidi verilir.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- 4. RESMİ KATILIM ŞARTLARI (ASİMETRİK ELIGIBILITY FLOW)     -->
+    <!-- ======================================================== -->
+    <section class="py-5 py-lg-6 bg-white border-top border-bottom" id="kimler-basvurabilir">
+        <div class="container">
+            <div class="row gx-lg-5 gy-5 align-items-start">
+                
+                <!-- Sol Kolon: Başlık & Sticky Mini-Özet -->
+                <div class="col-lg-5">
+                    <div class="su-sticky-col">
+                        <div class="su-section-num mb-2">02 / KİMLER BAŞVURABİLİR?</div>
+                        <h2 class="su-editorial-title mb-3">
+                            Resmi Katılım Şartları
+                        </h2>
+                        <p class="text-secondary mb-4 fs-6">
+                            Selçuk Üniversitesi bünyesinde örgün öğrenim gören ve mevzuat kriterlerini sağlayan aktif öğrenciler programa dâhil edilmektedir.
+                        </p>
+
+                        <!-- Sticky Mini Özet Kartı -->
+                        <div class="su-eligibility-summary-box p-4 rounded-3">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <span class="su-badge-navy">5 TEMEL KRİTER</span>
+                                <span class="text-muted small fw-semibold">İUP Mevzuatı</span>
+                            </div>
+                            <div class="su-stat-mini-row d-flex align-items-baseline gap-2 mb-2">
+                                <span class="su-stat-mini-val">YÖKSİS &amp; İŞKUR</span>
+                                <span class="text-secondary small">Otomatik Sistem Teyidi</span>
+                            </div>
+                            <p class="small text-secondary mb-0 pt-3 border-top">
+                                <strong class="text-dark">Önemli Muafiyet:</strong> KYK yurtlarında ikamet eden öğrenciler hane gelir tavanı şartından muaftır.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ Kolon: 5 Kriter (Punchy One-Liners & Minimal High-Contrast Dividers) -->
+                <div class="col-lg-7 ps-lg-5">
+                    <div class="su-criteria-flow">
+                        
+                        <div class="su-criteria-row py-4 border-bottom">
+                            <div class="d-flex align-items-baseline gap-3">
+                                <span class="su-arrow-marker">→</span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <h4 class="fs-6 fw-bold text-dark mb-0">Örgün Öğrenim Kaydı</h4>
+                                        <span class="su-tag-muted">Lisans &bull; Ön Lisans &bull; Lisansüstü</span>
+                                    </div>
+                                    <div class="text-secondary small">Aktif örgün kayıtlı öğrenci olmak. Açık öğretim ve uzaktan eğitim mevzuat gereği kapsam dışıdır.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="su-criteria-row py-4 border-bottom">
+                            <div class="d-flex align-items-baseline gap-3">
+                                <span class="su-arrow-marker">→</span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <h4 class="fs-6 fw-bold text-dark mb-0">T.C. Vatandaşlığı ve Yaş Şartı</h4>
+                                        <span class="su-tag-muted">18 Yaşını Doldurmuş Olmak</span>
+                                    </div>
+                                    <div class="text-secondary small">Türkiye Cumhuriyeti vatandaşı olmak ve başvuru tarihi itibarıyla 18 yaşını fiilen tamamlamış olmak.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="su-criteria-row py-4 border-bottom">
+                            <div class="d-flex align-items-baseline gap-3">
+                                <span class="su-arrow-marker">→</span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <h4 class="fs-6 fw-bold text-dark mb-0">İŞKUR Portal Kaydı</h4>
+                                        <span class="su-tag-muted">Aktif İş Arayan Profili</span>
+                                    </div>
+                                    <div class="text-secondary small">İŞKUR resmi portalında (iskur.gov.tr) güncel ve aktif iş arayan kaydının bulunması.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="su-criteria-row py-4 border-bottom">
+                            <div class="d-flex align-items-baseline gap-3">
+                                <span class="su-arrow-marker">→</span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <h4 class="fs-6 fw-bold text-dark mb-0">Sigortalılık Durumu</h4>
+                                        <span class="su-tag-muted">Son 1 Ay SGK 4/a Yok</span>
+                                    </div>
+                                    <div class="text-secondary small">Başvuru tarihinden önceki son 1 ay içinde 5510 sayılı Kanun 4/a kapsamında zorunlu sigortalı çalışmamış olmak.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="su-criteria-row py-4">
+                            <div class="d-flex align-items-baseline gap-3">
+                                <span class="su-arrow-marker">→</span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <h4 class="fs-6 fw-bold text-dark mb-0">Hane Gelir Kriteri</h4>
+                                        <span class="su-tag-amber">&lt; 3x Net Asgari Ücret</span>
+                                    </div>
+                                    <div class="text-secondary small">Aynı hanede yaşayanların toplam aylık net geliri net asgari ücretin 3 katını aşmamalıdır. KYK yurtlarında kalanlar muaftır.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- ======================================================== -->
+    <!-- 5. GÖREV SAHALARI & EĞİTİMLER (DÜZENLİ, KULLANICI DOSTU)  -->
+    <!-- ======================================================== -->
+    <section class="py-5 py-lg-6 su-bento-section border-bottom" id="gorev-ve-egitimler">
+        <div class="container">
+            
+            <!-- Başlık Satırı & Tab Butonları -->
+            <div class="row align-items-end justify-content-between mb-4 pb-2 gy-3">
+                <div class="col-lg-7">
+                    <div class="su-section-num mb-2">03 / ÇALIŞMA VE EĞİTİM KAPSAMI</div>
+                    <h2 class="su-editorial-title mb-2">Görev Sahaları &amp; Eğitimler</h2>
+                    <p class="text-secondary mb-0">Üniversite yerleşkesinde mesleki tecrübe kazandıran 8 uygulama sahası ve kariyer yetkinliği sağlayan 7 temel seminer programı.</p>
+                </div>
+                <div class="col-lg-5 text-lg-end">
+                    <!-- Tab Butonları -->
+                    <ul class="nav nav-pills su-bento-nav justify-content-lg-end d-inline-flex gap-2" id="scopeTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active su-bento-tab-btn" id="tab-hepsi-btn" data-bs-toggle="pill" data-bs-target="#tab-hepsi" type="button" role="tab">
+                                <i class="fa-solid fa-table-columns me-1"></i> Tümü
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link su-bento-tab-btn" id="tab-gorevler-btn" data-bs-toggle="pill" data-bs-target="#tab-gorevler" type="button" role="tab">
+                                <i class="fa-solid fa-briefcase me-1"></i> Görev Sahaları <span class="su-tab-count">8</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link su-bento-tab-btn" id="tab-egitimler-btn" data-bs-toggle="pill" data-bs-target="#tab-egitimler" type="button" role="tab">
+                                <i class="fa-solid fa-graduation-cap me-1"></i> Zorunlu Eğitimler <span class="su-tab-count">7</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tab İçeriği -->
+            <div class="tab-content" id="scopeTabsContent">
+                
+                <!-- TAB 1: TÜMÜ / YAN YANA DENGELİ İKİLİ SÜTUN (VARSAYILAN AKTİF) -->
+                <div class="tab-pane fade show active" id="tab-hepsi" role="tabpanel">
+                    <div class="row g-4 align-items-stretch">
+                        
+                        <!-- Sol Kart: Kampüs İçi Görev Sahaları -->
+                        <div class="col-lg-6 su-reveal">
+                            <div class="su-clean-card su-clean-card--blue">
+                                <div class="su-clean-card-header">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <div>
+                                            <h3 class="h5 fw-bold text-dark mb-0">Kampüs İçi Uygulama Alanları</h3>
+                                            <span class="text-secondary small">Selçuk Üniversitesi Birimleri</span>
+                                        </div>
+                                        <span class="su-clean-badge su-clean-badge--blue">8 Saha</span>
+                                    </div>
+                                    <p class="text-secondary small mb-0 mt-2">Ders saatlerinizle çakışmayacak şekilde birim koordinatörlüklerince haftalık en fazla 3 gün planlanır.</p>
+                                </div>
+                                <div class="su-clean-list">
+                                    <div class="su-clean-row"><span class="su-clean-num">01</span><div class="su-clean-text"><strong>Sürdürülebilir Kampüs</strong><span>Sıfır atık, çevre düzenlemesi, peyzaj ve yeşil kampüs çalışmaları.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">02</span><div class="su-clean-text"><strong>Altyapı ve Teknik Bakım</strong><span>Laboratuvarlar, atölyeler ve bilişim altyapısına operasyonel destek.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">03</span><div class="su-clean-text"><strong>Sosyal &amp; Kültürel Etkinlikler</strong><span>Konferans, sempozyum, kültür merkezi ve öğrenci topluluk organizasyonları.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">04</span><div class="su-clean-text"><strong>Akademik &amp; İdari Destek</strong><span>Fakülte öğrenci işleri, dekanlıklar, kütüphane ve evrak akış süreçleri.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">05</span><div class="su-clean-text"><strong>Toplumsal Hizmet</strong><span>Üniversite-şehir iş birliği, sosyal sorumluluk ve dayanışma projeleri.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">06</span><div class="su-clean-text"><strong>Öğrenci Uyum ve Rehberlik</strong><span>Yeni kayıtlı öğrencilere oryantasyon, danışmanlık ve akran rehberliği.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">07</span><div class="su-clean-text"><strong>Dijital Dönüşüm &amp; İnovasyon</strong><span>Web yönetimi, dijital arşivleme, sosyal medya ve içerik üretimi.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num">08</span><div class="su-clean-text"><strong>Girişimcilik Ekosistemi</strong><span>Selçuk Teknokent, kuluçka merkezleri ve proje geliştirme ofisleri.</span></div></div>
+                                </div>
+                                <div class="su-clean-footer">
+                                    <span>Haftalık Azami <strong>22,5 Saat</strong></span>
+                                    <span>Ders Programına Uyumlu</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sağ Kart: Zorunlu Gelişim Eğitimleri -->
+                        <div class="col-lg-6 su-reveal su-reveal-delay-2">
+                            <div class="su-clean-card su-clean-card--amber">
+                                <div class="su-clean-card-header">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <div>
+                                            <h3 class="h5 fw-bold text-dark mb-0">Zorunlu Gelişim Eğitimleri</h3>
+                                            <span class="text-secondary small">İŞKUR &amp; Üniversite İş Birliği</span>
+                                        </div>
+                                        <span class="su-clean-badge su-clean-badge--amber">7 Seminer</span>
+                                    </div>
+                                    <p class="text-secondary small mb-0 mt-2">İş arama ve çalışma becerilerini geliştiren hibrit (çevrim içi &amp; yüz yüze) seminer programları.</p>
+                                </div>
+                                <div class="su-clean-list">
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">01</span><div class="su-clean-text"><strong>İş Sağlığı ve Güvenliği (İSG)</strong><span>6331 sayılı Kanun uyarınca güvenli çalışma prensipleri ve temel İSG belgesi.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">02</span><div class="su-clean-text"><strong>Bağımlılıkla Mücadele</strong><span>Sağlıklı yaşam bilinci, stres yönetimi ve gençlik rehberliği semineri.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">03</span><div class="su-clean-text"><strong>İş Arama Becerileri &amp; CV</strong><span>İŞKUR uzmanlarınca profesyonel özgeçmiş hazırlama ve mülakat teknikleri.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">04</span><div class="su-clean-text"><strong>İş Ahlakı &amp; Çalışma Motivasyonu</strong><span>Kamuda ve özel sektörde meslek etiği ve kurumsal aidiyet bilinci.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">05</span><div class="su-clean-text"><strong>Etkili İletişim Teknikleri</strong><span>Beden dili, empati, aktif dinleme ve profesyonel yazışma yöntemleri.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">06</span><div class="su-clean-text"><strong>Finansal Okuryazarlık</strong><span>Kişisel bütçe yönetimi, tasarruf alışkanlığı ve finansal planlama.</span></div></div>
+                                    <div class="su-clean-row"><span class="su-clean-num su-clean-num--amber">07</span><div class="su-clean-text"><strong>Üniversite &amp; Kurum Oryantasyonu</strong><span>Kampüs idari işleyişi, mevzuat hakları ve öğrenci katılım mekanizmaları.</span></div></div>
+                                </div>
+                                <div class="su-clean-footer">
+                                    <span>İŞKUR Onaylı <strong>Sertifika</strong></span>
+                                    <span>Hibrit Seminer Modeli</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- TAB 2: SADECE GÖREV SAHALARI (GENİŞ 4x2 GRID) -->
+                <div class="tab-pane fade" id="tab-gorevler" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-leaf"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">01</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Sürdürülebilir Kampüs</h4>
+                                    <p class="small text-secondary mb-0">Sıfır atık projeleri, enerji tasarrufu ve yeşil yerleşke uygulamaları.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Çevre &bull; Peyzaj</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-wrench"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">02</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Altyapı ve Teknik Bakım</h4>
+                                    <p class="small text-secondary mb-0">Laboratuvar ekipmanları, teknik atölyeler ve bilişim operasyonları.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Teknik &bull; Bilişim</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-masks-theater"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">03</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Sosyal &amp; Kültürel Etkinlikler</h4>
+                                    <p class="small text-secondary mb-0">Sempozyum, kariyer fuarları, sergiler ve salon koordinasyonu.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Kültür &bull; Etkinlik</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-folder-open"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">04</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Akademik &amp; İdari Destek</h4>
+                                    <p class="small text-secondary mb-0">Fakülte öğrenci işleri, kütüphane dokümantasyonu ve arşivleme.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">İdari &bull; Kütüphane</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-hands-holding-child"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">05</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Toplumsal Hizmet</h4>
+                                    <p class="small text-secondary mb-0">Sosyal sorumluluk projeleri, halkla ilişkiler ve dayanışma ağları.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Halkla İlişkiler &bull; Sosyal</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-user-group"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">06</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Öğrenci Uyum ve Rehberlik</h4>
+                                    <p class="small text-secondary mb-0">Yeni başlayan öğrencilere danışmanlık masası ve akran rehberliği.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Rehberlik &bull; Danışmanlık</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-laptop-code"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">07</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Dijital Dönüşüm &amp; İnovasyon</h4>
+                                    <p class="small text-secondary mb-0">Web portalları, sosyal medya içerikleri ve dijital arşiv süreçleri.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Dijital Medya &bull; Yazılım</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-blue"><i class="fa-solid fa-rocket"></i></div>
+                                        <span class="su-scope-item-num su-num-blue">08</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Girişimcilik Ekosistemi</h4>
+                                    <p class="small text-secondary mb-0">Teknokent firmaları, Ar-Ge birimleri ve kuluçka projeleri.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Teknokent &bull; Ar-Ge</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: SADECE ZORUNLU EĞİTİMLER (GENİŞ GRID) -->
+                <div class="tab-pane fade" id="tab-egitimler" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-shield-halved"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">01</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">İş Sağlığı ve Güvenliği (İSG)</h4>
+                                    <p class="small text-secondary mb-0">6331 sayılı Kanun kapsamında kampüs ve çalışma ortamlarında yasal İSG kuralları ve sertifikası.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-warning fw-semibold"><i class="fa-solid fa-certificate me-1"></i> Yasal Zorunlu Belge</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-heart-pulse"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">02</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Bağımlılıkla Mücadele</h4>
+                                    <p class="small text-secondary mb-0">Zararlı alışkanlıklardan korunma, sağlıklı yaşam bilinci ve gençlik psikososyal rehberliği.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Sağlık &bull; Rehberlik</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-file-invoice"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">03</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">İş Arama Becerileri &amp; CV</h4>
+                                    <p class="small text-secondary mb-0">İŞKUR iş ve meslek danışmanlarıyla mülakat simülasyonları, yetkinlik bazlı özgeçmiş hazırlama.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-primary fw-semibold"><i class="fa-solid fa-user-tie me-1"></i> İŞKUR Danışmanlığı</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-award"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">04</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">İş Ahlakı &amp; Motivasyon</h4>
+                                    <p class="small text-secondary mb-0">Kamuda ve özel sektörde iş disiplini, kurumsal sadakat, çalışma ilkeleri ve meslek etiği.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Etik &bull; Kurumsal Kültür</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-comments"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">05</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Etkili İletişim Teknikleri</h4>
+                                    <p class="small text-secondary mb-0">Kurumsal yazışma adabı, aktif dinleme, beden dili ve çalışma ekipleriyle koordinasyon.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">İletişim &bull; Ekip Çalışması</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-coins"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">06</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Finansal Okuryazarlık</h4>
+                                    <p class="small text-secondary mb-0">Gelir-gider bütçelemesi, bankacılık araçları, tasarruf kültürü ve finansal haklar.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-success fw-semibold"><i class="fa-solid fa-wallet me-1"></i> Bütçe Yönetimi</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="su-focus-grid-card">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <div class="su-scope-item-icon su-item-icon-amber"><i class="fa-solid fa-compass"></i></div>
+                                        <span class="su-scope-item-num su-num-amber">07</span>
+                                    </div>
+                                    <h4 class="fs-6 fw-bold text-dark mb-2">Üniversite Oryantasyonu</h4>
+                                    <p class="small text-secondary mb-0">Selçuk Üniversitesi teşkilat yapısı, öğrenci hakları, mevzuat ve kampüs imkanları.</p>
+                                </div>
+                                <div class="mt-3 pt-2 border-top small text-muted">Mevzuat &bull; Kampüs Yaşamı</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Alt Bilgilendirme Bandı (Tertipli & Kullanıcı Dostu) -->
+            <div class="su-scope-info-strip">
+                <div class="row g-4 align-items-center">
+                    <div class="col-md-6">
+                        <div class="su-scope-info-item">
+                            <div class="su-scope-info-icon text-primary"><i class="fa-solid fa-calendar-check"></i></div>
+                            <div>
+                                <div class="su-scope-info-title">Ders Programına Tam Uyum</div>
+                                <p class="su-scope-info-desc">Haftalık 22,5 saat azami çalışma süresi, fakültenizdeki örgün ders programınıza göre düzenlenir.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="su-scope-info-item">
+                            <div class="su-scope-info-icon text-warning"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                            <div>
+                                <div class="su-scope-info-title">Günlük 1.375 ₺ Net Destek &amp; SGK</div>
+                                <p class="su-scope-info-desc">Çalışılan her gün için harçlık doğrudan banka hesabınıza aktarılır, İSG sigortanız karşılanır.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- 5. FAKÜLTELER (TEMİZ, ARANABİLİR 3 SÜTUNLU DİZİN LİSTESİ) -->
+    <!-- ======================================================== -->
+    <section class="py-5 py-lg-6" id="fakulteler">
+        <div class="container">
+            
+            <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 pb-3 border-bottom">
+                <div>
+                    <div class="su-section-num mb-1">04 / AKADEMİK BİRİMLER DİZİNİ</div>
+                    <h3 class="su-sub-heading mb-1">Program Kapsamındaki 24 Fakülte</h3>
+                    <p class="text-secondary small mb-0">Selçuk Üniversitesi Alaeddin Keykubat ve ilçe yerleşkelerindeki örgün fakülteler.</p>
+                </div>
+                
+                <!-- Arama Kutusu -->
+                <div class="su-faculty-search-box">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text" id="facultySearchInput" class="form-control border-start-0" placeholder="Fakülte ara..." aria-label="Fakülte ara" oninput="filterFacultyDirectory()" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Sütunlu Metin Dizin Listesi -->
+            <div class="row g-2" id="facultyDirectoryGrid">
+                @foreach (var fac in faculties.Where(f => f.Contains("Fakültesi")))
+                {
+                    <div class="col-md-6 col-lg-4 faculty-dir-item" data-name="@fac.ToLowerInvariant()">
+                        <div class="su-dir-row py-2 d-flex align-items-center justify-content-between border-bottom">
+                            <span class="su-dir-name text-dark fw-semibold small">@fac</span>
+                            <span class="su-dir-arrow text-muted">→</span>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div id="noFacultyFound" class="text-center py-5 text-muted d-none">
+                <div class="fw-semibold">Aradığınız kriterlere uygun fakülte bulunamadı.</div>
+                <small>Lütfen farklı bir anahtar kelime deneyiniz.</small>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- 6. SON ÇAĞRI (EDITORIAL CTA - DERİN SLATE / ZARİF AMBER)   -->
+    <!-- ======================================================== -->
+    <section class="su-editorial-cta-section py-5 py-lg-6 text-white">
+        <div class="container text-center">
+            <div class="max-w-700 mx-auto">
+                <div class="su-kicker-tag mb-3 justify-content-center text-white-50">
+                    RESMİ BAŞVURU VE EVRAK KABULÜ
+                </div>
+                <h3 class="fw-bold fs-2 mb-3 text-white">
+                    Başvurunuzu Tamamlamaya Hazır mısınız?
+                </h3>
+                <p class="text-white-50 mb-4 leading-relaxed fs-6">
+                    Kurumsal e-posta adresiniz (<code>&#64;ogr.selcuk.edu.tr</code>) ile sisteme giriş yaparak asil hak kazandığınız programa evraklarınızı dakikalar içinde teslim edebilirsiniz.
+                </p>
+                <div class="d-flex flex-wrap gap-3 justify-content-center">
+                    @if (isStudentLoggedIn)
+                    {
+                        <a asp-controller="Kayit" asp-action="Index" class="su-btn-amber px-5 py-3 fs-6">
+                            Kayıt İşlemlerine Git <span class="ms-2">→</span>
+                        </a>
+                    }
+                    else if (isStaffLoggedIn)
+                    {
+                        <a asp-controller="Admin" asp-action="Index" class="su-btn-amber px-5 py-3 fs-6">Yönetim Paneline Dön <span class="ms-2">→</span></a>
+                    }
+                    else
+                    {
+                        <button type="button" class="su-btn-amber px-5 py-3 fs-6" onclick="openLoginOverlay()">
+                            Sisteme Giriş Yap <span class="ms-2">→</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<!-- ======================================================== -->
+<!-- EDİTORYAL PRESTİJ STİL SİSTEMİ                            -->
+<!-- ======================================================== -->
+
+<script>
+    // Scroll-Reveal Observer
+    (function() {
+        var els = document.querySelectorAll('.su-reveal');
+        if (!('IntersectionObserver' in window)) {
+            els.forEach(function(el) { el.classList.add('su-visible'); });
+            return;
+        }
+        var obs = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('su-visible');
+                    obs.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12 });
+        els.forEach(function(el) { obs.observe(el); });
+    })();
+
+    function filterFacultyDirectory() {
+        var query = (document.getElementById('facultySearchInput').value || '').trim().toLocaleLowerCase('tr-TR');
+        var items = document.querySelectorAll('#facultyDirectoryGrid .faculty-dir-item');
+        var visibleCount = 0;
+
+        items.forEach(function(item) {
+            var itemName = item.textContent.trim().toLocaleLowerCase('tr-TR');
+            var matches = (query === '' || itemName.includes(query));
+
+            if (matches) {
+                item.classList.remove('d-none');
+                visibleCount++;
+            } else {
+                item.classList.add('d-none');
+            }
+        });
+
+        var noMatchEl = document.getElementById('noFacultyFound');
+        if (noMatchEl) {
+            if (visibleCount === 0) {
+                noMatchEl.classList.remove('d-none');
+            } else {
+                noMatchEl.classList.add('d-none');
+            }
+        }
+    }
+
+    // Login Modalı Açma Fonksiyonu (Layout'taki ortak suLoginModal'ı tetikler)
+    function openLoginOverlay(role) {
+        if (role && typeof switchLoginRole === 'function') {
+            switchLoginRole(role);
+        }
+        var modalEl = document.getElementById('suLoginModal');
+        if (modalEl) {
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+    }
+</script>
+
+
+

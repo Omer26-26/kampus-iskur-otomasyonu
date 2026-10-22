@@ -1,0 +1,16 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
+<div class="program-tools"><details class="program-filter" id="program-filters"><summary>Dönem ve kayıt filtreleri</summary><form method="get" class="row g-2 mb-4"><input type="hidden" name="view" value="@selectedView"/>
+<div class="col"><label>Yıl<input name="year" type="number" min="2000" max="2100" value="@Model.Year" class="form-control" /></label></div>
+<div class="col"><label>Ay<input name="month" type="number" min="1" max="12" value="@Model.Month" class="form-control" /></label></div>
+<div class="col"><label>Bölüm<input name="department" value="@Context.Request.Query["department"]" class="form-control" /></label></div>
+<div class="col"><label>Danışman<select name="advisor" class="form-select"><option value="">Tümü</option>@foreach(var staff in ((List<IskurOtomasyonu.Models.StaffOption>)ViewBag.Staff).Where(s=>s.Role=="ADVISOR")){<option value="@staff.Id">@staff.Name</option>}</select></label></div>
+<div class="col"><label>Öğrenci<select name="student" class="form-select"><option value="">Tümü</option>@foreach(var person in Model.Students.DistinctBy(p=>p.StudentId)){<option value="@person.StudentId">@person.Student.Name</option>}</select></label></div>
+<div class="col"><label>Durum<select name="active" class="form-select"><option value="">Tümü</option><option value="true">Aktif</option><option value="false">Pasif</option></select></label></div>
+<div class="col"><label>Görev<select name="completed" class="form-select"><option value="">Tümü</option><option value="true">Tamamlandı</option><option value="false">Tamamlanmadı</option></select></label></div>
+<div class="col"><label>Program başlangıcı en erken<input name="programStart" type="date" value="@Context.Request.Query["programStart"]" class="form-control"/></label></div><div class="col"><label>Program bitişi en geç<input name="programEnd" type="date" value="@Context.Request.Query["programEnd"]" class="form-control"/></label></div><div class="col"><label>Çalışma tarihi<input name="workDate" type="date" value="@Context.Request.Query["workDate"]" class="form-control"/></label></div><div class="col"><label>İzin durumu<select name="leaveState" class="form-select"><option value="">Tümü</option><option>Bekliyor</option><option>Onaylandı</option><option>Reddedildi</option></select></label></div>
+<button class="btn btn-primary col">Filtrele</button><a asp-action="Index" asp-route-view="@selectedView" class="btn btn-outline-secondary col">Filtreleri temizle</a></form></details>
+<details class="program-rules"><summary>Program kuralları ve açıklamalar</summary><p>İzin hakkı: @Model.Policy.LeaveDays gün. Tam gün: @Model.Policy.DailyHours saat. Yarım gün: @(Model.Policy.DailyHours/2) saat. Plan düzenleme: ayın @Model.Policy.EditFromDay–@Model.Policy.EditUntilDay günleri.</p>
+<p>Ders ve sınav günleri beyana dayanır. Tatil takvimi yetkili tarafından tanımlanır. QR, giriş/çıkış süresini ölçmez; planın saat karşılığını doğrular. Sağlık raporu ve özel durumlar izin bakiyesinden ayrı izlenir.</p></details></div>
+

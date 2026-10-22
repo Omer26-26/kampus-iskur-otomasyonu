@@ -1,0 +1,8 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+<partial name="~/Views/Program/Workspace/_ReportTools.cshtml" model="Model"/>
+<section class="product-panel"><div class="product-panel-heading"><h2>Seçili ayın plan ve devam özeti</h2><p>Her katılımın aylık planı ayrı satırda gösterilir. Saatler mevcut kayıtlardan hesaplanır.</p></div>
+@if(!Model.Plans.Any()){<div class="product-inline-empty"><h3>Seçili ay için plan kaydı yok</h3><p>Dönem ve kayıt filtrelerini değiştirebilir veya yukarıdan yıllık raporu açabilirsiniz.</p></div>}else{
+    <div class="table-responsive"><table class="table product-table"><thead><tr><th>Öğrenci</th><th>Dönem</th><th>Plan durumu</th><th>Planlanan saat</th><th>Gerçekleşen saat</th></tr></thead><tbody>@foreach(var plan in Model.Plans){var period=Model.Students.First(p=>p.Id==plan.ParticipationId);<tr><td>@period.Student.Name<small>@period.Student.StudentNo</small></td><td>@plan.Year / @plan.Month.ToString("00")</td><td><span class="product-status @(plan.State=="Bekliyor"?"is-pending":"")">@plan.State</span></td><td>@plan.Days.Sum(d=>d.Hours)</td><td>@Model.Attendance.Where(a=>a.PlannedDay.PlanId==plan.Id).Sum(a=>a.Hours)</td></tr>}</tbody></table></div>
+}
+<div class="product-notice">Ayrıntılı raporda izin, devamsızlık ve görevler de yer alır. Danışman ve bölüm başkanı için hassas kişisel alanlar gizlenir.</div>
+</section>

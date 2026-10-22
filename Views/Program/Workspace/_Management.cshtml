@@ -1,0 +1,9 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
+@if(manager){
+<div id="program-management" class="program-management"><h2 class="program-section-title">Yönetim işlemleri</h2><details class="card p-3 mb-3"><summary>Bölüm / çalışma birimi yönetimi</summary><form asp-action="Catalog" method="post"><select name="kind" aria-label="Kayıt türü"><option value="department">Bölüm</option><option value="unit">Çalışma birimi</option></select><label>Fakülte<input name="faculty" required/></label><label>Ad<input name="name" required maxlength="150"/></label><select name="active" aria-label="Kayıt durumu"><option value="true">Aktif</option><option value="false">Pasif</option></select><button class="btn btn-outline-primary">Kaydet</button></form></details>
+<details><summary>Eski kayıtları aktar</summary><form asp-action="ImportLegacy" method="post" class="mb-3"><p>SQL arşivindeki üyelerin profilleri ve kayıtlı katılım tarihleri aktarılır. Başlangıç tarihi eksikse yetkili tarafından tamamlanır. Geçmiş gün durumları puantaj arşivinde korunur.</p><button class="btn btn-outline-primary">SQL arşivinden profilleri eşleştir</button></form></details>
+</div>
+}
+

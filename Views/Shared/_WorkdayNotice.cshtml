@@ -1,0 +1,13 @@
+@using IskurOtomasyonu.Controllers
+@using IskurOtomasyonu.Services
+@inject MemberService Members
+@inject AttendanceService Attendance
+@if (!LoginController.IsAdminLoggedIn(Context.Session) && IskurController.IsStudentLoggedIn(Context.Session)) {
+    var own = (await Members.GetAllAsync()).Where(m => m.IsActive && m.StudentNo == Context.Session.GetString(IskurController.StudentNoKey) && m.TcNo == Context.Session.GetString(IskurController.StudentTcNoKey)).Select(m => m.Id).ToHashSet();
+    var pending = (await Attendance.ReadAsync()).WorkdayChanges.Where(r => own.Contains(r.MemberId) && r.State == "BEKLIYOR").OrderBy(r => r.Date).ToList();
+    @if (pending.Count > 0) {
+    <div class="container mt-3"><div class="alert alert-warning" role="status"><strong>Ders programınız için gün değişikliği talebi var.</strong><p>Hem sabah hem öğleden sonra dersiniz olan seçilmiş günü kaldırıp haftada 1–3 uygun iş günü seçiniz.</p>
+    @foreach (var request in pending) { <div class="mb-2"><span>@request.Date.ToString("dd.MM.yyyy") · @request.Reason</span> <a asp-controller="Yoklama" asp-action="Index" asp-route-plan="true" asp-route-week="@AttendanceService.Monday(request.Date).ToString("yyyy-MM-dd")" class="alert-link">Bu haftayı düzelt</a></div> }
+    </div></div>
+    }
+}

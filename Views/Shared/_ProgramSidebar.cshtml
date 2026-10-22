@@ -1,0 +1,37 @@
+@using IskurOtomasyonu.Controllers
+@using IskurOtomasyonu.Models
+@{
+    var student=IskurController.IsStudentLoggedIn(Context.Session);
+    var role=LoginController.GetAdminRole(Context.Session);
+    var controller=ViewContext.RouteData.Values["controller"]?.ToString();
+    var action=ViewContext.RouteData.Values["action"]?.ToString();
+    var dashboard=controller=="Program"&&(action=="Index"||action=="Report");
+    var current=Context.Request.Query["view"].ToString();
+    current=action=="Report"?"reports":ProgramWorkspace.Normalize(current);
+    var routes=dashboard?Context.Request.Query.Where(q=>q.Key!="view").ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
+}
+<aside class="program-sidebar" aria-label="Program menüsü">
+    <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
+    <span class="sidebar-label">ÇALIŞMA ALANI</span>
+    <nav aria-label="Program işlemleri">
+    @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("registration","Öğrenci kaydı","person-vcard"),("plan","Çalışma planı","calendar3"),("assignment","Danışman ataması","person-badge"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
+        var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
+        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @item.Item2</a>
+    }
+
+    </nav>
+    <span class="sidebar-label">@(student?"ÖĞRENCİ İŞLEMLERİ":"YÖNETİM")</span>
+    <nav aria-label="@(student?"Öğrenci belgeleri":"Yönetim işlemleri")">
+    @if(student){<a asp-controller="Kayit" asp-action="Index" class="@(controller is "Kayit" or "Basvuru"?"active":null)"><i class="bi bi-folder2-open" aria-hidden="true"></i> Kayıt ve belgeler</a>}
+    @if(role is "SUPER" or "FACULTY"){
+        <a asp-controller="Uyeler" asp-action="Index" class="@(controller=="Uyeler"?"active":null)"><i class="bi bi-people" aria-hidden="true"></i> Öğrenciler</a>
+        <a asp-controller="Admin" asp-action="Index" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> Başvurular</a>
+        <a asp-controller="Admin" asp-action="Units" class="@(controller=="Admin"&&action=="Units"?"active":null)"><i class="bi bi-building" aria-hidden="true"></i> Çalışma birimleri</a>
+        <a asp-controller="Program" asp-action="Index" asp-route-view="management" data-workspace-view="management" class="@(dashboard&&current=="management"?"active":null)"><i class="bi bi-sliders" aria-hidden="true"></i> Program yönetimi</a>
+    }
+    @if(student||role is "SUPER" or "FACULTY"){<a asp-controller="Yoklama" asp-action="Index" class="@(controller=="Yoklama"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Puantaj arşivi</a>}
+    @if(role=="SUPER"){<a asp-controller="Ayarlar" asp-action="Index" class="@(controller=="Ayarlar"?"active":null)"><i class="bi bi-gear" aria-hidden="true"></i> Ayarlar</a>}
+    </nav>
+    <div class="sidebar-help"><i class="bi bi-mortarboard" aria-hidden="true"></i><strong>Selçuk Üniversitesi</strong><span>İŞKUR Gençlik Programı</span></div>
+</aside>
+

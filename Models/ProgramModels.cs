@@ -1,0 +1,224 @@
+using System.ComponentModel.DataAnnotations;
+namespace IskurOtomasyonu.Models;
+
+public class ProgramStudent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    [Required, MaxLength(11)] public string TcNo { get; set; } = "";
+    [Required, MaxLength(30)] public string StudentNo { get; set; } = "";
+    [Required, MaxLength(200)] public string Name { get; set; } = "";
+    [Required, MaxLength(200)] public string Faculty { get; set; } = "";
+    [Required, MaxLength(150)] public string Department { get; set; } = "";
+    public Guid? DepartmentId { get; set; }
+    public ProgramDepartment? AcademicDepartment { get; set; }
+    [Required, EmailAddress, MaxLength(150)] public string Email { get; set; } = "";
+    [Required, Phone, MaxLength(30)] public string Phone { get; set; } = "";
+    [Required, RegularExpression(@"^TR[0-9]{24}$")] public string Iban { get; set; } = "";
+    public int RegistrationYear { get; set; }
+    public bool Active { get; set; } = true;
+}
+public class Participation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid StudentId { get; set; }
+    public ProgramStudent Student { get; set; } = null!;
+    public DateOnly Start { get; set; }
+    public DateOnly? End { get; set; }
+    [MaxLength(200)] public string Unit { get; set; } = "Atanmadı";
+    public Guid? UnitId { get; set; }
+    public ProgramWorkUnit? WorkUnit { get; set; }
+    public Guid? AdvisorId { get; set; }
+    public string Decision { get; set; } = "";
+}
+public class AdvisorAssignment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public Guid AdvisorId { get; set; }
+    public DateTime From { get; set; } = DateTime.UtcNow;
+    public DateTime? Until { get; set; }
+}
+public class MonthlyPlan
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public string State { get; set; } = "Bekliyor";
+    public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
+    public Guid? ApprovedBy { get; set; }
+    public string Explanation { get; set; } = "";
+    public string ProfileSnapshot { get; set; } = "";
+    public List<PlannedDay> Days { get; set; } = [];
+    public List<PlanExcludedDay> Exclusions { get; set; } = [];
+}
+public class PlanExcludedDay
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PlanId { get; set; }
+    public MonthlyPlan Plan { get; set; } = null!;
+    public DateOnly Date { get; set; }
+    public string Reason { get; set; } = "Sınav günü beyanı";
+}
+public class PlannedDay
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PlanId { get; set; }
+    public MonthlyPlan Plan { get; set; } = null!;
+    public DateOnly Date { get; set; }
+    public string Slot { get; set; } = "Tam";
+    public decimal Hours { get; set; }
+    public bool HasClass { get; set; }
+}
+public class ProgramLeave
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public DateOnly Start { get; set; }
+    public DateOnly End { get; set; }
+    public string Type { get; set; } = "İzin";
+    public string Reason { get; set; } = "";
+    public string State { get; set; } = "Bekliyor";
+    public decimal Days { get; set; }
+    public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
+    public Guid? ReviewedBy { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string ReviewNote { get; set; } = "";
+    public string? DocumentPath { get; set; }
+    public string? DocumentName { get; set; }
+}
+public class QrWindow
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CreatedBy { get; set; }
+    public string Faculty { get; set; } = "";
+    public DateTimeOffset Start { get; set; }
+    public DateTimeOffset End { get; set; }
+    public string Secret { get; set; } = "";
+}
+public class ProgramAttendance
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PlannedDayId { get; set; }
+    public PlannedDay PlannedDay { get; set; } = null!;
+    public Guid? WindowId { get; set; }
+    public QrWindow? Window { get; set; }
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+    public decimal Hours { get; set; }
+    public string Reason { get; set; } = "QR ile doğrulandı";
+    public Guid? CorrectedBy { get; set; }
+}
+public class ProgramTask
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public Guid AssignedBy { get; set; }
+    public string Description { get; set; } = "";
+    public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
+    public DateOnly Due { get; set; }
+    public bool Completed { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public List<TaskEvaluation> Evaluations { get; set; } = [];
+}
+public class TaskEvaluation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TaskId { get; set; }
+    public ProgramTask Task { get; set; } = null!;
+    public Guid By { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string Note { get; set; } = "";
+    public bool Completed { get; set; }
+}
+public class ProgramNotice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public Guid By { get; set; }
+    public DateOnly Date { get; set; }
+    public string Message { get; set; } = "";
+    public string State { get; set; } = "Bölümde";
+    public DateTime At { get; set; } = DateTime.UtcNow;
+}
+public class ProgramAudit
+{
+    public long Id { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string Actor { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string Record { get; set; } = "";
+    public string Detail { get; set; } = "";
+}
+public class ProgramPolicy
+{
+    public int Id { get; set; } = 1;
+    public decimal LeaveDays { get; set; } = 10;
+    public decimal WarningDays { get; set; } = 2;
+    public int AbsenceLimit { get; set; } = 3;
+    public decimal DailyHours { get; set; } = 7.5m;
+    public int EditFromDay { get; set; } = 1;
+    public int EditUntilDay { get; set; } = 31;
+    public int MaxPlanningMonthsAhead { get; set; } = 1;
+}
+public class ProgramHoliday
+{
+    public DateOnly Date { get; set; }
+    public string Name { get; set; } = "";
+}
+public class ProgramDepartment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    [MaxLength(200)] public string Faculty { get; set; } = "";
+    [MaxLength(150)] public string Name { get; set; } = "";
+    public bool Active { get; set; } = true;
+}
+public class ProgramWorkUnit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    [MaxLength(200)] public string Faculty { get; set; } = "";
+    [MaxLength(200)] public string Name { get; set; } = "";
+    public bool Active { get; set; } = true;
+}
+public record StaffOption(Guid Id,string Name,string Role,string Department,string Faculty);
+public record PlanSelection(DateOnly Date, string Slot, bool HasClass);
+public class ProgramDashboard
+{
+    public string SelectedView { get; set; } = "overview";
+    public List<AdvisorAssignment> Assignments { get; set; } = [];
+    public ProgramStudent? AccountProfile { get; set; }
+    public List<ProgramStudent> AwaitingParticipation { get; set; } = [];
+    public string Role { get; set; } = "";
+    public List<Participation> Students { get; set; } = [];
+    public List<MonthlyPlan> Plans { get; set; } = [];
+    public List<ProgramLeave> Leaves { get; set; } = [];
+    public List<ProgramTask> Tasks { get; set; } = [];
+    public List<ProgramNotice> Notices { get; set; } = [];
+    public List<ProgramAttendance> Attendance { get; set; } = [];
+    public List<ProgramHoliday> Holidays { get; set; } = [];
+    public ProgramPolicy Policy { get; set; } = new();
+    public int Year { get; set; }
+    public int Month { get; set; }
+}
+
+public static class ProgramWorkspace
+{
+    public static readonly IReadOnlyDictionary<string, (string Title, string Description)> Screens =
+        new Dictionary<string, (string, string)>
+        {
+            ["overview"] = ("Genel bakış", "Döneminizi görün, bekleyen işlemlerinize tek yerden ulaşın."),
+            ["registration"] = ("Öğrenci kaydı", "Profil, belge ve katılım başlangıcını ayrı ayrı takip edin."),
+            ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
+            ["assignment"] = ("Danışman ataması", "Güncel danışmanları ve tarihli atama geçmişini inceleyin."),
+            ["leave"] = ("İzin işlemleri", "İzin taleplerini, belgeleri ve değerlendirme durumlarını takip edin."),
+            ["attendance"] = ("Devam takibi", "Onaylı çalışma planına bağlı devam kayıtlarını ve QR işlemlerini yönetin."),
+            ["tasks"] = ("Görev ve işlem takibi", "Görevleri, değerlendirmeleri ve devamsızlık bildirimlerini izleyin."),
+            ["reports"] = ("Dönem raporları", "Planlanan çalışma, gerçekleşen devam ve izin durumlarını birlikte inceleyin."),
+            ["management"] = ("Program yönetimi", "Katalogları, kullanıcıları ve program parametrelerini yönetin.")
+        };
+    public static string Normalize(string? value) => value != null && Screens.ContainsKey(value) ? value : "overview";
+}

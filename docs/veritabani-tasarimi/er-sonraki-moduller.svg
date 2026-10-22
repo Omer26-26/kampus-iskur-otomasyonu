@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1300" viewBox="0 0 1080 1300" role="img" aria-labelledby="title desc">
+<title id="title">Modül genişlemesi · İzin, devam, görev ve bildirim</title><desc id="desc">SQL Server fiziksel şemasındaki tablolar, birincil ve yabancı anahtarlar. Tam alanlar veri sözlüğündedir.</desc>
+<defs><marker id="many" markerWidth="18" markerHeight="18" refX="15" refY="9" orient="auto"><path d="M2 9L15 2M2 9L15 9M2 9L15 16" fill="none" stroke="#8292aa" stroke-width="1.5"/></marker><marker id="one" markerWidth="18" markerHeight="18" refX="15" refY="9" orient="auto"><path d="M10 2V16M15 2V16" stroke="#8292aa" stroke-width="1.5"/></marker></defs>
+<style>text{font-family:Segoe UI,Arial,sans-serif}.edge{fill:none;stroke:#8292aa;stroke-width:1.6}.edge-label{font-size:11px;fill:#4e637f;paint-order:stroke;stroke:#f5f7fb;stroke-width:5px;stroke-linejoin:round}.label{font-size:14px;fill:#fff;font-weight:700}.physical{font-size:10px;fill:#cad6e9}.field{font-size:12px;fill:#273e60}.key{font-size:9px;fill:#8a6900;font-weight:700}.type{font-size:10px;fill:#708098}.note{font-size:12px;fill:#61728d}</style>
+<rect width="1080" height="1300" fill="#f5f7fb"/>
+<text x="40" y="40" fill="#0e1d3f" font-size="23" font-weight="700">Modül genişlemesi · İzin, devam, görev ve bildirim</text>
+<text class="note" x="40" y="66">PK: birincil anahtar · FK: fiziksel yabancı anahtar · çatallı uç: çok kayıt · çift çizgi: tek kayıt</text>
+<path class="edge" d="M400 220H320" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="212" text-anchor="middle">R01</text>
+<path class="edge" d="M900.0 790V660" marker-end="url(#one)"/>
+<text class="edge-label" x="947.0" y="725.0" text-anchor="middle">R02</text>
+<path class="edge" d="M900.0 320V450" marker-end="url(#many)"/>
+<text class="edge-label" x="947.0" y="385.0" text-anchor="middle">R03</text>
+<path class="edge" d="M540.0 320V417.0H900.0V450" marker-end="url(#many)"/>
+<text class="edge-label" x="720.0" y="410.0" text-anchor="middle">R04</text>
+<path class="edge" d="M180.0 320V450" marker-end="url(#many)"/>
+<text class="edge-label" x="227.0" y="385.0" text-anchor="middle">R05</text>
+<path class="edge" d="M540.0 320V385.0H180.0V450" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="378.0" text-anchor="middle">R06</text>
+<path class="edge" d="M180.0 320V790" marker-end="url(#many)"/>
+<text class="edge-label" x="227.0" y="555.0" text-anchor="middle">R07</text>
+<path class="edge" d="M540.0 320V587.0H180.0V790" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="580.0" text-anchor="middle">R08</text>
+<path class="edge" d="M180.0 320V369.0H540.0V450" marker-end="url(#many)"/>
+<text class="edge-label" x="360.0" y="362.0" text-anchor="middle">R09</text>
+<path class="edge" d="M540.0 320V450" marker-end="url(#many)"/>
+<text class="edge-label" x="587.0" y="385.0" text-anchor="middle">R10</text>
+<path class="edge" d="M680 220H760" marker-end="url(#many)"/>
+<text class="edge-label" x="720.0" y="212" text-anchor="middle">R11</text>
+<path class="edge" d="M540.0 660V790" marker-end="url(#many)"/>
+<text class="edge-label" x="587.0" y="725.0" text-anchor="middle">R12</text>
+<path class="edge" d="M540.0 320V790" marker-end="url(#many)"/>
+<text class="edge-label" x="587.0" y="555.0" text-anchor="middle">R13</text>
+<rect x="40" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 110H310Q320 110 320 120V167H40V120Q40 110 50 110" fill="#0e1d3f"/>
+<text class="label" x="54" y="134">Katılım dönemleri</text>
+<text class="physical" x="54" y="153">ProgramParticipation</text>
+<text class="key" x="52" y="189">PK </text>
+<text class="field" x="92" y="189">Id</text>
+<text class="type" x="308" y="189" text-anchor="end">GUID</text>
+<text class="key" x="52" y="206">FK</text>
+<text class="field" x="92" y="206">StudentId</text>
+<text class="type" x="308" y="206" text-anchor="end">GUID</text>
+<text class="key" x="52" y="223"></text>
+<text class="field" x="92" y="223">Start</text>
+<text class="type" x="308" y="223" text-anchor="end">date</text>
+<text class="key" x="52" y="240"></text>
+<text class="field" x="92" y="240">End</text>
+<text class="type" x="308" y="240" text-anchor="end">date</text>
+<text class="key" x="52" y="257">FK</text>
+<text class="field" x="92" y="257">AdvisorId</text>
+<text class="type" x="308" y="257" text-anchor="end">GUID</text>
+<text class="key" x="52" y="274">FK</text>
+<text class="field" x="92" y="274">UnitId</text>
+<text class="type" x="308" y="274" text-anchor="end">GUID</text>
+<text class="note" x="54" y="307" font-size="10">8 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 110H670Q680 110 680 120V167H400V120Q400 110 410 110" fill="#0e1d3f"/>
+<text class="label" x="414" y="134">Personel kullanıcıları</text>
+<text class="physical" x="414" y="153">Staff</text>
+<text class="key" x="412" y="189">PK </text>
+<text class="field" x="452" y="189">Id</text>
+<text class="type" x="668" y="189" text-anchor="end">GUID</text>
+<text class="key" x="412" y="206"></text>
+<text class="field" x="452" y="206">Role</text>
+<text class="type" x="668" y="206" text-anchor="end">nvarchar(20)</text>
+<text class="note" x="414" y="307" font-size="10">9 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="110" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 110H1030Q1040 110 1040 120V167H760V120Q760 110 770 110" fill="#0e1d3f"/>
+<text class="label" x="774" y="134">QR oturumları</text>
+<text class="physical" x="774" y="153">ProgramQrWindow</text>
+<text class="key" x="772" y="189">PK </text>
+<text class="field" x="812" y="189">Id</text>
+<text class="type" x="1028" y="189" text-anchor="end">GUID</text>
+<text class="key" x="772" y="206">FK</text>
+<text class="field" x="812" y="206">CreatedBy</text>
+<text class="type" x="1028" y="206" text-anchor="end">GUID</text>
+<text class="key" x="772" y="223"></text>
+<text class="field" x="812" y="223">Start</text>
+<text class="type" x="1028" y="223" text-anchor="end">datetimeoffset</text>
+<text class="key" x="772" y="240"></text>
+<text class="field" x="812" y="240">End</text>
+<text class="type" x="1028" y="240" text-anchor="end">datetimeoffset</text>
+<text class="note" x="774" y="307" font-size="10">6 alan · tam liste veri sözlüğünde</text>
+<rect x="40" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 450H310Q320 450 320 460V507H40V460Q40 450 50 450" fill="#0e1d3f"/>
+<text class="label" x="54" y="474">İzin talepleri</text>
+<text class="physical" x="54" y="493">ProgramProgramLeave</text>
+<text class="key" x="52" y="529">PK </text>
+<text class="field" x="92" y="529">Id</text>
+<text class="type" x="308" y="529" text-anchor="end">GUID</text>
+<text class="key" x="52" y="546">FK</text>
+<text class="field" x="92" y="546">ParticipationId</text>
+<text class="type" x="308" y="546" text-anchor="end">GUID</text>
+<text class="key" x="52" y="563"></text>
+<text class="field" x="92" y="563">Start</text>
+<text class="type" x="308" y="563" text-anchor="end">date</text>
+<text class="key" x="52" y="580"></text>
+<text class="field" x="92" y="580">End</text>
+<text class="type" x="308" y="580" text-anchor="end">date</text>
+<text class="key" x="52" y="597">FK</text>
+<text class="field" x="92" y="597">ReviewedBy</text>
+<text class="type" x="308" y="597" text-anchor="end">GUID</text>
+<text class="note" x="54" y="647" font-size="10">14 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 450H670Q680 450 680 460V507H400V460Q400 450 410 450" fill="#0e1d3f"/>
+<text class="label" x="414" y="474">Görevler</text>
+<text class="physical" x="414" y="493">ProgramProgramTask</text>
+<text class="key" x="412" y="529">PK </text>
+<text class="field" x="452" y="529">Id</text>
+<text class="type" x="668" y="529" text-anchor="end">GUID</text>
+<text class="key" x="412" y="546">FK</text>
+<text class="field" x="452" y="546">ParticipationId</text>
+<text class="type" x="668" y="546" text-anchor="end">GUID</text>
+<text class="key" x="412" y="563">FK</text>
+<text class="field" x="452" y="563">AssignedBy</text>
+<text class="type" x="668" y="563" text-anchor="end">GUID</text>
+<text class="note" x="414" y="647" font-size="10">8 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="450" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 450H1030Q1040 450 1040 460V507H760V460Q760 450 770 450" fill="#0e1d3f"/>
+<text class="label" x="774" y="474">Devam kayıtları</text>
+<text class="physical" x="774" y="493">ProgramProgramAttendance</text>
+<text class="key" x="772" y="529">PK </text>
+<text class="field" x="812" y="529">Id</text>
+<text class="type" x="1028" y="529" text-anchor="end">GUID</text>
+<text class="key" x="772" y="546">FK</text>
+<text class="field" x="812" y="546">PlannedDayId</text>
+<text class="type" x="1028" y="546" text-anchor="end">GUID</text>
+<text class="key" x="772" y="563">FK</text>
+<text class="field" x="812" y="563">WindowId</text>
+<text class="type" x="1028" y="563" text-anchor="end">GUID</text>
+<text class="key" x="772" y="580">FK</text>
+<text class="field" x="812" y="580">CorrectedBy</text>
+<text class="type" x="1028" y="580" text-anchor="end">GUID</text>
+<text class="note" x="774" y="647" font-size="10">7 alan · tam liste veri sözlüğünde</text>
+<rect x="40" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M50 790H310Q320 790 320 800V847H40V800Q40 790 50 790" fill="#0e1d3f"/>
+<text class="label" x="54" y="814">Devamsızlık bildirimleri</text>
+<text class="physical" x="54" y="833">ProgramProgramNotice</text>
+<text class="key" x="52" y="869">PK </text>
+<text class="field" x="92" y="869">Id</text>
+<text class="type" x="308" y="869" text-anchor="end">GUID</text>
+<text class="key" x="52" y="886">FK</text>
+<text class="field" x="92" y="886">ParticipationId</text>
+<text class="type" x="308" y="886" text-anchor="end">GUID</text>
+<text class="key" x="52" y="903">FK</text>
+<text class="field" x="92" y="903">By</text>
+<text class="type" x="308" y="903" text-anchor="end">GUID</text>
+<text class="key" x="52" y="920"></text>
+<text class="field" x="92" y="920">Date</text>
+<text class="type" x="308" y="920" text-anchor="end">date</text>
+<text class="note" x="54" y="987" font-size="10">7 alan · tam liste veri sözlüğünde</text>
+<rect x="400" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M410 790H670Q680 790 680 800V847H400V800Q400 790 410 790" fill="#0e1d3f"/>
+<text class="label" x="414" y="814">Görev değerlendirmeleri</text>
+<text class="physical" x="414" y="833">ProgramTaskEvaluation</text>
+<text class="key" x="412" y="869">PK </text>
+<text class="field" x="452" y="869">Id</text>
+<text class="type" x="668" y="869" text-anchor="end">GUID</text>
+<text class="key" x="412" y="886">FK</text>
+<text class="field" x="452" y="886">TaskId</text>
+<text class="type" x="668" y="886" text-anchor="end">GUID</text>
+<text class="key" x="412" y="903">FK</text>
+<text class="field" x="452" y="903">By</text>
+<text class="type" x="668" y="903" text-anchor="end">GUID</text>
+<text class="note" x="414" y="987" font-size="10">6 alan · tam liste veri sözlüğünde</text>
+<rect x="760" y="790" width="280" height="210" rx="10" fill="#fff" stroke="#d9e1ed"/>
+<path d="M770 790H1030Q1040 790 1040 800V847H760V800Q760 790 770 790" fill="#0e1d3f"/>
+<text class="label" x="774" y="814">Planlanan günler</text>
+<text class="physical" x="774" y="833">ProgramPlannedDay</text>
+<text class="key" x="772" y="869">PK </text>
+<text class="field" x="812" y="869">Id</text>
+<text class="type" x="1028" y="869" text-anchor="end">GUID</text>
+<text class="key" x="772" y="886">FK</text>
+<text class="field" x="812" y="886">PlanId</text>
+<text class="type" x="1028" y="886" text-anchor="end">GUID</text>
+<text class="key" x="772" y="903"></text>
+<text class="field" x="812" y="903">Date</text>
+<text class="type" x="1028" y="903" text-anchor="end">date</text>
+<text class="note" x="774" y="987" font-size="10">6 alan · tam liste veri sözlüğünde</text>
+<text class="note" x="40" y="1055" font-weight="700">Fiziksel ilişki anahtarı</text>
+<text class="note" x="40" y="1080" style="font-size:10px">R01  Staff.Id → ProgramParticipation.AdvisorId</text>
+<text class="note" x="580.0" y="1080" style="font-size:10px">R02  ProgramPlannedDay.Id → ProgramProgramAttendance.PlannedDayId</text>
+<text class="note" x="40" y="1101" style="font-size:10px">R03  ProgramQrWindow.Id → ProgramProgramAttendance.WindowId</text>
+<text class="note" x="580.0" y="1101" style="font-size:10px">R04  Staff.Id → ProgramProgramAttendance.CorrectedBy</text>
+<text class="note" x="40" y="1122" style="font-size:10px">R05  ProgramParticipation.Id → ProgramProgramLeave.ParticipationId</text>
+<text class="note" x="580.0" y="1122" style="font-size:10px">R06  Staff.Id → ProgramProgramLeave.ReviewedBy</text>
+<text class="note" x="40" y="1143" style="font-size:10px">R07  ProgramParticipation.Id → ProgramProgramNotice.ParticipationId</text>
+<text class="note" x="580.0" y="1143" style="font-size:10px">R08  Staff.Id → ProgramProgramNotice.By</text>
+<text class="note" x="40" y="1164" style="font-size:10px">R09  ProgramParticipation.Id → ProgramProgramTask.ParticipationId</text>
+<text class="note" x="580.0" y="1164" style="font-size:10px">R10  Staff.Id → ProgramProgramTask.AssignedBy</text>
+<text class="note" x="40" y="1185" style="font-size:10px">R11  Staff.Id → ProgramQrWindow.CreatedBy</text>
+<text class="note" x="580.0" y="1185" style="font-size:10px">R12  ProgramProgramTask.Id → ProgramTaskEvaluation.TaskId</text>
+<text class="note" x="40" y="1206" style="font-size:10px">R13  Staff.Id → ProgramTaskEvaluation.By</text>
+<text class="note" x="40" y="1272">21 Ekim 2026 · Fiziksel SQL Server metadata kaynağı · Bu görünüm: 9 tablo / 13 FK · Tam ER kaynağı: er-diyagrami.mmd</text></svg>
