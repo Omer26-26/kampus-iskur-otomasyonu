@@ -6,7 +6,8 @@
     var tr = new System.Globalization.CultureInfo("tr-TR");
     var suggestedDate = Model.WeekStart.AddDays(4);
     var monthShifts = ViewData["MonthShifts"] as IReadOnlyList<WorkShift> ?? Array.Empty<WorkShift>();
-    var monthDate = new DateOnly(Model.WeekStart.Year, Model.WeekStart.Month, 1);
+    var monthDate = ViewData["MonthDate"] is DateOnly selectedMonth ? selectedMonth : new DateOnly(Model.WeekStart.Year, Model.WeekStart.Month, 1);
+    var monthPlan = ViewData["MonthPlan"] as MonthlyPlanOverview;
 }
 
 <section class="schedule-intro">
@@ -62,14 +63,32 @@
     <aside class="app-card planned-shifts"><header class="card-header-clean"><div><span class="section-kicker">BU HAFTA</span><h2>Planlanan çalışmalar</h2><p>@Model.WorkDayCount günlük plan · kalıcı kayıt</p></div></header><div class="planned-shift-list">
         @foreach (var shift in Model.Shifts.OrderBy(shift => shift.Date))
         {
-            <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · 7,5 saat</small></div><form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form></div>
-            <form asp-action="UpdateShift" method="post" class="vize-shift-edit"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><label>Başlangıç <input name="start" type="time" value="@shift.Start.ToString("HH:mm")" required /></label><label>Bitiş <input name="end" type="time" value="@shift.End.ToString("HH:mm")" required /></label><button type="submit" class="btn btn-light btn-sm">Saatleri güncelle</button></form>
+            <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · 7,5 saat</small></div>@if (MonthlyPlanStatus.CanEdit(shift.PlanStatus)) { <form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form> }</div>
+            @if (MonthlyPlanStatus.CanEdit(shift.PlanStatus))
+            {
+                <form asp-action="UpdateShift" method="post" class="vize-shift-edit"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><label>Başlangıç <input name="start" type="time" value="@shift.Start.ToString("HH:mm")" required /></label><label>Bitiş <input name="end" type="time" value="@shift.End.ToString("HH:mm")" required /></label><button type="submit" class="btn btn-light btn-sm">Saatleri güncelle</button></form>
+            }
         }
     </div></aside>
 </div>
 
 <section class="app-card vize-month-summary" aria-label="Aylık çalışma planı">
     <div class="payment-section-heading"><div><span class="section-kicker">AYLIK PLAN · KALICI KAYIT</span><h2>@monthDate.ToString("MMMM yyyy", tr) çalışma günleri</h2><p>Hafta oklarıyla farklı aylara geçebilirsiniz. Bu liste her açılışta veritabanından okunur.</p></div><strong>@monthShifts.Count gün · @((monthShifts.Sum(x => x.Minutes) / 60m).ToString("0.#", tr)) saat</strong></div>
+    <div class="plan-status-strip">
+        <div><span class="section-kicker">PLAN DURUMU</span><strong class="status-badge @(monthPlan?.Status == MonthlyPlanStatus.Approved ? "success" : monthPlan?.Status == MonthlyPlanStatus.NeedsRevision ? "warning" : "info")">@(monthPlan is null ? "Henüz oluşturulmadı" : MonthlyPlanStatus.Label(monthPlan.Status))</strong></div>
+        @if (monthPlan is not null && MonthlyPlanStatus.CanSubmit(monthPlan.Status, monthPlan.DayCount))
+        {
+            <form asp-action="SubmitPlan" method="post"><input type="hidden" name="year" value="@monthDate.Year" /><input type="hidden" name="month" value="@monthDate.Month" /><button class="btn btn-primary btn-sm" type="submit">Planı incelemeye gönder</button></form>
+        }
+    </div>
+    @if (monthPlan?.Status == MonthlyPlanStatus.NeedsRevision && !string.IsNullOrWhiteSpace(monthPlan.ReviewNote))
+    {
+        <div class="alert alert-warning mt-3 mb-0" role="note"><strong>Düzeltme gerekçesi:</strong> @monthPlan.ReviewNote</div>
+    }
+    @if (monthPlan?.Status is MonthlyPlanStatus.Submitted or MonthlyPlanStatus.Approved)
+    {
+        <p class="plan-lock-note">Bu aydaki çalışma günleri inceleme veya onay süresince değiştirilemez.</p>
+    }
     @if (monthShifts.Count == 0) { <p class="p-3 text-secondary">Bu ay için çalışma günü kaydı yok.</p> }
     else { <div class="vize-month-days">@foreach (var shift in monthShifts) { <span>@shift.Date.ToString("d MMM dddd", tr) · @shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm")</span> }</div> }
 </section>

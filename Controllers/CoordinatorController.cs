@@ -8,7 +8,8 @@ using System.Security.Claims;
 namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Advisor,DepartmentHead,FacultySecretary,DeanOffice,FacultyAdministration,Coordinator")]
-public class CoordinatorController(ApplicationService applicationService, VizeStudentService students) : Controller
+public class CoordinatorController(ApplicationService applicationService, VizeStudentService students,
+    MonthlyPlanWorkflow plans) : Controller
 {
     [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Dashboard()
@@ -27,7 +28,27 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
     public async Task<IActionResult> StudentDetail(Guid id)
     {
         var model = await students.FindAsync(id, Email, Role);
+        if (model is not null)
+        {
+            ViewData["MonthlyPlans"] = await plans.GetStudentPlansAsync(id);
+            ViewData["CanReviewPlans"] = MonthlyPlanStatus.IsReviewer(Role);
+        }
         return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
+    public async Task<IActionResult> ReviewPlan(Guid studentId, Guid planId, string decision, string? note)
+    {
+        // Check the plan belongs to the student in the URL before applying any decision.
+        var student = await students.FindAsync(studentId, Email, Role);
+        var studentPlans = student is null ? [] : await plans.GetStudentPlansAsync(studentId);
+        if (student is null || !studentPlans.Any(x => x.Id == planId)) return NotFound();
+        var error = await plans.ReviewAsync(planId, Email, decision, note);
+        TempData[error is null ? "SuccessMessage" : "StudentError"] = error ??
+            (decision == MonthlyPlanStatus.Approved ? "Aylık plan onaylandı." : "Plan gerekçeyle düzeltmeye iade edildi.");
+        return RedirectToAction(nameof(StudentDetail), new { id = studentId });
     }
 
     [HttpPost]

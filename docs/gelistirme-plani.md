@@ -62,7 +62,7 @@ Toplam öneri yaklaşık **8–10 hafta**. Süre daralırsa ilk teslim hedefi a�
 | Sıra | Somut çıktı | Bitmiş sayılma koşulu | Durum |
 | --- | --- | --- | --- |
 | 1 — Yetki temelini tamamlama | Bölüm başkanının kendi bölümüne danışman ataması; eski atamayı tarihli saklama | Başka bölüm/rol atama yapamaz; danışmanın öğrenci kapsamı yeni atamaya göre değişir; işlem denetlenir | Temel akış uygulandı; çoklu danışmanla tarih/geçiş entegrasyon testi sırada |
-| 2 — Aylık plan yaşam döngüsü | Taslak → gönderildi → onaylandı/düzeltme istendi; yetkili karar kaydı | Öğrenci onaylı planı değiştiremez; geçmiş ay ve değişiklikler korunur; durum ekranda ve veritabanında aynıdır | Sıradaki iş |
+| 2 — Aylık plan yaşam döngüsü | Taslak → gönderildi → onaylandı/düzeltme istendi; yetkili karar kaydı | Öğrenci onaylı planı değiştiremez; geçmiş ay ve değişiklikler korunur; durum ekranda ve veritabanında aynıdır | Temel akış uygulandı; eşzamanlı düzenleme koruması ve uçtan uca SQL testi sırada |
 | 3 — Plan kuralları | Yarım gün, tatil, ders beyanı, haftalık alt/üst sınır ve düzenleme penceresi | Yetkili birimce doğrulanmış parametreler hem arayüzde hem sunucuda uygulanır; sınır testleri geçer | İş kuralı kararı bekliyor |
 | 4 — İzin | Talep, karar, dönemsel hak hareketi ve uyarılar | Ret/onay bakiyeyi doğru etkiler; işlem geçmişi ve rol sınırları test edilir | Planlandı |
 | 5 — QR devam | Kısa ömürlü kod, plan/izin kontrolü, mükerrer kayıt engeli, gerekçeli düzeltme | Süresi dolmuş veya tekrar kullanılan kod reddedilir; plan-gerçekleşen ayrımı korunur | Planlandı |
@@ -70,3 +70,5 @@ Toplam öneri yaklaşık **8–10 hafta**. Süre daralırsa ilk teslim hedefi a�
 | 7 — Teslim güvenliği | Test matrisi, yedekleme/geri yükleme, kurulum ve kullanım kılavuzu | Kurgusal veriyle uçtan uca demo ve geri yükleme denemesi başarılı | Planlandı |
 
 İlk sıradaki danışman ataması, zaten var olan tarihli `AdvisorAssignment` tablosunu kullanır; yeni şema gerektirmez. Rol ve bölüm doğrulaması yalnızca arayüzde değil sunucu tarafında da yapılır. Yarım gün, izin ve QR için mevzuat/kurum kararları kesinleşmeden gerçek hakediş veya idari karar üretilmez. Her sıranın sonunda otomatik test, canlı akış kontrolü ve görünür değişiklik varsa Figma eşitlemesi yapılır.
+
+**Aylık plan prototip kararı (2026-10-22):** Gönderim için ayda en az bir planlı gün gerekir. İnceleme yetkisi geçici olarak fakülte yönetimi rollerindedir; kesin onay makamı kurumla doğrulanmalıdır. `Draft` ve `NeedsRevision` düzenlenebilir, `Submitted` ve `Approved` kilitlidir. Düzeltme gerekçesi ve saat değişimlerinin önceki/sonraki değerleri `AuditEvent` içinde saklanır; resmî hakediş/puantaj üretilmez. Düzenleme penceresi, geçmiş ay kilidi, haftalık alt sınır ve yarım gün kuralları henüz tamamlanmamıştır.

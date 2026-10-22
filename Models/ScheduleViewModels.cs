@@ -9,7 +9,7 @@ public static class ProgramRules
 
 public sealed record CourseMeeting(DayOfWeek Day, string Title, string Location, TimeOnly Start, TimeOnly End);
 
-public sealed record WorkShift(Guid Id, DateOnly Date, TimeOnly Start, TimeOnly End, string Unit)
+public sealed record WorkShift(Guid Id, DateOnly Date, TimeOnly Start, TimeOnly End, string Unit, string PlanStatus)
 {
     public int Minutes => (int)(End.ToTimeSpan() - Start.ToTimeSpan()).TotalMinutes;
 }

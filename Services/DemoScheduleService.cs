@@ -79,12 +79,12 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
             plan = new MonthlyWorkPlan
             {
                 Id = Guid.NewGuid(), ProgramParticipationId = participation.Id,
-                Year = date.Year, Month = date.Month, Status = "Draft",
+                Year = date.Year, Month = date.Month, Status = MonthlyPlanStatus.Draft,
                 CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
             };
             db.MonthlyWorkPlans.Add(plan);
         }
-        else if (plan.Status != "Draft") return "Onaylanmış plan değiştirilemez.";
+        else if (!MonthlyPlanStatus.CanEdit(plan.Status)) return "İncelemedeki veya onaylanmış plan değiştirilemez.";
         plan.UpdatedAt = DateTimeOffset.UtcNow;
         var day = new PlannedWorkDay
         {
@@ -92,7 +92,9 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
             Date = date, StartTime = start, EndTime = end, DayPart = "Full"
         };
         db.PlannedWorkDays.Add(day);
-        db.AuditEvents.Add(Audit(participation.StudentProfile.UserId, "PlanDayCreated", day.Id));
+        var audit = Audit(participation.StudentProfile.UserId, "PlanDayCreated", day.Id);
+        audit.Reason = $"{date:yyyy-MM-dd} {start:HH:mm}-{end:HH:mm}";
+        db.AuditEvents.Add(audit);
         await db.SaveChangesAsync();
         return null;
     }
@@ -101,13 +103,17 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
     {
         var day = await OwnedDay(studentEmail).FirstOrDefaultAsync(x => x.Id == id);
         if (day is null) return "Çalışma günü bulunamadı.";
-        if (day.MonthlyWorkPlan.Status != "Draft") return "Onaylanmış plan değiştirilemez.";
+        if (!MonthlyPlanStatus.CanEdit(day.MonthlyWorkPlan.Status)) return "İncelemedeki veya onaylanmış plan değiştirilemez.";
         var error = ValidateTime(studentEmail, day.Date, start, end, StartOfWeek(day.Date));
         if (error is not null) return error;
+        var oldStart = day.StartTime;
+        var oldEnd = day.EndTime;
         day.StartTime = start;
         day.EndTime = end;
         day.MonthlyWorkPlan.UpdatedAt = DateTimeOffset.UtcNow;
-        db.AuditEvents.Add(Audit(day.MonthlyWorkPlan.ProgramParticipation.StudentProfile.UserId, "PlanDayUpdated", day.Id));
+        var audit = Audit(day.MonthlyWorkPlan.ProgramParticipation.StudentProfile.UserId, "PlanDayUpdated", day.Id);
+        audit.Reason = $"{day.Date:yyyy-MM-dd} {oldStart:HH:mm}-{oldEnd:HH:mm} -> {start:HH:mm}-{end:HH:mm}";
+        db.AuditEvents.Add(audit);
         await db.SaveChangesAsync();
         return null;
     }
@@ -115,11 +121,13 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
     public async Task<bool> RemoveShiftAsync(string studentEmail, Guid id)
     {
         var day = await OwnedDay(studentEmail).FirstOrDefaultAsync(x => x.Id == id);
-        if (day is null || day.MonthlyWorkPlan.Status != "Draft") return false;
+        if (day is null || !MonthlyPlanStatus.CanEdit(day.MonthlyWorkPlan.Status)) return false;
         var actorId = day.MonthlyWorkPlan.ProgramParticipation.StudentProfile.UserId;
         day.MonthlyWorkPlan.UpdatedAt = DateTimeOffset.UtcNow;
         db.PlannedWorkDays.Remove(day);
-        db.AuditEvents.Add(Audit(actorId, "PlanDayRemoved", id));
+        var audit = Audit(actorId, "PlanDayRemoved", id);
+        audit.Reason = $"{day.Date:yyyy-MM-dd} {day.StartTime:HH:mm}-{day.EndTime:HH:mm}";
+        db.AuditEvents.Add(audit);
         await db.SaveChangesAsync();
         return true;
     }
@@ -132,7 +140,7 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
                         x.Date >= from && x.Date <= through)
             .OrderBy(x => x.Date).ThenBy(x => x.StartTime).ToListAsync();
         return days.Select(x => new WorkShift(x.Id, x.Date, x.StartTime, x.EndTime,
-            x.MonthlyWorkPlan.ProgramParticipation.WorkUnit?.Name ?? "Atanmadı")).ToArray();
+            x.MonthlyWorkPlan.ProgramParticipation.WorkUnit?.Name ?? "Atanmadı", x.MonthlyWorkPlan.Status)).ToArray();
     }
 
     private IQueryable<PlannedWorkDay> OwnedDay(string email) => db.PlannedWorkDays

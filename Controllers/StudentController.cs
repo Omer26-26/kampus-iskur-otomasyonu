@@ -7,7 +7,7 @@ namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Student")]
 public class StudentController(DemoScheduleService scheduleService, ApplicationService applicationService,
-    PaymentEstimateService paymentService, VizeStudentService students) : Controller
+    PaymentEstimateService paymentService, VizeStudentService students, MonthlyPlanWorkflow plans) : Controller
 {
     public async Task<IActionResult> Dashboard()
     {
@@ -33,7 +33,19 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
     {
         var selected = week ?? DateOnly.FromDateTime(DateTime.Today);
         ViewData["MonthShifts"] = await scheduleService.GetMonthAsync(StudentEmail, selected.Year, selected.Month);
+        ViewData["MonthDate"] = new DateOnly(selected.Year, selected.Month, 1);
+        ViewData["MonthPlan"] = await plans.GetOwnMonthAsync(StudentEmail, selected.Year, selected.Month);
         return View(await scheduleService.GetWeekAsync(StudentEmail, selected));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitPlan(int year, int month)
+    {
+        if (year is < 2000 or > 2100 || month is < 1 or > 12) return BadRequest();
+        var error = await plans.SubmitAsync(StudentEmail, year, month);
+        TempData[error is null ? "SuccessMessage" : "ScheduleError"] = error ?? "Aylık plan incelemeye gönderildi.";
+        return RedirectToAction(nameof(Schedule), new { week = new DateOnly(year, month, 1).ToString("yyyy-MM-dd") });
     }
 
     [HttpPost]
@@ -63,6 +75,8 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
     {
         if (await scheduleService.RemoveShiftAsync(StudentEmail, id))
             TempData["SuccessMessage"] = "Çalışma günü veritabanından kaldırıldı.";
+        else
+            TempData["ScheduleError"] = "İncelemedeki veya onaylanmış plan değiştirilemez.";
         return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(week).ToString("yyyy-MM-dd") });
     }
 
