@@ -31,18 +31,21 @@
                 </button>
             </div>
 
-            <div class="role-pill"><span class="role-dot"></span>@(appSection == "Coordinator" ? "İŞKUR Sorumlusu" : "Öğrenci Paneli")</div>
+            <div class="role-pill"><span class="role-dot"></span>@(appSection == "Coordinator" ? "Personel Paneli" : "Öğrenci Paneli")</div>
 
             <nav class="sidebar-nav" aria-label="Ana menü">
                 @if (appSection == "Coordinator")
                 {
                     <span class="nav-caption">YÖNETİM</span>
+                    @if (User.IsInRole("Coordinator") || User.IsInRole("FacultySecretary") || User.IsInRole("DeanOffice") || User.IsInRole("FacultyAdministration")) {
                     <a class="nav-link @Active("Coordinator", "Dashboard")" asp-controller="Coordinator" asp-action="Dashboard">
                         <svg class="icon"><use href="#i-grid"></use></svg><span>Genel Bakış</span>
                     </a>
-                    <a class="nav-link @(action is "Students" or "StudentDetail" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Students">
+                    }
+                    <a class="nav-link @(action is "Students" or "StudentDetail" or "CreateStudent" or "EditStudent" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Students">
                         <svg class="icon"><use href="#i-users"></use></svg><span>Öğrenciler</span>
                     </a>
+                    @if (User.IsInRole("Coordinator") || User.IsInRole("FacultySecretary") || User.IsInRole("DeanOffice") || User.IsInRole("FacultyAdministration")) {
                     <a class="nav-link" asp-controller="Coordinator" asp-action="Dashboard" asp-fragment="attendance-monitor">
                         <svg class="icon"><use href="#i-clock"></use></svg><span>Devam İzleme</span><span class="nav-count warning">6</span>
                     </a>
@@ -55,6 +58,7 @@
                     <a class="nav-link @Active("Coordinator", "Reports")" asp-controller="Coordinator" asp-action="Reports">
                         <svg class="icon"><use href="#i-chart"></use></svg><span>Raporlar</span>
                     </a>
+                    }
                     <a class="nav-link" asp-controller="Home" asp-action="Rules"><svg class="icon"><use href="#i-file"></use></svg><span>Program Kuralları</span></a>
                     <span class="nav-caption mt-4">SİSTEM</span>
                     <a class="nav-link" href="#"><svg class="icon"><use href="#i-calendar"></use></svg><span>Dönem ve Takvim</span></a>
@@ -93,8 +97,8 @@
                     <span><small>Kampüs hizmetleri</small><strong>Ana sayfaya dön</strong></span>
                 </a>
                 <div class="sidebar-user">
-                    <span class="avatar">@(appSection == "Coordinator" ? "MA" : "EY")</span>
-                    <span class="user-copy"><strong>@(appSection == "Coordinator" ? "Murat Akın" : "Elif Yılmaz")</strong><small>@(appSection == "Coordinator" ? "Program Sorumlusu" : "202310101")</small></span>
+                    <span class="avatar">@string.Concat((User.Identity?.Name ?? "Ö").Split(' ').Select(x => x[0]))</span>
+                    <span class="user-copy"><strong>@(User.Identity?.Name ?? "Demo kullanıcı")</strong><small>@(appSection == "Coordinator" ? "Personel hesabı" : "Öğrenci hesabı")</small></span>
                     <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit" class="icon-button" aria-label="Çıkış yap"><svg class="icon"><use href="#i-logout"></use></svg></button></form>
                 </div>
             </div>
@@ -130,7 +134,7 @@
                 {
                     <div class="source-banner mb-3" role="note">
                         <span class="source-banner-mark">DE</span>
-                        <div><strong>Yönetim paneli örnek verilerle çalışıyor</strong><p>Öğrenci, katılım ve onay sayıları gerçek üniversite veya İŞKUR kayıtları değildir.</p></div>
+                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci listesi ve aylık plan veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
                         <span class="source-banner-status">DEMO</span>
                     </div>
                 }

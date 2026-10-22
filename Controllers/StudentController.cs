@@ -6,51 +6,68 @@ using Microsoft.AspNetCore.Mvc;
 namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Student")]
-public class StudentController(DemoScheduleService scheduleService, ApplicationService applicationService, PaymentEstimateService paymentService) : Controller
+public class StudentController(DemoScheduleService scheduleService, ApplicationService applicationService,
+    PaymentEstimateService paymentService, VizeStudentService students) : Controller
 {
-    public IActionResult Dashboard()
+    public async Task<IActionResult> Dashboard()
     {
+        var profile = await students.GetOwnProfileAsync(StudentEmail);
         var model = new StudentDashboardViewModel
         {
-            StudentName = User.Identity?.Name ?? "Elif Yılmaz",
-            Schedule = CurrentWeek(),
-            Payment = paymentService.GetCurrentMonth(StudentEmail, DateOnly.FromDateTime(DateTime.Today)),
-            WorkUnit = "Bilgi İşlem Daire Başkanlığı"
+            StudentName = profile?.FullName ?? User.Identity?.Name ?? "Öğrenci",
+            Schedule = await CurrentWeekAsync(),
+            Payment = await paymentService.GetCurrentMonthAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today)),
+            WorkUnit = profile?.WorkUnit ?? "Atanmadı"
         };
 
         return View(model);
     }
 
-    public IActionResult Attendance() => View(CurrentWeek());
+    public async Task<IActionResult> Attendance() => View(await CurrentWeekAsync());
 
     [HttpGet]
-    public IActionResult Payments() => View(paymentService.GetCurrentMonth(StudentEmail, DateOnly.FromDateTime(DateTime.Today)));
+    public async Task<IActionResult> Payments() => View(await paymentService.GetCurrentMonthAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today)));
 
     [HttpGet]
-    public IActionResult Schedule(DateOnly? week = null) => View(scheduleService.GetWeek(StudentEmail, week ?? DateOnly.FromDateTime(DateTime.Today)));
+    public async Task<IActionResult> Schedule(DateOnly? week = null)
+    {
+        var selected = week ?? DateOnly.FromDateTime(DateTime.Today);
+        ViewData["MonthShifts"] = await scheduleService.GetMonthAsync(StudentEmail, selected.Year, selected.Month);
+        return View(await scheduleService.GetWeekAsync(StudentEmail, selected));
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult AddShift(DateOnly date, TimeOnly start, TimeOnly end)
+    public async Task<IActionResult> AddShift(DateOnly date, TimeOnly start, TimeOnly end)
     {
-        if (!scheduleService.TryAddShift(StudentEmail, date, start, end, out var error))
+        var error = await scheduleService.TryAddShiftAsync(StudentEmail, date, start, end);
+        if (error is not null)
             TempData["ScheduleError"] = error;
         else
-            TempData["SuccessMessage"] = "Çalışma saati haftalık plana eklendi.";
+            TempData["SuccessMessage"] = "Çalışma günü veritabanına kaydedildi.";
         return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(date).ToString("yyyy-MM-dd") });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult RemoveShift(DateOnly week, Guid id)
+    public async Task<IActionResult> UpdateShift(DateOnly week, Guid id, TimeOnly start, TimeOnly end)
     {
-        if (scheduleService.RemoveShift(StudentEmail, week, id))
-            TempData["SuccessMessage"] = "Çalışma saati plandan kaldırıldı.";
+        var error = await scheduleService.UpdateShiftAsync(StudentEmail, id, start, end);
+        TempData[error is null ? "SuccessMessage" : "ScheduleError"] = error ?? "Çalışma saatleri veritabanında güncellendi.";
+        return RedirectToAction(nameof(Schedule), new { week = week.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveShift(DateOnly week, Guid id)
+    {
+        if (await scheduleService.RemoveShiftAsync(StudentEmail, id))
+            TempData["SuccessMessage"] = "Çalışma günü veritabanından kaldırıldı.";
         return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(week).ToString("yyyy-MM-dd") });
     }
 
     [HttpGet]
-    public IActionResult WorkLog() => View(CurrentWeek());
+    public async Task<IActionResult> WorkLog() => View(await CurrentWeekAsync());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -107,9 +124,24 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
         return PhysicalFile(path, document.ContentType, document.OriginalName);
     }
 
-    public IActionResult Profile() => View();
+    public async Task<IActionResult> Profile()
+    {
+        var profile = await students.GetOwnProfileAsync(StudentEmail);
+        return profile is null ? NotFound() : View(profile);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateProfile(string? phoneNumber)
+    {
+        if (phoneNumber?.Length > 24)
+            TempData["ProfileError"] = "Telefon numarası en fazla 24 karakter olmalıdır.";
+        else if (await students.UpdateOwnPhoneAsync(StudentEmail, phoneNumber))
+            TempData["SuccessMessage"] = "Telefon bilgisi veritabanında güncellendi.";
+        return RedirectToAction(nameof(Profile));
+    }
 
     private string StudentEmail => User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "demo@ogr.selcuk.edu.tr";
 
-    private WeeklyScheduleViewModel CurrentWeek() => scheduleService.GetWeek(StudentEmail, DateOnly.FromDateTime(DateTime.Today));
+    private Task<WeeklyScheduleViewModel> CurrentWeekAsync() => scheduleService.GetWeekAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today));
 }

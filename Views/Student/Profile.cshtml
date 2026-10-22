@@ -1,33 +1,40 @@
+@model StudentProfileViewModel
 @{
     ViewData["Title"] = "Profilim";
-    ViewData["Subtitle"] = "Kişisel ve program bilgilerinizi görüntüleyin";
+    ViewData["Subtitle"] = "Veritabanındaki öğrenci ve program bilgileriniz";
     ViewData["AppSection"] = "Student";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
 }
 
 <section class="app-card profile-header mb-3">
-    <span class="profile-avatar">EY</span>
-    <div class="profile-heading"><h2>Elif Yılmaz</h2><p>202310101 · Bilgisayar Mühendisliği</p></div>
-    <span class="status-badge success">Program aktif</span>
+    <span class="profile-avatar">@string.Concat(Model.FullName.Split(' ').Select(x => x[0]))</span>
+    <div class="profile-heading"><h2>@Model.FullName</h2><p>@Model.StudentNumber · @Model.Department</p></div>
+    <span class="status-badge success">Program @(Model.Status == "Active" ? "aktif" : Model.Status)</span>
 </section>
 
+@if (TempData["ProfileError"] is string error) { <div class="alert alert-danger">@error</div> }
 <div class="dashboard-grid align-items-start mt-0">
     <section class="app-card">
-        <header class="card-header-clean"><div><h2>Kişisel bilgiler</h2><p>Öğrenci bilgi sisteminden alınan bilgiler</p></div><button class="btn btn-light btn-sm">Düzenle</button></header>
+        <header class="card-header-clean"><div><h2>Kişisel bilgiler</h2><p>Örnek öğrenci kaydı · telefon alanı düzenlenebilir</p></div></header>
         <div class="card-body-clean detail-list">
-            <div class="detail-row"><small>Ad soyad</small><strong>Elif Yılmaz</strong></div>
-            <div class="detail-row"><small>Öğrenci numarası</small><strong>202310101</strong></div>
-            <div class="detail-row"><small>Kurumsal e-posta</small><strong>elif.yilmaz@ogr.selcuk.edu.tr</strong></div>
-            <div class="detail-row"><small>Telefon</small><strong>05•• ••• •• 28</strong></div>
+            <div class="detail-row"><small>Ad soyad</small><strong>@Model.FullName</strong></div>
+            <div class="detail-row"><small>Öğrenci numarası</small><strong>@Model.StudentNumber</strong></div>
+            <div class="detail-row"><small>Kurumsal e-posta</small><strong>@Model.Email</strong></div>
             <div class="detail-row"><small>Fakülte</small><strong>Teknoloji Fakültesi</strong></div>
-            <div class="detail-row"><small>Bölüm</small><strong>Bilgisayar Mühendisliği</strong></div>
+            <div class="detail-row"><small>Bölüm</small><strong>@Model.Department</strong></div>
+            <form asp-action="UpdateProfile" method="post" class="vize-profile-edit">
+                <label for="phoneNumber" class="form-label">Telefon</label>
+                <div class="d-flex gap-2"><input id="phoneNumber" name="phoneNumber" value="@Model.PhoneNumber" class="form-control" maxlength="24" autocomplete="tel" /><button type="submit" class="btn btn-primary">Kaydet</button></div>
+                <small class="text-secondary">Değişiklik veritabanına kaydedilir. Demo ortamına gerçek kişisel veri girmeyin.</small>
+            </form>
         </div>
     </section>
     <aside class="app-card">
-        <header class="card-header-clean"><div><h2>Program bilgileri</h2><p>2026–2027 Güz dönemi</p></div></header>
+        <header class="card-header-clean"><div><h2>Program bilgileri</h2><p>@Model.Term</p></div></header>
         <div class="card-body-clean">
-            <div class="detail-row"><small>Çalışma birimi</small><strong>Bilgi İşlem Daire Başkanlığı</strong></div>
-            <div class="detail-row"><small>Birim sorumlusu</small><strong>Ahmet Çelik</strong></div>
-            <div class="detail-row"><small>Program başlangıcı</small><strong>14 Eylül 2026</strong></div>
+            <div class="detail-row"><small>Çalışma birimi</small><strong>@Model.WorkUnit</strong></div>
+            <div class="detail-row"><small>Danışman</small><strong>@Model.Advisor</strong></div>
+            <div class="detail-row"><small>Program başlangıcı</small><strong>@Model.StartDate.ToString("d MMMM yyyy", tr)</strong></div>
             <div class="detail-row"><small>Haftalık üst sınır</small><strong>3 gün · 22,5 saat</strong></div>
         </div>
     </aside>

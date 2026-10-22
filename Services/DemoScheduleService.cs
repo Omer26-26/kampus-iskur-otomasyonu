@@ -1,4 +1,6 @@
+using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace IskurOtomasyonu.Services;
 
@@ -22,22 +24,15 @@ public sealed class DemoSumobCourseScheduleProvider : ICourseScheduleProvider
     public IReadOnlyList<CourseMeeting> GetCourses(string studentEmail, DateOnly weekStart) => Courses;
 }
 
-public sealed class DemoScheduleService(ICourseScheduleProvider courses)
+// Adı eski arayüz bağımlılıkları için korunmuştur; plan verisi artık veritabanında tutulur.
+public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvider courses)
 {
-    private readonly object _gate = new();
-    private readonly Dictionary<string, List<WorkShift>> _shifts = new(StringComparer.OrdinalIgnoreCase);
-
     public static DateOnly StartOfWeek(DateOnly date) => date.AddDays(-((int)date.DayOfWeek + 6) % 7);
 
-    public WeeklyScheduleViewModel GetWeek(string studentEmail, DateOnly selectedDate)
+    public async Task<WeeklyScheduleViewModel> GetWeekAsync(string studentEmail, DateOnly selectedDate)
     {
         var monday = StartOfWeek(selectedDate);
-        var key = Key(studentEmail, monday);
-        List<WorkShift> shifts;
-        lock (_gate)
-        {
-            shifts = GetOrSeed(key, monday).ToList();
-        }
+        var shifts = await GetPlannedShiftsAsync(studentEmail, monday, monday.AddDays(6));
 
         var meetings = courses.GetCourses(studentEmail, monday);
         var names = new[] { "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" };
@@ -54,85 +49,110 @@ public sealed class DemoScheduleService(ICourseScheduleProvider courses)
         return new WeeklyScheduleViewModel { WeekStart = monday, Days = days, Shifts = shifts };
     }
 
-    public bool TryAddShift(string studentEmail, DateOnly date, TimeOnly start, TimeOnly end, out string error)
+    public async Task<IReadOnlyList<WorkShift>> GetMonthAsync(string studentEmail, int year, int month)
+    {
+        if (year is < 2000 or > 2100 || month is < 1 or > 12) return [];
+        var from = new DateOnly(year, month, 1);
+        return await GetPlannedShiftsAsync(studentEmail, from, from.AddMonths(1).AddDays(-1));
+    }
+
+    public async Task<string?> TryAddShiftAsync(string studentEmail, DateOnly date, TimeOnly start, TimeOnly end)
     {
         var monday = StartOfWeek(date);
-        var duration = (int)(end.ToTimeSpan() - start.ToTimeSpan()).TotalMinutes;
-        if (duration != ProgramRules.MinutesPerDay)
-        {
-            error = "Bir çalışma günü tam 7 saat 30 dakika olmalıdır.";
-            return false;
-        }
+        var error = ValidateTime(studentEmail, date, start, end, monday);
+        if (error is not null) return error;
+        var participation = await db.ProgramParticipations
+            .Include(x => x.StudentProfile).ThenInclude(x => x.User)
+            .Where(x => x.StudentProfile.User.Email == studentEmail && x.Status == "Active")
+            .OrderByDescending(x => x.StartDate).FirstOrDefaultAsync();
+        if (participation is null) return "Aktif program kaydı bulunamadı.";
+        if (date < participation.StartDate || (participation.EndDate.HasValue && date > participation.EndDate.Value))
+            return "Tarih aktif katılım dönemi dışında.";
+        var week = await GetPlannedShiftsAsync(studentEmail, monday, monday.AddDays(6));
+        if (week.Any(x => x.Date == date)) return "Bu tarihte zaten bir çalışma günü var; saatlerini düzenleyebilirsiniz.";
+        if (week.Count >= ProgramRules.MaxDaysPerWeek) return "Haftada en fazla 3 gün planlanabilir.";
 
-        if (start < new TimeOnly(8, 0) || end > new TimeOnly(20, 0))
+        var plan = await db.MonthlyWorkPlans.FirstOrDefaultAsync(x =>
+            x.ProgramParticipationId == participation.Id && x.Year == date.Year && x.Month == date.Month);
+        if (plan is null)
         {
-            error = "Bu prototipte vardiyalar 08.00–20.00 arasında planlanabilir.";
-            return false;
-        }
-
-        if (courses.GetCourses(studentEmail, monday).Any(course =>
-                course.Day == date.DayOfWeek && start < course.End && end > course.Start))
-        {
-            error = "Seçilen çalışma saati SÜMOB örnek ders programındaki bir dersle çakışıyor.";
-            return false;
-        }
-
-        lock (_gate)
-        {
-            var shifts = GetOrSeed(Key(studentEmail, monday), monday);
-            if (shifts.Any(shift => shift.Date == date && start < shift.End && end > shift.Start))
+            plan = new MonthlyWorkPlan
             {
-                error = "Bu saat aralığında zaten bir çalışma planınız var.";
-                return false;
-            }
-
-            if (shifts.Select(shift => shift.Date).Distinct().Count() >= ProgramRules.MaxDaysPerWeek ||
-                shifts.Sum(shift => shift.Minutes) + duration > ProgramRules.MaxMinutesPerWeek)
-            {
-                error = "Haftada en fazla 3 gün ve toplam 22,5 saat planlanabilir.";
-                return false;
-            }
-
-            shifts.Add(new WorkShift(Guid.NewGuid(), date, start, end, "Bilgi İşlem Daire Başkanlığı"));
+                Id = Guid.NewGuid(), ProgramParticipationId = participation.Id,
+                Year = date.Year, Month = date.Month, Status = "Draft",
+                CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            };
+            db.MonthlyWorkPlans.Add(plan);
         }
+        else if (plan.Status != "Draft") return "Onaylanmış plan değiştirilemez.";
+        plan.UpdatedAt = DateTimeOffset.UtcNow;
+        var day = new PlannedWorkDay
+        {
+            Id = Guid.NewGuid(), MonthlyWorkPlanId = plan.Id,
+            Date = date, StartTime = start, EndTime = end, DayPart = "Full"
+        };
+        db.PlannedWorkDays.Add(day);
+        db.AuditEvents.Add(Audit(participation.StudentProfile.UserId, "PlanDayCreated", day.Id));
+        await db.SaveChangesAsync();
+        return null;
+    }
 
-        error = string.Empty;
+    public async Task<string?> UpdateShiftAsync(string studentEmail, Guid id, TimeOnly start, TimeOnly end)
+    {
+        var day = await OwnedDay(studentEmail).FirstOrDefaultAsync(x => x.Id == id);
+        if (day is null) return "Çalışma günü bulunamadı.";
+        if (day.MonthlyWorkPlan.Status != "Draft") return "Onaylanmış plan değiştirilemez.";
+        var error = ValidateTime(studentEmail, day.Date, start, end, StartOfWeek(day.Date));
+        if (error is not null) return error;
+        day.StartTime = start;
+        day.EndTime = end;
+        day.MonthlyWorkPlan.UpdatedAt = DateTimeOffset.UtcNow;
+        db.AuditEvents.Add(Audit(day.MonthlyWorkPlan.ProgramParticipation.StudentProfile.UserId, "PlanDayUpdated", day.Id));
+        await db.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<bool> RemoveShiftAsync(string studentEmail, Guid id)
+    {
+        var day = await OwnedDay(studentEmail).FirstOrDefaultAsync(x => x.Id == id);
+        if (day is null || day.MonthlyWorkPlan.Status != "Draft") return false;
+        var actorId = day.MonthlyWorkPlan.ProgramParticipation.StudentProfile.UserId;
+        day.MonthlyWorkPlan.UpdatedAt = DateTimeOffset.UtcNow;
+        db.PlannedWorkDays.Remove(day);
+        db.AuditEvents.Add(Audit(actorId, "PlanDayRemoved", id));
+        await db.SaveChangesAsync();
         return true;
     }
 
-    public bool RemoveShift(string studentEmail, DateOnly selectedDate, Guid id)
+    public async Task<IReadOnlyList<WorkShift>> GetPlannedShiftsAsync(string studentEmail, DateOnly from, DateOnly through)
     {
-        var monday = StartOfWeek(selectedDate);
-        lock (_gate)
-        {
-            return GetOrSeed(Key(studentEmail, monday), monday).RemoveAll(shift => shift.Id == id) > 0;
-        }
+        var days = await db.PlannedWorkDays.AsNoTracking()
+            .Include(x => x.MonthlyWorkPlan).ThenInclude(x => x.ProgramParticipation).ThenInclude(x => x.WorkUnit)
+            .Where(x => x.MonthlyWorkPlan.ProgramParticipation.StudentProfile.User.Email == studentEmail &&
+                        x.Date >= from && x.Date <= through)
+            .OrderBy(x => x.Date).ThenBy(x => x.StartTime).ToListAsync();
+        return days.Select(x => new WorkShift(x.Id, x.Date, x.StartTime, x.EndTime,
+            x.MonthlyWorkPlan.ProgramParticipation.WorkUnit?.Name ?? "Atanmadı")).ToArray();
     }
 
-    public IReadOnlyList<WorkShift> GetPlannedShifts(string studentEmail, DateOnly from, DateOnly through)
+    private IQueryable<PlannedWorkDay> OwnedDay(string email) => db.PlannedWorkDays
+        .Include(x => x.MonthlyWorkPlan).ThenInclude(x => x.ProgramParticipation).ThenInclude(x => x.StudentProfile)
+        .Where(x => x.MonthlyWorkPlan.ProgramParticipation.StudentProfile.User.Email == email);
+
+    private string? ValidateTime(string email, DateOnly date, TimeOnly start, TimeOnly end, DateOnly monday)
     {
-        var studentPrefix = $"{studentEmail.Trim().ToLowerInvariant()}|";
-        lock (_gate)
-        {
-            return _shifts.Where(entry => entry.Key.StartsWith(studentPrefix, StringComparison.OrdinalIgnoreCase))
-                .SelectMany(entry => entry.Value)
-                .Where(shift => shift.Date >= from && shift.Date <= through)
-                .OrderBy(shift => shift.Date).ThenBy(shift => shift.Start)
-                .ToArray();
-        }
+        if ((end.ToTimeSpan() - start.ToTimeSpan()).TotalMinutes != ProgramRules.MinutesPerDay)
+            return "Bir çalışma günü tam 7 saat 30 dakika olmalıdır.";
+        if (start < new TimeOnly(8, 0) || end > new TimeOnly(20, 0))
+            return "Vardiyalar 08.00–20.00 arasında planlanabilir.";
+        if (courses.GetCourses(email, monday).Any(x => x.Day == date.DayOfWeek && start < x.End && end > x.Start))
+            return "Seçilen saat örnek ders programındaki bir dersle çakışıyor.";
+        return null;
     }
 
-    private List<WorkShift> GetOrSeed(string key, DateOnly monday)
+    private static AuditEvent Audit(Guid actorId, string action, Guid id) => new()
     {
-        if (_shifts.TryGetValue(key, out var existing)) return existing;
-        var seeded = new List<WorkShift>
-        {
-            new(Guid.NewGuid(), monday.AddDays(1), new(9, 0), new(16, 30), "Bilgi İşlem Daire Başkanlığı"),
-            new(Guid.NewGuid(), monday.AddDays(3), new(9, 0), new(16, 30), "Bilgi İşlem Daire Başkanlığı")
-        };
-        _shifts[key] = seeded;
-        return seeded;
-    }
-
-    private static string Key(string email, DateOnly monday) => $"{email.Trim().ToLowerInvariant()}|{monday:yyyy-MM-dd}";
+        Id = Guid.NewGuid(), ActorUserId = actorId, Action = action,
+        EntityType = "PlannedWorkDay", EntityId = id.ToString(), OccurredAt = DateTimeOffset.UtcNow
+    };
 }

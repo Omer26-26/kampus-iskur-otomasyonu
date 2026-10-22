@@ -3,12 +3,14 @@ using IskurOtomasyonu.Security;
 using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace IskurOtomasyonu.Controllers;
 
-[Authorize(Policy = PolicyNames.FacultyManagement)]
-public class CoordinatorController(ApplicationService applicationService) : Controller
+[Authorize(Roles = "Advisor,DepartmentHead,FacultySecretary,DeanOffice,FacultyAdministration,Coordinator")]
+public class CoordinatorController(ApplicationService applicationService, VizeStudentService students) : Controller
 {
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Dashboard()
     {
         var applications = await applicationService.ListAsync();
@@ -17,29 +19,81 @@ public class CoordinatorController(ApplicationService applicationService) : Cont
         return View();
     }
 
-    public IActionResult Students()
+    public async Task<IActionResult> Students(Guid? departmentId, Guid? advisorId, int? year, int? month, string? search)
     {
-        var students = new[]
-        {
-            new StudentListItem(202310101, "Elif Yılmaz", "Bilgisayar Mühendisliği", "Bilgi İşlem", 92, "Aktif", "success"),
-            new StudentListItem(202210248, "Mehmet Kaya", "Elektrik-Elektronik Müh.", "Teknik Hizmetler", 86, "Aktif", "success"),
-            new StudentListItem(202410087, "Zeynep Aydın", "Endüstri Mühendisliği", "Öğrenci İşleri", 78, "İncelenmeli", "warning"),
-            new StudentListItem(202310366, "Can Demir", "Makine Mühendisliği", "Yapı İşleri", 64, "Devamsızlık riski", "danger"),
-            new StudentListItem(202210419, "Sena Arslan", "Bilgisayar Mühendisliği", "Bilgi İşlem", 96, "Aktif", "success"),
-            new StudentListItem(202410152, "Burak Şahin", "Mekatronik Mühendisliği", "Teknik Hizmetler", 89, "Eksik belge", "info")
-        };
-
-        return View(students);
+        return View(await students.ListAsync(Email, Role, departmentId, advisorId, year, month, search));
     }
 
-    public IActionResult StudentDetail(int id = 202310101) => View(id);
+    public async Task<IActionResult> StudentDetail(Guid id)
+    {
+        var model = await students.FindAsync(id, Email, Role);
+        return model is null ? NotFound() : View(model);
+    }
 
+    [HttpGet]
+    public async Task<IActionResult> CreateStudent()
+    {
+        if (!VizeStudentService.CanManage(Role)) return Forbid();
+        var model = new StudentRecordViewModel { CanEdit = true };
+        await students.FillOptionsAsync(model);
+        return View("StudentForm", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateStudent(StudentRecordViewModel model)
+    {
+        if (!VizeStudentService.CanManage(Role)) return Forbid();
+        if (ModelState.IsValid)
+        {
+            var (id, error) = await students.SaveAsync(model, Email, Role);
+            if (error is null)
+            {
+                TempData["SuccessMessage"] = "Öğrenci veritabanına eklendi.";
+                return RedirectToAction(nameof(StudentDetail), new { id });
+            }
+            ModelState.AddModelError(string.Empty, error);
+        }
+        await students.FillOptionsAsync(model);
+        return View("StudentForm", model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> EditStudent(Guid id)
+    {
+        if (!VizeStudentService.CanManage(Role)) return Forbid();
+        var model = await students.FindAsync(id, Email, Role);
+        return model is null ? NotFound() : View("StudentForm", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditStudent(StudentRecordViewModel model)
+    {
+        if (!VizeStudentService.CanManage(Role)) return Forbid();
+        if (ModelState.IsValid)
+        {
+            var (id, error) = await students.SaveAsync(model, Email, Role);
+            if (error is null)
+            {
+                TempData["SuccessMessage"] = "Öğrenci kaydı veritabanında güncellendi.";
+                return RedirectToAction(nameof(StudentDetail), new { id });
+            }
+            ModelState.AddModelError(string.Empty, error);
+        }
+        await students.FillOptionsAsync(model);
+        return View("StudentForm", model);
+    }
+
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Approvals() => View((await applicationService.ListAsync()).Where(x => x.Status == "Pending").ToList());
 
     [HttpGet]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Applications() => View(await applicationService.ListAsync());
 
     [HttpGet]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> ApplicationDetail(Guid id)
     {
         var app = await applicationService.FindAsync(id);
@@ -48,6 +102,7 @@ public class CoordinatorController(ApplicationService applicationService) : Cont
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> DecideApplication(Guid id, string decision, string? note)
     {
         var error = await applicationService.DecideAsync(id, decision, note);
@@ -56,6 +111,7 @@ public class CoordinatorController(ApplicationService applicationService) : Cont
     }
 
     [HttpGet]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> DownloadApplicationDocument(Guid id, string kind)
     {
         var app = await applicationService.FindAsync(id);
@@ -68,5 +124,9 @@ public class CoordinatorController(ApplicationService applicationService) : Cont
         return PhysicalFile(path, document.ContentType, document.OriginalName);
     }
 
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
     public IActionResult Reports() => View();
+
+    private string Email => User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+    private string Role => User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
 }

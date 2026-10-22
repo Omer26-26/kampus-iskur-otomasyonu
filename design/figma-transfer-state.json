@@ -1,7 +1,7 @@
 {
   "fileKey": "pkYORwWq2AFU7YbtytI7HM",
   "url": "https://www.figma.com/design/pkYORwWq2AFU7YbtytI7HM",
-  "scope": "11 legacy editable desktop screens; current application UI has additional unsynced screens and navy-gold palette",
+  "scope": "11 original editable desktop screens plus four separate editable vize screens; earlier demo screens still need review",
   "screens": [
     {
       "id": "16:726",
@@ -14,7 +14,7 @@
       "id": "16:790",
       "name": "02 — Öğrenci Genel Bakış",
       "width": 1280,
-      "height": 1596,
+      "height": 1200,
       "texts": 163
     },
     {
@@ -56,7 +56,7 @@
       "id": "16:3851",
       "name": "08 — Öğrenciler",
       "width": 1280,
-      "height": 803,
+      "height": 865,
       "texts": 93
     },
     {
@@ -79,6 +79,38 @@
       "width": 1280,
       "height": 1097,
       "texts": 91
+    },
+    {
+      "id": "56:597",
+      "pageId": "55:597",
+      "name": "12 — Ders ve Çalışma Planım · Vize",
+      "width": 1280,
+      "height": 1120,
+      "texts": 54
+    },
+    {
+      "id": "56:679",
+      "pageId": "55:597",
+      "name": "13 — Öğrenci Ekle · Vize",
+      "width": 1280,
+      "height": 900,
+      "texts": 29
+    },
+    {
+      "id": "62:597",
+      "pageId": "55:597",
+      "name": "14 — Ödemelerim · Vize",
+      "width": 1280,
+      "height": 1000,
+      "texts": 40
+    },
+    {
+      "id": "62:650",
+      "pageId": "55:597",
+      "name": "15 — Öğrenci Düzenle · Vize",
+      "width": 1280,
+      "height": 900,
+      "texts": 29
     }
   ],
   "sourceCaptureIds": [
@@ -94,13 +126,13 @@
     "12:2",
     "13:2"
   ],
-  "step": "sync-pending-figma-starter-tool-limit",
-  "lastSyncAttempt": "2026-10-07: get_metadata returned Figma MCP Starter plan tool-call limit; no canvas changes were made.",
+  "step": "vize-core-screens-synced-prior-demo-backlog-pending",
+  "lastSyncAttempt": "2026-10-22: Figma write succeeded. Existing login, dashboard, student profile, Students and Student Detail frames updated in place. Four separately named editable vize frames added to new page 55:597. Screenshots checked for login, dashboard, Students, Student Detail and all four new frames.",
   "navigationComponentSetId": "19:597",
   "colorVariableCollectionId": "VariableCollectionId:18:2",
   "colorVariableCount": 20,
-  "visualValidation": "The Figma canvas was inspected read-only on 2026-10-07: older source captures occupy the top row while 11 editable screens occupy a separate area below. The current application screens and palette are not yet synced.",
-  "blocker": "Figma MCP Starter plan tool-call limit reached on 2026-10-07; no Figma canvas edits were made in this task.",
+  "visualValidation": "2026-10-22: login photo and selector, dashboard, Students, Student Detail, new weekly plan, new student create/edit and Payments screens rendered and checked. Existing Profile was checked after content updates. All are editable text/shape layers; source captures remain untouched.",
+  "blocker": null,
   "syncPolicy": {
     "when": "Immediately after each UI/UX change in the same Codex task; daily automation is only a backup check.",
     "existingScreens": "Update recorded node IDs in place; never add a second copy on top of the same canvas.",
@@ -112,12 +144,12 @@
     "grid-child-centering",
     "remaining-screen-visual-checks",
     "separate-old-source-capture-frames-from-active-editable-designs",
-    "refresh-existing-11-screens-to-current-navy-gold-palette",
-    "update-01-login-frame-16:726-to-current-visual-login",
+    "review-hardcoded-colors-in-remaining-old-demo-frames-after-13-shared-palette-variable-updates",
     "replace-05-documents-frame-16:2388-with-student-application-and-document-upload",
     "replace-10-approvals-frame-16:4718-with-current-pending-applications-view",
-    "add-separate-editable-frames-for-home-landing-student-schedule-program-rules-coordinator-applications-and-application-detail",
-    "update-02-student-dashboard-frame-16:790-with-payment-preview-and-current-navigation",
-    "add-separate-editable-student-payments-screen-with-hourly-minimum-wage-comparison-and-payment-date-status"
+    "add-separate-editable-frames-for-home-landing-program-rules-coordinator-applications-and-application-detail",
+    "update-legacy-profile-and-management-sidebars-to-include-all-current-role-aware-navigation-items",
+    "refine-existing-06-profile-frame-16:2671-to-show-the-inline-editable-phone-field",
+    "update-legacy-admin-dashboard-reports-and-worklog-frames-to-distinguish-demo-statistics-from-database-backed-vize data"
   ]
 }

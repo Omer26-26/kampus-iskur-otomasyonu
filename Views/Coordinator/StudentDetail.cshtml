@@ -1,46 +1,23 @@
-@model int
+@model StudentRecordViewModel
 @{
     ViewData["Title"] = "Öğrenci Detayı";
-    ViewData["Subtitle"] = "Öğrencinin program, devam ve belge bilgileri";
+    ViewData["Subtitle"] = "Veritabanındaki öğrenci kaydı";
     ViewData["AppSection"] = "Coordinator";
 }
 
-<div class="page-actions">
-    <a asp-action="Students" class="btn btn-light"><svg class="icon"><use href="#i-chevron-left"></use></svg>Listeye dön</a>
-    <div class="d-flex gap-2"><button class="btn btn-light"><svg class="icon"><use href="#i-mail"></use></svg>Mesaj gönder</button><button class="btn btn-primary">Rapor oluştur</button></div>
-</div>
-
-<section class="app-card profile-header mb-3">
-    <span class="profile-avatar">EY</span>
-    <div class="profile-heading"><h2>Elif Yılmaz</h2><p>@Model · Bilgisayar Mühendisliği · Bilgi İşlem</p></div>
-    <span class="status-badge success">Program aktif</span>
-</section>
-
-<section class="stats-grid mt-0 mb-3">
-    <article class="stat-card app-card"><span class="stat-icon green"><svg class="icon"><use href="#i-check-circle"></use></svg></span><span class="stat-copy"><strong>%92</strong><span>Devam oranı</span></span></article>
-    <article class="stat-card app-card"><span class="stat-icon"><svg class="icon"><use href="#i-clock"></use></svg></span><span class="stat-copy"><strong>176 sa</strong><span>Toplam çalışma</span></span></article>
-    <article class="stat-card app-card"><span class="stat-icon amber"><svg class="icon"><use href="#i-edit"></use></svg></span><span class="stat-copy"><strong>2</strong><span>Bekleyen kayıt</span></span></article>
-    <article class="stat-card app-card"><span class="stat-icon red"><svg class="icon"><use href="#i-alert"></use></svg></span><span class="stat-copy"><strong>1</strong><span>Devamsız gün</span></span></article>
-</section>
-
+<div class="page-actions"><a asp-action="Students" class="btn btn-light">← Listeye dön</a>@if (Model.CanEdit) { <a asp-action="EditStudent" asp-route-id="@Model.Id" class="btn btn-primary">Kaydı düzenle</a> }</div>
+<section class="app-card profile-header mb-3"><span class="profile-avatar">@string.Concat(Model.FullName.Split(' ').Select(x => x[0]))</span><div class="profile-heading"><h2>@Model.FullName</h2><p>@Model.StudentNumber · @Model.DepartmentName</p></div><span class="status-badge success">@(Model.Status == "Active" ? "Aktif" : Model.Status)</span></section>
 <div class="dashboard-grid align-items-start mt-0">
-    <section class="app-card table-card mt-0">
-        <header class="card-header-clean pb-3"><div><h2>Son devam hareketleri</h2><p>Öğrencinin son beş iş günü</p></div></header>
-        <div class="table-responsive"><table class="app-table"><thead><tr><th>Tarih</th><th>Giriş</th><th>Çıkış</th><th>Durum</th></tr></thead><tbody>
-            <tr><td>02 Eki 2026</td><td>08:58</td><td>17:02</td><td><span class="status-badge success">Onaylandı</span></td></tr>
-            <tr><td>01 Eki 2026</td><td>09:02</td><td>17:04</td><td><span class="status-badge success">Onaylandı</span></td></tr>
-            <tr><td>30 Eyl 2026</td><td>08:57</td><td>17:01</td><td><span class="status-badge success">Onaylandı</span></td></tr>
-            <tr><td>29 Eyl 2026</td><td>09:11</td><td>17:00</td><td><span class="status-badge warning">Geç giriş</span></td></tr>
-        </tbody></table></div>
-    </section>
-    <aside class="app-card">
-        <header class="card-header-clean"><div><h2>İletişim ve program</h2><p>Güncel öğrenci bilgileri</p></div></header>
-        <div class="card-body-clean">
-            <div class="detail-row"><small>E-posta</small><strong>elif.yilmaz@ogr.selcuk.edu.tr</strong></div>
-            <div class="detail-row"><small>Telefon</small><strong>05•• ••• •• 28</strong></div>
-            <div class="detail-row"><small>Birim sorumlusu</small><strong>Ahmet Çelik</strong></div>
-            <div class="detail-row"><small>Program dönemi</small><strong>14 Eyl – 18 Ara 2026</strong></div>
-            <div class="detail-row"><small>Belge durumu</small><span class="status-badge success align-self-start">4/5 tamamlandı</span></div>
-        </div>
-    </aside>
+    <section class="app-card"><header class="card-header-clean"><div><h2>Öğrenci bilgileri</h2><p>Kalıcı öğrenci ve kullanıcı kaydı</p></div></header><div class="card-body-clean detail-list">
+        <div class="detail-row"><small>Ad soyad</small><strong>@Model.FullName</strong></div>
+        <div class="detail-row"><small>Öğrenci numarası</small><strong>@Model.StudentNumber</strong></div>
+        <div class="detail-row"><small>Kurumsal e-posta</small><strong>@Model.Email</strong></div>
+        <div class="detail-row"><small>Telefon</small><strong>@(Model.PhoneNumber ?? "Girilmedi")</strong></div>
+        <div class="detail-row"><small>Bölüm</small><strong>@Model.DepartmentName</strong></div>
+    </div></section>
+    <aside class="app-card"><header class="card-header-clean"><div><h2>Program bilgileri</h2><p>Katılım dönemindeki güncel atamalar</p></div></header><div class="card-body-clean">
+        <div class="detail-row"><small>Çalışma birimi</small><strong>@Model.WorkUnitName</strong></div>
+        <div class="detail-row"><small>Danışman</small><strong>@Model.AdvisorName</strong></div>
+        <div class="detail-row"><small>Durum</small><strong>@(Model.Status == "Active" ? "Aktif" : Model.Status)</strong></div>
+    </div></aside>
 </div>

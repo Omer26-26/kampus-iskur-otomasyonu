@@ -5,10 +5,12 @@
     ViewData["AppSection"] = "Student";
     var tr = new System.Globalization.CultureInfo("tr-TR");
     var suggestedDate = Model.WeekStart.AddDays(4);
+    var monthShifts = ViewData["MonthShifts"] as IReadOnlyList<WorkShift> ?? Array.Empty<WorkShift>();
+    var monthDate = new DateOnly(Model.WeekStart.Year, Model.WeekStart.Month, 1);
 }
 
 <section class="schedule-intro">
-    <div><span class="section-kicker">AKILLI HAFTALIK PLAN</span><h2>Derslerinle uyumlu çalışma haftası</h2><p>SÜMOB'dan geliyormuş gibi gösterilen örnek ders saatleri ve İŞKUR çalışma planın bir arada.</p></div>
+    <div><span class="section-kicker">VERİTABANINA KAYITLI AYLIK PLAN</span><h2>Derslerinle uyumlu çalışma haftası</h2><p>Çalışma günleri kalıcı veritabanında, SÜMOB dersleri ise yalnızca örnek olarak gösterilir.</p></div>
     <a asp-controller="Home" asp-action="Rules" class="btn btn-light">Program kuralları ↗</a>
 </section>
 
@@ -21,7 +23,7 @@
 
 <section class="schedule-summary" aria-label="Haftalık çalışma özeti">
     <article class="app-card schedule-kpi"><span class="schedule-kpi-icon blue">◷</span><span>Planlanan süre</span><strong>@Model.WorkHours.ToString("0.#", tr) <small>/ 22,5 saat</small></strong><div class="progress-line"><span style="width:@Model.WorkProgress%"></span></div></article>
-    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon green">✓</span><span>Çalışma günü</span><strong>@Model.WorkDayCount <small>/ 3 gün</small></strong><p>Günlük plan: 7 saat 30 dakika</p></article>
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon green">✓</span><span>Çalışma günü</span><strong>@Model.WorkDayCount <small>/ 3 gün</small></strong><p>Bu ay toplam @monthShifts.Count gün · veritabanından</p></article>
     <article class="app-card schedule-kpi"><span class="schedule-kpi-icon amber">▦</span><span>Ders uyumu</span><strong>Çakışma yok</strong><p>Yeni vardiya eklerken otomatik kontrol edilir.</p></article>
 </section>
 
@@ -57,10 +59,17 @@
             <div class="schedule-limit-notice">Haftalık 3 gün / 22,5 saat sınırı doldu. Yeni gün eklemek için önce mevcut vardiyalardan birini kaldırın.</div>
         }
     </section>
-    <aside class="app-card planned-shifts"><header class="card-header-clean"><div><span class="section-kicker">BU HAFTA</span><h2>Planlanan çalışmalar</h2><p>@Model.WorkDayCount günlük plan</p></div></header><div class="planned-shift-list">
+    <aside class="app-card planned-shifts"><header class="card-header-clean"><div><span class="section-kicker">BU HAFTA</span><h2>Planlanan çalışmalar</h2><p>@Model.WorkDayCount günlük plan · kalıcı kayıt</p></div></header><div class="planned-shift-list">
         @foreach (var shift in Model.Shifts.OrderBy(shift => shift.Date))
         {
             <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · 7,5 saat</small></div><form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form></div>
+            <form asp-action="UpdateShift" method="post" class="vize-shift-edit"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><label>Başlangıç <input name="start" type="time" value="@shift.Start.ToString("HH:mm")" required /></label><label>Bitiş <input name="end" type="time" value="@shift.End.ToString("HH:mm")" required /></label><button type="submit" class="btn btn-light btn-sm">Saatleri güncelle</button></form>
         }
     </div></aside>
 </div>
+
+<section class="app-card vize-month-summary" aria-label="Aylık çalışma planı">
+    <div class="payment-section-heading"><div><span class="section-kicker">AYLIK PLAN · KALICI KAYIT</span><h2>@monthDate.ToString("MMMM yyyy", tr) çalışma günleri</h2><p>Hafta oklarıyla farklı aylara geçebilirsiniz. Bu liste her açılışta veritabanından okunur.</p></div><strong>@monthShifts.Count gün · @((monthShifts.Sum(x => x.Minutes) / 60m).ToString("0.#", tr)) saat</strong></div>
+    @if (monthShifts.Count == 0) { <p class="p-3 text-secondary">Bu ay için çalışma günü kaydı yok.</p> }
+    else { <div class="vize-month-days">@foreach (var shift in monthShifts) { <span>@shift.Date.ToString("d MMM dddd", tr) · @shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm")</span> }</div> }
+</section>

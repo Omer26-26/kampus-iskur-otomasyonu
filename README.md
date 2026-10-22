@@ -24,14 +24,16 @@ Selçuk Üniversitesi Kampüs İŞKUR öğrencilerinin devam/devamsızlık, gün
 - Yönetici başvuru listesi, yetkili belge indirme, ön inceleme onayı veya gerekçeli düzeltme/ret
 - Öğrenci ödeme tahmini: ay içindeki planlı günler, günlük İŞKUR tutarı, saatlik net asgari ücret karşılaştırması ve duyurulan ödeme tarihi alanı
 
-Proje hâlâ örnek verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında örnek öğrenci/yönetici hesaplarıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. SQL Server için ilişkisel veri modeli ve ilk migration hazırlanmıştır; mevcut ekranlar henüz bu veritabanını kullanmaz.
+Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Vize kapsamındaki öğrenci profili, öğrenci listesi ve aylık çalışma planı EF Core üzerinden kalıcı SQLite veritabanına bağlanmıştır; SQL Server şeması ve ilk migration kurumsal hedef için korunur. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
 
 ## Dokümana göre geliştirme
 
 - [Geliştirme planı](docs/gelistirme-plani.md)
-- [Dört rol için yetki matrisi](docs/yetki-matrisi.md)
+- [Rol ve yetki matrisi](docs/yetki-matrisi.md)
+- [Vize teslim kapsamı, ER diyagramı ve canlı demo](docs/vize-teslim.md)
+- [Vize kabul testi sonuçları](docs/vize-test-sonuclari.md)
 - İlk migration: `Data/Migrations/*_InitialCore.cs`. Öğrenci, bölüm, çalışma birimi, katılım dönemi, tarihli danışman ataması, aylık plan, planlanan gün, sürümlü ayar ve denetim kaydı tablolarını oluşturur.
-- Varsayılan bağlantı `appsettings.json` içinde SQL Server LocalDB içindir. Bu makinede LocalDB yoksa uygulamanın mevcut demo ekranları açılır fakat migration uygulanamaz; gerçek veritabanı bağlantısı ayrı yapılandırılmalıdır.
+- Yerel geliştirmede `App_Data/iskur-vize.db` SQLite veritabanı otomatik oluşturulur ve yalnızca boşsa kurgusal veri eklenir. Bu dosya GitHub'a gönderilmez. SQL Server LocalDB bağlantısı `appsettings.json` içinde kurumsal hedef için tutulur.
 - Bağlantı hazır olduğunda `dotnet ef database update --context IskurDbContext` ile şema kurulabilir. Gerçek T.C. kimlik numarası/IBAN verisi, şifreleme ve saklama politikası tamamlanmadan girilmemelidir.
 
 ## Yeni portal akışı
@@ -42,7 +44,7 @@ Proje hâlâ örnek verilerle çalışan bir prototiptir. Ana sayfa, üniversite
 - Kaynak bağlantılarıyla program kuralları
 - Geliştirme ortamı için örnek hesaplar: `elif.yilmaz@ogr.selcuk.edu.tr` / `Deneme2026!` ve `yonetici@selcuk.edu.tr` / `Deneme2026!`
 
-Gerçek okul şifreleri bu demoya girilmemelidir. Demo vardiyaları yalnızca uygulama çalıştığı sürece bellekte tutulur. İŞKUR Gençlik Programı sınırları için [İŞKUR](https://engelsiz.iskur.gov.tr/faaliyetlerimiz/iskur-genclik-programi/) ve [Selçuk Üniversitesi](https://selcuk.edu.tr/birim/icerik/3762/iskur-genclik-programi-basvurulari-basladi-52622?culture=en-US&ui-culture=en-US) açıklamaları esas alınmıştır.
+Gerçek okul şifreleri bu demoya girilmemelidir. Planlanan çalışma günleri veritabanında tutulur; SÜMOB dersleri örnek veridir. İŞKUR Gençlik Programı sınırları için [İŞKUR](https://engelsiz.iskur.gov.tr/faaliyetlerimiz/iskur-genclik-programi/) ve [Selçuk Üniversitesi](https://selcuk.edu.tr/birim/icerik/3762/iskur-genclik-programi-basvurulari-basladi-52622?culture=en-US&ui-culture=en-US) açıklamaları esas alınmıştır.
 
 `Ödemelerim` ekranı bordro değildir: planlanan gün × İŞKUR'un yayımladığı günlük 1.375 TL ile tahmini program tutarını hesaplar. Ayrıca karşılaştırma için [2026 net asgari ücretini](https://www.csgb.gov.tr/poco-pages/asgari-ucret/) (28.075,50 TL/ay) 225 saate bölüp planlanan saatlerle çarpar; bu ikinci tutar İŞKUR ödeme formülü değildir. Her iki oran `appsettings.json` içindeki `Payments` bölümünden güncellenebilir. Kesin ödeme günü yayımlanmadığı için tarih boş gösterilir; resmî duyuru gelirse ilgili ay için `Payments:AnnouncedPaymentDates` altında `"2026-10": "YYYY-MM-DD"` biçiminde girilebilir. Fiilî katılım, onaylı puantaj, gerçek ödeme ve banka entegrasyonu henüz yoktur.
 

@@ -1,40 +1,41 @@
-@model IReadOnlyList<StudentListItem>
+@model VizeStudentListViewModel
 @{
     ViewData["Title"] = "Öğrenciler";
-    ViewData["Subtitle"] = "Programa kayıtlı öğrencileri görüntüleyin ve takip edin";
+    ViewData["Subtitle"] = "Veritabanındaki öğrenci ve aylık plan kayıtları";
     ViewData["AppSection"] = "Coordinator";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
 }
 
 <div class="page-actions">
-    <div class="page-actions-copy"><h2>Öğrenci listesi</h2><p>2026–2027 Güz döneminde 128 aktif öğrenci bulunuyor.</p></div>
-    <button class="btn btn-primary"><svg class="icon"><use href="#i-upload"></use></svg>Öğrenci içe aktar</button>
+    <div class="page-actions-copy"><h2>Öğrenci listesi</h2><p>@Model.Students.Count kayıt · @(new DateOnly(Model.Year, Model.Month, 1).ToString("MMMM yyyy", tr)) planları</p></div>
+    @if (Model.CanEdit) { <a asp-action="CreateStudent" class="btn btn-primary">+ Öğrenci ekle</a> }
 </div>
 
 <section class="app-card table-card mt-0">
-    <div class="toolbar">
-        <label class="search-box"><svg class="icon"><use href="#i-search"></use></svg><input data-table-search type="search" placeholder="Ad, numara veya bölüm ara..." /></label>
-        <select class="filter-select" aria-label="Birim filtresi"><option>Tüm birimler</option><option>Bilgi İşlem</option><option>Öğrenci İşleri</option><option>Teknik Hizmetler</option></select>
-        <select class="filter-select" aria-label="Durum filtresi"><option>Tüm durumlar</option><option>Aktif</option><option>İncelenmeli</option></select>
-        <button class="btn btn-light"><svg class="icon"><use href="#i-filter"></use></svg>Filtrele</button>
-    </div>
+    <form asp-action="Students" method="get" class="toolbar vize-filter-form">
+        <label class="search-box"><svg class="icon"><use href="#i-search"></use></svg><input name="search" value="@Model.Search" type="search" placeholder="Ad veya numara ara" aria-label="Öğrenci ara" /></label>
+        <select name="departmentId" class="filter-select" aria-label="Bölüm filtresi"><option value="">Tüm bölümler</option>@foreach (var item in Model.Departments) { <option value="@item.Id" selected="@(Model.DepartmentId == item.Id)">@item.Name</option> }</select>
+        <select name="advisorId" class="filter-select" aria-label="Danışman filtresi"><option value="">Tüm danışmanlar</option>@foreach (var item in Model.Advisors) { <option value="@item.Id" selected="@(Model.AdvisorId == item.Id)">@item.Name</option> }</select>
+        <input name="month" value="@Model.Month" type="number" min="1" max="12" class="form-control vize-small-input" aria-label="Ay" />
+        <input name="year" value="@Model.Year" type="number" min="2000" max="2100" class="form-control vize-small-input" aria-label="Yıl" />
+        <button type="submit" class="btn btn-primary">Filtrele</button>
+    </form>
     <div class="table-responsive">
         <table class="app-table">
-            <thead><tr><th>Öğrenci</th><th>Bölüm</th><th>Çalışma birimi</th><th>Devam</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Öğrenci</th><th>Bölüm</th><th>Danışman</th><th>Çalışma birimi</th><th>Seçilen ay</th><th>Durum</th><th></th></tr></thead>
             <tbody>
-            @foreach (var student in Model)
+            @foreach (var student in Model.Students)
             {
-                var initials = string.Concat(student.FullName.Split(' ').Select(x => x[0]));
-                var barColor = student.AttendanceRate < 70 ? "var(--red-600)" : student.AttendanceRate < 80 ? "var(--amber-600)" : "";
-                <tr data-search-row>
-                    <td><div class="table-person"><span class="mini-avatar">@initials</span><span><strong>@student.FullName</strong><small>@student.StudentNumber</small></span></div></td>
-                    <td>@student.Department</td><td>@student.WorkUnit</td>
-                    <td><div class="metric-row"><div class="progress-line"><span style="width:@student.AttendanceRate%;background:@barColor"></span></div><strong>%@student.AttendanceRate</strong></div></td>
-                    <td><span class="status-badge @student.StatusTone">@student.Status</span></td>
-                    <td><a asp-action="StudentDetail" asp-route-id="@student.StudentNumber" class="link-arrow">Detay <svg class="icon"><use href="#i-arrow"></use></svg></a></td>
+                <tr>
+                    <td><div class="table-person"><span class="mini-avatar">@string.Concat(student.Name.Split(' ').Select(x => x[0]))</span><span><strong>@student.Name</strong><small>@student.Number</small></span></div></td>
+                    <td>@student.Department</td><td>@student.Advisor</td><td>@student.WorkUnit</td>
+                    <td>@student.PlannedDays gün planlandı</td><td><span class="status-badge success">@(student.Status == "Active" ? "Aktif" : student.Status)</span></td>
+                    <td><a asp-action="StudentDetail" asp-route-id="@student.Id" class="link-arrow">Detay ↗</a></td>
                 </tr>
             }
+            @if (Model.Students.Count == 0) { <tr><td colspan="7" class="text-center p-4">Bu ölçütlerde öğrenci bulunamadı.</td></tr> }
             </tbody>
         </table>
     </div>
-    <div class="d-flex align-items-center justify-content-between p-3 border-top"><span class="text-secondary small">128 öğrenciden 1–6 arası gösteriliyor</span><div class="d-flex gap-1"><button class="icon-button btn-light"><svg class="icon"><use href="#i-chevron-left"></use></svg></button><button class="btn btn-primary btn-sm">1</button><button class="btn btn-light btn-sm">2</button><button class="btn btn-light btn-sm">3</button><button class="icon-button btn-light"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></div></div>
+    <div class="p-3 border-top text-secondary small">Liste ve plan gün sayıları veritabanından okunur. Devam oranı bu aşamada hesaplanmaz.</div>
 </section>

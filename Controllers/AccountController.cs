@@ -1,12 +1,14 @@
 using System.Security.Claims;
 using IskurOtomasyonu.Models;
+using IskurOtomasyonu.Security;
+using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IskurOtomasyonu.Controllers;
 
-public class AccountController(IWebHostEnvironment environment) : Controller
+public class AccountController(IWebHostEnvironment environment, VizeStudentService students) : Controller
 {
     [HttpGet]
     public IActionResult AccessDenied()
@@ -27,11 +29,10 @@ public class AccountController(IWebHostEnvironment environment) : Controller
         // Gerçek üniversite parolaları yalnızca resmî SSO ile doğrulanabilir.
         // Demo hesapları yalnızca geliştirme ortamında etkindir.
         var email = model.Email.Trim();
-        var isStudent = model.Role == "Student" &&
-                        email.Equals("elif.yilmaz@ogr.selcuk.edu.tr", StringComparison.OrdinalIgnoreCase);
-        var isCoordinator = model.Role == "Coordinator" &&
-                            email.Equals("yonetici@selcuk.edu.tr", StringComparison.OrdinalIgnoreCase);
-        if (!environment.IsDevelopment() || model.Password != "Deneme2026!" || (!isStudent && !isCoordinator))
+        var user = environment.IsDevelopment() ? await students.FindDemoUserAsync(email.ToLowerInvariant()) : null;
+        var isStudent = user?.Role == RoleNames.Student;
+        if (model.Password != "Deneme2026!" || user is null ||
+            (model.Role == "Student") != isStudent)
         {
             ModelState.AddModelError(string.Empty, "Demo hesabı veya şifresi hatalı. Gerçek üniversite hesabı bu prototipte bağlı değildir.");
             return View(model);
@@ -39,17 +40,20 @@ public class AccountController(IWebHostEnvironment environment) : Controller
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, email.ToLowerInvariant()),
-            new(ClaimTypes.Email, email),
-            new(ClaimTypes.Name, isStudent ? "Elif Yılmaz" : "Murat Akın"),
-            new(ClaimTypes.Role, model.Role)
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Role, user.Role)
         };
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
             new AuthenticationProperties { IsPersistent = model.RememberMe });
 
         if (Url.IsLocalUrl(model.ReturnUrl)) return LocalRedirect(model.ReturnUrl);
-        return RedirectToAction("Dashboard", isStudent ? "Student" : "Coordinator");
+        return isStudent ? RedirectToAction("Dashboard", "Student") :
+            user.Role is RoleNames.Advisor or RoleNames.DepartmentHead
+                ? RedirectToAction("Students", "Coordinator")
+                : RedirectToAction("Dashboard", "Coordinator");
     }
 
     [HttpPost]

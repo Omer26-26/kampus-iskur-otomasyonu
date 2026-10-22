@@ -7,21 +7,35 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+var useDemoSqlite = builder.Environment.IsDevelopment() &&
+    !builder.Configuration.GetValue<bool>("Database:UseSqlServerInDevelopment");
 builder.Services.AddDbContext<IskurDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("IskurDatabase")));
+{
+    if (useDemoSqlite)
+    {
+        var path = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "iskur-vize.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        options.UseSqlite($"Data Source={path}");
+    }
+    else
+    {
+        options.UseSqlServer(builder.Configuration.GetConnectionString("IskurDatabase"));
+    }
+});
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(PolicyNames.FacultyManagement, policy =>
-        policy.RequireRole(RoleNames.FacultyAdministration, RoleNames.Coordinator));
+        policy.RequireRole(RoleNames.FacultySecretary, RoleNames.DeanOffice, RoleNames.FacultyAdministration, RoleNames.Coordinator));
     options.AddPolicy(PolicyNames.DepartmentManagement, policy =>
         policy.RequireRole(RoleNames.DepartmentHead));
     options.AddPolicy(PolicyNames.AdvisorWork, policy =>
         policy.RequireRole(RoleNames.Advisor));
 });
 builder.Services.AddSingleton<ICourseScheduleProvider, DemoSumobCourseScheduleProvider>();
-builder.Services.AddSingleton<DemoScheduleService>();
+builder.Services.AddScoped<DemoScheduleService>();
 builder.Services.Configure<IskurOtomasyonu.Models.PaymentSettings>(builder.Configuration.GetSection("Payments"));
-builder.Services.AddSingleton<PaymentEstimateService>();
+builder.Services.AddScoped<PaymentEstimateService>();
+builder.Services.AddScoped<VizeStudentService>();
 builder.Services.AddSingleton<ApplicationService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -34,6 +48,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 var app = builder.Build();
+
+if (useDemoSqlite)
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<IskurDbContext>();
+    await db.Database.EnsureCreatedAsync();
+    await DemoDataSeeder.SeedAsync(db);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
