@@ -24,7 +24,7 @@ Selçuk Üniversitesi Kampüs İŞKUR öğrencilerinin devam/devamsızlık, gün
 - Yönetici başvuru listesi, yetkili belge indirme, ön inceleme onayı veya gerekçeli düzeltme/ret
 - Öğrenci ödeme tahmini: ay içindeki planlı günler, günlük İŞKUR tutarı, saatlik net asgari ücret karşılaştırması ve duyurulan ödeme tarihi alanı
 
-Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Vize kapsamındaki öğrenci profili, öğrenci listesi ve aylık çalışma planı EF Core üzerinden kalıcı SQLite veritabanına bağlanmıştır; SQL Server şeması ve ilk migration kurumsal hedef için korunur. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
+Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Vize kapsamındaki öğrenci profili, öğrenci listesi ve aylık çalışma planı EF Core üzerinden SQL Server veritabanına bağlanmıştır. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
 
 ## Dokümana göre geliştirme
 
@@ -33,8 +33,9 @@ Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversi
 - [Vize teslim kapsamı, ER diyagramı ve canlı demo](docs/vize-teslim.md)
 - [Vize kabul testi sonuçları](docs/vize-test-sonuclari.md)
 - İlk migration: `Data/Migrations/*_InitialCore.cs`. Öğrenci, bölüm, çalışma birimi, katılım dönemi, tarihli danışman ataması, aylık plan, planlanan gün, sürümlü ayar ve denetim kaydı tablolarını oluşturur.
-- Yerel geliştirmede `App_Data/iskur-vize.db` SQLite veritabanı otomatik oluşturulur ve yalnızca boşsa kurgusal veri eklenir. Bu dosya GitHub'a gönderilmez. SQL Server LocalDB bağlantısı `appsettings.json` içinde kurumsal hedef için tutulur.
-- Bağlantı hazır olduğunda `dotnet ef database update --context IskurDbContext` ile şema kurulabilir. Gerçek T.C. kimlik numarası/IBAN verisi, şifreleme ve saklama politikası tamamlanmadan girilmemelidir.
+- Yerel geliştirme için `appsettings.json` bağlantısı Windows kimlik doğrulamasıyla `.\SQLEXPRESS` örneğine ve `KampusIskur` veritabanına yönelir. SQL Server Express hizmeti ve mevcut Windows kullanıcısının veritabanı oluşturma yetkisi gerekir.
+- Geliştirme profilinde ilk açılışta EF Core migration'ları uygulanır; veritabanı boşsa kurgusal kayıtlar eklenir. Üretimde migration'lar dağıtım işlemi olarak ayrıca uygulanmalıdır. Eski `App_Data/iskur-vize.db` dosyası yedek olarak tutulur, uygulama tarafından artık açılmaz ve GitHub'a gönderilmez.
+- Gerçek T.C. kimlik numarası/IBAN verisi, şifreleme ve saklama politikası tamamlanmadan girilmemelidir.
 
 ## Yeni portal akışı
 
@@ -57,11 +58,12 @@ dotnet restore
 dotnet run
 ```
 
-Uygulamanın verdiği yerel adresi tarayıcıda açın. Ana sayfadaki **Kampüs İŞKUR portalına git** bağlantısından giriş ekranına geçin. İki rol, farklı demo hesaplarıyla açılır.
+Önce yerel SQL Server Express `SQLEXPRESS` hizmetini çalıştırın. Uygulamanın verdiği yerel adresi tarayıcıda açın. Ana sayfadaki **Kampüs İŞKUR portalına git** bağlantısından giriş ekranına geçin. İki rol, farklı demo hesaplarıyla açılır.
 
 ## Teknolojiler
 
 - .NET 9 / ASP.NET Core MVC
+- Entity Framework Core / Microsoft SQL Server
 - Razor Views
 - Bootstrap 5
 - Özel responsive CSS ve JavaScript

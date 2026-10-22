@@ -48,6 +48,7 @@ public sealed class VizeStudentService(IskurDbContext db)
         if (actor is null) return new VizeStudentListViewModel();
         var selectedYear = year is >= 2000 and <= 2100 ? year.Value : DateTime.Today.Year;
         var selectedMonth = month is >= 1 and <= 12 ? month.Value : DateTime.Today.Month;
+        var hasPeriodFilter = year.HasValue || month.HasValue;
         var query = ScopedProfiles(actor, role);
         if (departmentId.HasValue) query = query.Where(x => x.DepartmentId == departmentId.Value);
         if (advisorId.HasValue) query = query.Where(x => x.Participations.Any(p =>
@@ -57,6 +58,10 @@ public sealed class VizeStudentService(IskurDbContext db)
             var term = search.Trim();
             query = query.Where(x => x.StudentNumber.Contains(term) || x.User.DisplayName.Contains(term));
         }
+        // İlk açılışta tüm öğrencileri göster; ay/yıl seçilerek filtre uygulandığında
+        // yalnızca o dönemde planlı çalışma günü bulunan kayıtları listele.
+        if (hasPeriodFilter)
+            query = StudentPeriodFilter.WithPlannedDays(query, selectedYear, selectedMonth);
 
         var profiles = await query.Include(x => x.User).Include(x => x.Department)
             .Include(x => x.Participations).ThenInclude(x => x.WorkUnit)
@@ -69,7 +74,8 @@ public sealed class VizeStudentService(IskurDbContext db)
             .OrderBy(x => x.DisplayName).Select(x => new FilterOption(x.Id, x.DisplayName)).ToListAsync();
         var rows = profiles.Select(p =>
         {
-            var participation = p.Participations.OrderByDescending(x => x.StartDate).FirstOrDefault();
+            var participation = StudentPeriodFilter.SelectParticipation(
+                p, selectedYear, selectedMonth, hasPeriodFilter);
             var plan = participation?.MonthlyPlans.FirstOrDefault(x => x.Year == selectedYear && x.Month == selectedMonth);
             return new VizeStudentRow(p.Id, p.StudentNumber, p.User.DisplayName, p.User.Email,
                 p.Department.Name,

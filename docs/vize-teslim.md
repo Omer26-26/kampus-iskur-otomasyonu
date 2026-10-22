@@ -9,7 +9,7 @@ Bu çalışma, Teknoloji Fakültesi İŞKUR Gençlik Programı öğrencilerinin 
 | Ölçüt | Durum | Gösterim |
 | --- | --- | --- |
 | Öğrenci ve personel için rol bazlı giriş | Çalışıyor; yalnızca geliştirme ortamında demo hesapları | Öğrenci ile personel menü/URL ayrımı |
-| İlişkisel veritabanı ve test verisi | Çalışıyor | Yerel SQLite dosyası, EF Core şeması ve kurgusal kayıtlar |
+| İlişkisel veritabanı ve test verisi | Çalışıyor | SQL Server Express, EF Core migration'ı ve kurgusal kayıtlar |
 | Öğrenci ekleme, görüntüleme, güncelleme | Çalışıyor | Yönetici Öğrenciler → Ekle → Detay → Düzenle |
 | Bölüm, danışman, ay, yıl, ad/numara filtresi | Çalışıyor | Yönetici Öğrenciler ekranındaki GET filtreleri |
 | Öğrenci profili | Çalışıyor | Öğrenci Profilim, telefon güncelleme |
@@ -21,7 +21,7 @@ Bu çalışma, Teknoloji Fakültesi İŞKUR Gençlik Programı öğrencilerinin 
 
 ## Çalıştırma ve veri saklama
 
-`dotnet run` geliştirme profilinde çalıştığında EF Core, `App_Data/iskur-vize.db` dosyasını ilk açılışta oluşturur ve yalnızca veritabanı boşsa kurgusal örnek kayıtları ekler. Dosya `.gitignore` kapsamındadır. Kayıtlar uygulama yeniden başlatıldığında korunur. Kurumsal/üretim hedefi SQL Server'dır; ilk SQL Server migration'ı `Data/Migrations` altında korunmuştur. Bu makinede erişilebilir SQL Server örneği olmadığı için vize demosu SQLite ile yapılır. İki sağlayıcının aynı anda çalışan migration zinciri olduğu iddia edilmez: SQLite yerel demosu `EnsureCreated`, SQL Server dağıtımı migration kullanır. `Database:UseSqlServerInDevelopment=true` ayarı, hazır SQL Server üzerinde geliştirme testine geçmek içindir; bu durumda şemanın ayrıca migration ile kurulması gerekir.
+`dotnet run` geliştirme profilinde çalıştığında EF Core, `appsettings.json` içindeki `.\SQLEXPRESS` bağlantısıyla SQL Server veritabanına bağlanır ve migration'ları uygular. Veritabanı boşsa kurgusal örnek kayıtları ekler; kayıtlar uygulama yeniden başlatıldığında korunur. İlk migration `Data/Migrations` altındadır. Yerel SQL Server Express ve Windows kimlik doğrulaması gerekir. Eski `App_Data/iskur-vize.db` dosyası korunur ancak uygulama tarafından artık kullanılmaz; mevcut kurgusal kayıtlar SQL Server'a aktarılmıştır. Üretim ortamında migration ve veri güvenliği ayrı dağıtım adımları olarak yönetilmelidir.
 
 ## Kullanıcı rolleri ve işlemler
 
@@ -97,5 +97,5 @@ Bu tablolar henüz migration'a eklenmedi; tasarım kararı ve güvenlik kurallar
 1. `dotnet run` ile uygulamayı aç; `yonetici@selcuk.edu.tr` ve demo şifresiyle personel olarak gir.
 2. Öğrenciler ekranında bölüm ve danışman filtrelerini göster. Kurgusal yeni öğrenci ekle, detayını aç, adını/telefonunu değiştir, ay/yıl filtresiyle kaydı tekrar bul.
 3. Çıkıp `elif.yilmaz@ogr.selcuk.edu.tr` ile öğrenci olarak gir. Profilde telefonu değiştir; çalışma planına uygun bir gün ekle, saatini güncelle ve aylık özeti göster.
-4. Uygulamayı durdurup yeniden başlat. Aynı öğrenci ve plan kayıtlarının durduğunu göster; `App_Data/iskur-vize.db` dosyasının varlığını ve ER diyagramındaki ilişkilerini açıkla.
+4. Uygulamayı durdurup yeniden başlat. Aynı öğrenci ve plan kayıtlarının SQL Server'da durduğunu göster; EF migration kaydını ve ER diyagramındaki ilişkileri açıkla.
 5. İzin, dinamik QR, görev ve gerçek raporların tasarım düzeyinde kaldığını; ödeme ekranının tahmin olduğunu ve SÜMOB derslerinin örnek olduğunu açıkça belirt.

@@ -6,9 +6,9 @@ Bu plan, `iskur.docx` içindeki işleyiş gereksinimlerini mevcut ASP.NET Core M
 
 | Alan | Şu an | Hedef |
 | --- | --- | --- |
-| Kullanıcı rolleri | Öğrenci ve genel yönetici için geliştirme ortamına özel demo girişi | Öğrenci, danışman, bölüm başkanı, dekanlık/fakülte sekreterliği için ayrı yetki kapsamları |
-| Veri saklama | Çalışma planı bellekte; başvuru ve belgeler yerel JSON/dosyada; birçok ekran sabit örnek verili | SQL Server üzerinde ilişkisel, dönem/ay bazlı ve geçmişi korunmuş kayıtlar |
-| Çalışma planı | Haftalık görünüm, otomatik örnek vardiyalar, yalnızca 7,5 saatlik tam gün | Aylık plan, belirlenmiş düzenleme aralığı, haftada 1–3 gün, yarım gün, tatil/ders kontrolleri, onay ve değişiklik geçmişi |
+| Kullanıcı rolleri | Öğrenci ve beş personel demo hesabı; liste ve detayda bölüm/danışman kapsamı uygulanıyor, gerçek SSO yok | Kurum hesabıyla giriş, tüm işlemlerde ayrıntılı yetki kapsamları |
+| Veri saklama | Öğrenci, katılım dönemi ve aylık plan SQL Server koduna taşındı; başvuru/belgeler yerel JSON/dosyada; başka ekranlarda örnek veri var | Tüm operasyon kayıtları SQL Server üzerinde ilişkisel, dönem/ay bazlı ve geçmişi korunmuş |
+| Çalışma planı | Aylık kayıt ve haftalık görünüm, 7,5 saatlik tam gün, en fazla 3 gün, örnek ders çakışması; ay/yıl listesi planlı günlerle filtreleniyor | Belirlenmiş düzenleme aralığı, haftada en az 1 gün, yarım gün, tatil kontrolleri, onay ve değişiklik geçmişi |
 | Devam ve izin | Görsel/demo ekranlar | Süresi dolan dinamik QR ile devam, izin talebi/onayı, hak bakiyesi, uyarılar ve düzeltme kaydı |
 | Görev ve değerlendirme | Çalışma notu kalıcı değil | Danışman görev atama, not, durum ve tarihli değerlendirme geçmişi |
 | Raporlar | Ağırlıklı olarak örnek rakamlar | Yetkiye göre filtrelenmiş aylık/yıllık raporlar ve CSV/Excel dışa aktarımı |
@@ -59,4 +59,4 @@ Toplam öneri yaklaşık **8–10 hafta**. Süre daralırsa ilk teslim hedefi a�
 
 ## 6. İlk geliştirme paketi
 
-Bir sonraki kodlama adımı **aşama 0 ve 1'in temeli** olmalı: rol/yetki matrisi, veri modeli, `DbContext`, ilk migration, kurgusal seed verisi ve öğrenci profilinin veritabanından okunması. Böylece sonraki modüller sabit ekran verisini kopyalamak yerine aynı güvenilir kaynağa bağlanabilir.
+Aşama 0 ve 1'in temeli ile aylık planın ilk kalıcı sürümü tamamlandı. Sonraki kodlama adımı, planın gönderme/onay/düzeltme akışını ve yarım gün/resmî tatil kurallarını netleştirip uygulamaktır. Ardından izin bakiyesi ve dinamik QR devam modülüne geçilir.

@@ -7,20 +7,9 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-var useDemoSqlite = builder.Environment.IsDevelopment() &&
-    !builder.Configuration.GetValue<bool>("Database:UseSqlServerInDevelopment");
 builder.Services.AddDbContext<IskurDbContext>(options =>
 {
-    if (useDemoSqlite)
-    {
-        var path = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "iskur-vize.db");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        options.UseSqlite($"Data Source={path}");
-    }
-    else
-    {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("IskurDatabase"));
-    }
+    options.UseSqlServer(builder.Configuration.GetConnectionString("IskurDatabase"));
 });
 builder.Services.AddAuthorization(options =>
 {
@@ -49,11 +38,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 var app = builder.Build();
 
-if (useDemoSqlite)
+if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<IskurDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    await db.Database.MigrateAsync();
     await DemoDataSeeder.SeedAsync(db);
 }
 
