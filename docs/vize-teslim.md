@@ -29,7 +29,7 @@ Bu çalışma, Teknoloji Fakültesi İŞKUR Gençlik Programı öğrencilerinin 
 | --- | --- | --- |
 | Öğrenci | Kendi profilini görme/telefonu düzenleme, kendi aylık planına gün ekleme, saat güncelleme/kaldırma | İzin talebi, devam kaydı, görev görüntüleme |
 | Danışman öğretim elemanı | Yalnızca atanmış öğrencilerini listeleme ve detay görme | Görev, not ve değerlendirme, devam bildirimi |
-| Bölüm başkanı | Yalnızca bölümündeki öğrencileri listeleme ve düzenleme | Tarihli danışman ataması/değişikliği, bölüm raporu |
+| Bölüm başkanı | Yalnızca bölümündeki öğrencileri listeleme ve düzenleme; kendi bölümünden aktif danışman atama/değiştirme | Bölüm raporu ve atama geçmişi ekranı |
 | Fakülte sekreterliği | Öğrenci listesini yönetme, demo başvuru inceleme ekranı | İzin ve puantaj süreçleri, gerekçeli düzeltme |
 | Dekanlık | Fakülte genelinde kayıt görüntüleme/yönetme | Onay ve üst düzey raporlar |
 
@@ -67,7 +67,7 @@ erDiagram
 
 1. **Öğrenci kaydı:** Yetkili personel formdan kurgusal öğrenci ve bölüm/birim seçer → sunucu e-posta/numara benzersizliğini ve bölüm kapsamını doğrular → `AppUser`, `StudentProfile`, `ProgramParticipation`, `AuditEvent` birlikte kaydedilir → detay sayfası veritabanından yeniden okunur.
 2. **Aylık plan:** Öğrenci tarih ve saat seçer → sunucu aktif katılım, 7,5 saat, 08.00–20.00, ders çakışması ve haftada en fazla 3 gün kuralını denetler → ilgili yıl/ay için `MonthlyWorkPlan` taslağını açar veya bulur → `PlannedWorkDay` kaydeder → haftalık takvim ve aylık özet aynı veriden okunur. Saat değişikliği ve kaldırma da kayıt sahipliği ve taslak durumuna bağlıdır.
-3. **Danışman ataması:** Bölüm başkanı kendi bölümünden öğrenci seçer → mevcut atamanın `EndDate` değeri kapatılır → yeni `AdvisorAssignment` başlangıç tarihiyle açılır → danışman yalnızca aktif atamalarını görür. Şema ve erişim kapsamı hazır; atama formu vize sonrası.
+3. **Danışman ataması:** Bölüm başkanı kendi bölümünden öğrenci ve aktif danışman seçer → mevcut atamanın `EndDate` değeri kapatılır → yeni `AdvisorAssignment` başlangıç tarihiyle açılır → işlem `AuditEvent` ile kaydedilir → danışman yalnızca aktif atamalarını görür. Atama formu ve sunucu tarafı rol/bölüm kontrolü eklendi; çoklu danışmanla geçiş ve tarih geçmişi entegrasyon testi sıradadır.
 4. **İzin:** Öğrenci gerekçeli talep açar → sekreterlik/dekanlık karar verir → izin bakiye hareketi ve denetim kaydı oluşur → devam ekranına yansır. Vizede tasarım düzeyinde; otomatik hak hesabı yapılmaz.
 5. **Devam:** Yetkili belirli birim/tarih için kısa ömürlü QR oturumu açar → öğrenci geçerlilik süresinde okutur → mükerrer kayıt ve plan/kapsam kontrol edilir → giriş/çıkış kaydı tutulur → gerekçeli manuel düzeltme ayrı izlenir. Vizede tasarım düzeyinde; mevcut devam ekranı örnektir.
 6. **Rapor:** Yetkili kendi kapsamı için ay/yıl/bölüm seçer → plan ve gerçekleşen devam ayrı kaynaklardan hesaplanır → özet ve dışa aktarım aynı sorguya dayanır. Vizede öğrenci listesindeki plan gün sayısı gerçektir; genel rapor ekranı örnektir.

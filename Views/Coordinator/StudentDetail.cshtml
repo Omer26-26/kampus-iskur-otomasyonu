@@ -5,6 +5,10 @@
     ViewData["AppSection"] = "Coordinator";
 }
 
+@if (TempData["StudentError"] is string studentError)
+{
+    <div class="alert alert-danger" role="alert">@studentError</div>
+}
 <div class="page-actions"><a asp-action="Students" class="btn btn-light">← Listeye dön</a>@if (Model.CanEdit) { <a asp-action="EditStudent" asp-route-id="@Model.Id" class="btn btn-primary">Kaydı düzenle</a> }</div>
 <section class="app-card profile-header mb-3"><span class="profile-avatar">@string.Concat(Model.FullName.Split(' ').Select(x => x[0]))</span><div class="profile-heading"><h2>@Model.FullName</h2><p>@Model.StudentNumber · @Model.DepartmentName</p></div><span class="status-badge success">@(Model.Status == "Active" ? "Aktif" : Model.Status)</span></section>
 <div class="dashboard-grid align-items-start mt-0">
@@ -19,5 +23,21 @@
         <div class="detail-row"><small>Çalışma birimi</small><strong>@Model.WorkUnitName</strong></div>
         <div class="detail-row"><small>Danışman</small><strong>@Model.AdvisorName</strong></div>
         <div class="detail-row"><small>Durum</small><strong>@(Model.Status == "Active" ? "Aktif" : Model.Status)</strong></div>
+        @if (Model.CanAssignAdvisor)
+        {
+            <form asp-action="AssignAdvisor" method="post" class="mt-3">
+                <input type="hidden" name="studentId" value="@Model.Id" />
+                <label for="advisorUserId" class="form-label">Danışman öğretim elemanı ata</label>
+                <select id="advisorUserId" name="advisorUserId" class="form-select" required>
+                    <option value="">Danışman seçin</option>
+                    @foreach (var advisor in Model.AdvisorOptions)
+                    {
+                        <option value="@advisor.Id" selected="@(advisor.Id == Model.AdvisorId)">@advisor.Name</option>
+                    }
+                </select>
+                <p class="form-text">Yalnızca bölümünüzdeki aktif danışmanlar listelenir. Değişiklikte önceki atama silinmez.</p>
+                <button type="submit" class="btn btn-primary" disabled="@(Model.AdvisorOptions.Count == 0)">Atamayı kaydet</button>
+            </form>
+        }
     </div></aside>
 </div>

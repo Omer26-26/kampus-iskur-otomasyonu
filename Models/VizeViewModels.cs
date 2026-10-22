@@ -40,6 +40,9 @@ public sealed class StudentRecordViewModel
     public string DepartmentName { get; set; } = string.Empty;
     public string WorkUnitName { get; set; } = string.Empty;
     public string AdvisorName { get; set; } = string.Empty;
+    public Guid? AdvisorId { get; set; }
+    public bool CanAssignAdvisor { get; set; }
+    public IReadOnlyList<FilterOption> AdvisorOptions { get; set; } = [];
     public IReadOnlyList<FilterOption> Departments { get; set; } = [];
     public IReadOnlyList<FilterOption> WorkUnits { get; set; } = [];
     public bool CanEdit { get; set; }

@@ -30,6 +30,17 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
         return model is null ? NotFound() : View(model);
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PolicyNames.DepartmentManagement)]
+    public async Task<IActionResult> AssignAdvisor(Guid studentId, Guid advisorUserId)
+    {
+        var error = await students.AssignAdvisorAsync(studentId, advisorUserId, Email);
+        TempData[error is null ? "SuccessMessage" : "StudentError"] =
+            error ?? "Danışman ataması kaydedildi; önceki atama geçmişte korundu.";
+        return RedirectToAction(nameof(StudentDetail), new { id = studentId });
+    }
+
     [HttpGet]
     public async Task<IActionResult> CreateStudent()
     {

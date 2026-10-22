@@ -101,6 +101,9 @@ public sealed class VizeStudentService(IskurDbContext db)
             .AsNoTracking().AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return null;
         var term = p.Participations.OrderByDescending(x => x.StartDate).FirstOrDefault();
+        var currentAssignment = term?.AdvisorAssignments.FirstOrDefault(x => x.EndDate is null);
+        var canAssignAdvisor = role == RoleNames.DepartmentHead &&
+            actor.DepartmentId == p.DepartmentId && term?.Status == "Active";
         var model = new StudentRecordViewModel
         {
             Id = p.Id, FullName = p.User.DisplayName, StudentNumber = p.StudentNumber,
@@ -108,11 +111,59 @@ public sealed class VizeStudentService(IskurDbContext db)
             DepartmentId = p.DepartmentId, DepartmentName = p.Department.Name,
             WorkUnitId = term?.WorkUnitId ?? Guid.Empty,
             WorkUnitName = term?.WorkUnit?.Name ?? "Atanmadı",
-            AdvisorName = term?.AdvisorAssignments.FirstOrDefault(x => x.EndDate is null)?.AdvisorUser.DisplayName ?? "Atanmadı",
+            AdvisorName = currentAssignment?.AdvisorUser.DisplayName ?? "Atanmadı",
+            AdvisorId = currentAssignment?.AdvisorUserId,
+            CanAssignAdvisor = canAssignAdvisor,
             Status = term?.Status ?? "—", CanEdit = CanManage(role)
         };
+        if (canAssignAdvisor)
+            model.AdvisorOptions = await db.Users.AsNoTracking()
+                .Where(x => x.Role == RoleNames.Advisor && x.IsActive && x.DepartmentId == p.DepartmentId)
+                .OrderBy(x => x.DisplayName)
+                .Select(x => new FilterOption(x.Id, x.DisplayName))
+                .ToListAsync();
         await FillOptionsAsync(model);
         return model;
+    }
+
+    public async Task<string?> AssignAdvisorAsync(Guid studentId, Guid advisorUserId, string actorEmail)
+    {
+        var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Email == actorEmail && x.IsActive);
+        var student = await db.StudentProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == studentId);
+        var advisor = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == advisorUserId);
+        if (actor is null || student is null || advisor is null)
+            return "Öğrenci veya danışman kaydı bulunamadı.";
+
+        var participation = await db.ProgramParticipations.AsNoTracking()
+            .Where(x => x.StudentProfileId == studentId && x.Status == "Active")
+            .OrderByDescending(x => x.StartDate).FirstOrDefaultAsync();
+        var error = AdvisorAssignmentRules.Validate(actor, student, participation, advisor);
+        if (error is not null) return error;
+
+        // EndDate is exclusive: the old advisor stops and the new one starts on this date.
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var existing = await db.AdvisorAssignments
+            .FirstOrDefaultAsync(x => x.ProgramParticipationId == participation!.Id && x.EndDate == null);
+        if (existing?.AdvisorUserId == advisorUserId) return null;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (existing is not null)
+        {
+            existing.EndDate = today;
+            await db.SaveChangesAsync();
+        }
+
+        var assignment = new AdvisorAssignment
+        {
+            Id = Guid.NewGuid(), ProgramParticipationId = participation!.Id,
+            AdvisorUserId = advisorUserId, AssignedByUserId = actor.Id, StartDate = today
+        };
+        db.AdvisorAssignments.Add(assignment);
+        var audit = Audit(actor.Id, "AdvisorAssigned", "AdvisorAssignment", assignment.Id);
+        audit.Reason = $"Student={studentId};PreviousAdvisor={existing?.AdvisorUserId};NewAdvisor={advisorUserId}";
+        db.AuditEvents.Add(audit);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return null;
     }
 
     public async Task FillOptionsAsync(StudentRecordViewModel model)

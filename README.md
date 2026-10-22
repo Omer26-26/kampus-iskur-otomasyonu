@@ -26,6 +26,8 @@ Selçuk Üniversitesi Kampüs İŞKUR öğrencilerinin devam/devamsızlık, gün
 
 Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Vize kapsamındaki öğrenci profili, öğrenci listesi ve aylık çalışma planı EF Core üzerinden SQL Server veritabanına bağlanmıştır. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
 
+Bölüm başkanı, kendi bölümündeki aktif öğrencinin detay ekranından aktif bir danışman atayabilir. Önceki atama silinmez; bitiş tarihiyle geçmişte saklanır. Bu işlem gerçek personel sistemi entegrasyonu değil, kurgusal hesaplarla çalışan prototip akışıdır.
+
 ## Dokümana göre geliştirme
 
 - [Geliştirme planı](docs/gelistirme-plani.md)

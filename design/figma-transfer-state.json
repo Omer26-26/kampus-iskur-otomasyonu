@@ -1,7 +1,7 @@
 {
   "fileKey": "pkYORwWq2AFU7YbtytI7HM",
   "url": "https://www.figma.com/design/pkYORwWq2AFU7YbtytI7HM",
-  "scope": "11 original editable desktop screens plus four separate editable vize screens; earlier demo screens still need review",
+  "scope": "11 original editable desktop screens plus four separate editable vize screens; student-detail advisor assignment updated in place; earlier demo screens still need review",
   "screens": [
     {
       "id": "16:726",
@@ -61,10 +61,10 @@
     },
     {
       "id": "16:4330",
-      "name": "09 — Öğrenci Detayı",
+      "name": "09 — Öğrenci Detayı · Bölüm Başkanı",
       "width": 1280,
       "height": 909,
-      "texts": 78
+      "texts": 103
     },
     {
       "id": "16:4718",
@@ -126,12 +126,12 @@
     "12:2",
     "13:2"
   ],
-  "step": "vize-core-screens-synced-prior-demo-backlog-pending",
-  "lastSyncAttempt": "2026-10-22: Figma write succeeded. Existing login, dashboard, student profile (including editable phone field), Students and Student Detail frames updated in place. Four separately named editable vize frames added to new page 55:597. Screenshots checked for login, dashboard, Profile, Students, Student Detail and all four new frames.",
+  "step": "vize-core-and-advisor-assignment-synced-prior-demo-backlog-pending",
+  "lastSyncAttempt": "2026-10-22: Existing Student Detail frame 16:4330 updated in place for department-head advisor assignment. Editable text, select, hint and button layers added; prior frame and node identity retained. The frame was rendered and checked after updating the role identity.",
   "navigationComponentSetId": "19:597",
   "colorVariableCollectionId": "VariableCollectionId:18:2",
   "colorVariableCount": 20,
-  "visualValidation": "2026-10-22: login photo and selector, dashboard, Students, Student Detail, new weekly plan, new student create/edit and Payments screens rendered and checked. Existing Profile was checked after content updates. All are editable text/shape layers; source captures remain untouched.",
+  "visualValidation": "2026-10-22: Student Detail 16:4330 rendered after advisor assignment form and department-head identity update. Form text uses Inter, consists of editable text/frame layers, and has no image-filled UI capture. Prior login, dashboard, Students, Profile, weekly plan, student create/edit and Payments checks remain recorded; source captures remain untouched.",
   "blocker": null,
   "syncPolicy": {
     "when": "Immediately after each UI/UX change in the same Codex task; daily automation is only a backup check.",
@@ -149,6 +149,7 @@
     "replace-10-approvals-frame-16:4718-with-current-pending-applications-view",
     "add-separate-editable-frames-for-home-landing-program-rules-coordinator-applications-and-application-detail",
     "update-legacy-profile-and-management-sidebars-to-include-all-current-role-aware-navigation-items",
+    "replace-student-detail-16:4330-Sorumlu-sidebar-component-with-a-department-head-navigation-variant-when-available",
     "update-legacy-admin-dashboard-reports-and-worklog-frames-to-distinguish-demo-statistics-from-database-backed-vize data"
   ]
 }
