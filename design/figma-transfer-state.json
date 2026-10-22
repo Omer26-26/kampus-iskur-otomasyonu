@@ -127,7 +127,7 @@
     "13:2"
   ],
   "step": "vize-core-screens-synced-prior-demo-backlog-pending",
-  "lastSyncAttempt": "2026-10-22: Figma write succeeded. Existing login, dashboard, student profile, Students and Student Detail frames updated in place. Four separately named editable vize frames added to new page 55:597. Screenshots checked for login, dashboard, Students, Student Detail and all four new frames.",
+  "lastSyncAttempt": "2026-10-22: Figma write succeeded. Existing login, dashboard, student profile (including editable phone field), Students and Student Detail frames updated in place. Four separately named editable vize frames added to new page 55:597. Screenshots checked for login, dashboard, Profile, Students, Student Detail and all four new frames.",
   "navigationComponentSetId": "19:597",
   "colorVariableCollectionId": "VariableCollectionId:18:2",
   "colorVariableCount": 20,
@@ -149,7 +149,6 @@
     "replace-10-approvals-frame-16:4718-with-current-pending-applications-view",
     "add-separate-editable-frames-for-home-landing-program-rules-coordinator-applications-and-application-detail",
     "update-legacy-profile-and-management-sidebars-to-include-all-current-role-aware-navigation-items",
-    "refine-existing-06-profile-frame-16:2671-to-show-the-inline-editable-phone-field",
     "update-legacy-admin-dashboard-reports-and-worklog-frames-to-distinguish-demo-statistics-from-database-backed-vize data"
   ]
 }
