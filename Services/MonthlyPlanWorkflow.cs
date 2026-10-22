@@ -26,7 +26,7 @@ public static class MonthlyPlanStatus
 public sealed record MonthlyPlanOverview(Guid Id, int Year, int Month, string Status, int DayCount,
     decimal Hours, string? ReviewNote, DateTimeOffset UpdatedAt);
 
-public sealed class MonthlyPlanWorkflow(IskurDbContext db)
+public sealed class MonthlyPlanWorkflow(IskurDbContext db, WorkPlanPolicyProvider policies)
 {
     public async Task<MonthlyPlanOverview?> GetOwnMonthAsync(string email, int year, int month)
     {
@@ -56,6 +56,20 @@ public sealed class MonthlyPlanWorkflow(IskurDbContext db)
                 && x.Year == year && x.Month == month);
         if (plan is null || plan.Days.Count == 0) return "Göndermek için bu aya en az bir çalışma günü ekleyin.";
         if (!MonthlyPlanStatus.CanSubmit(plan.Status, plan.Days.Count)) return "Yalnızca taslak veya düzeltme istenen plan gönderilebilir.";
+        var policy = await policies.GetAsync(new DateOnly(year, month, 1));
+        if (!policy.IsMonthEditable(new DateOnly(year, month, 1), DateOnly.FromDateTime(DateTime.Today)))
+            return "Bu ayın plan gönderim aralığı kapalı (demo varsayımı).";
+        // Ayın ilk/son haftası komşu aydaki günlerle birlikte değerlendirilir.
+        var touchedWeeks = plan.Days.Select(x => DemoScheduleService.StartOfWeek(x.Date)).ToHashSet();
+        var from = touchedWeeks.Min();
+        var through = touchedWeeks.Max().AddDays(6);
+        var weekDays = await db.PlannedWorkDays.AsNoTracking()
+            .Where(x => x.MonthlyWorkPlan.ProgramParticipationId == plan.ProgramParticipationId
+                && x.Date >= from && x.Date <= through).ToListAsync();
+        var weekError = policy.ValidateActiveWeeks(weekDays
+            .Where(x => touchedWeeks.Contains(DemoScheduleService.StartOfWeek(x.Date)))
+            .Select(x => (x.Date, (int)(x.EndTime - x.StartTime).TotalMinutes)));
+        if (weekError is not null) return weekError;
 
         var now = DateTimeOffset.UtcNow;
         plan.Status = MonthlyPlanStatus.Submitted;

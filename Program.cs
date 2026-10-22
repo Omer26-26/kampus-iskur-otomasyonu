@@ -22,6 +22,7 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddSingleton<ICourseScheduleProvider, DemoSumobCourseScheduleProvider>();
 builder.Services.AddScoped<DemoScheduleService>();
+builder.Services.AddScoped<WorkPlanPolicyProvider>();
 builder.Services.AddScoped<MonthlyPlanWorkflow>();
 builder.Services.Configure<IskurOtomasyonu.Models.PaymentSettings>(builder.Configuration.GetSection("Payments"));
 builder.Services.AddScoped<PaymentEstimateService>();

@@ -50,9 +50,9 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddShift(DateOnly date, TimeOnly start, TimeOnly end)
+    public async Task<IActionResult> AddShift(DateOnly date, TimeOnly start, TimeOnly end, string dayPart = "Full")
     {
-        var error = await scheduleService.TryAddShiftAsync(StudentEmail, date, start, end);
+        var error = await scheduleService.TryAddShiftAsync(StudentEmail, date, start, end, dayPart);
         if (error is not null)
             TempData["ScheduleError"] = error;
         else
@@ -62,9 +62,9 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateShift(DateOnly week, Guid id, TimeOnly start, TimeOnly end)
+    public async Task<IActionResult> UpdateShift(DateOnly week, Guid id, TimeOnly start, TimeOnly end, string dayPart = "Full")
     {
-        var error = await scheduleService.UpdateShiftAsync(StudentEmail, id, start, end);
+        var error = await scheduleService.UpdateShiftAsync(StudentEmail, id, start, end, dayPart);
         TempData[error is null ? "SuccessMessage" : "ScheduleError"] = error ?? "Çalışma saatleri veritabanında güncellendi.";
         return RedirectToAction(nameof(Schedule), new { week = week.ToString("yyyy-MM-dd") });
     }
@@ -76,7 +76,7 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
         if (await scheduleService.RemoveShiftAsync(StudentEmail, id))
             TempData["SuccessMessage"] = "Çalışma günü veritabanından kaldırıldı.";
         else
-            TempData["ScheduleError"] = "İncelemedeki veya onaylanmış plan değiştirilemez.";
+            TempData["ScheduleError"] = "Bu planın durumu veya düzenleme aralığı değişikliğe izin vermiyor.";
         return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(week).ToString("yyyy-MM-dd") });
     }
 

@@ -8,10 +8,11 @@
     var monthShifts = ViewData["MonthShifts"] as IReadOnlyList<WorkShift> ?? Array.Empty<WorkShift>();
     var monthDate = ViewData["MonthDate"] is DateOnly selectedMonth ? selectedMonth : new DateOnly(Model.WeekStart.Year, Model.WeekStart.Month, 1);
     var monthPlan = ViewData["MonthPlan"] as MonthlyPlanOverview;
+    var canEditMonth = Model.Policy.IsMonthEditable(monthDate, DateOnly.FromDateTime(DateTime.Today));
 }
 
 <section class="schedule-intro">
-    <div><span class="section-kicker">VERİTABANINA KAYITLI AYLIK PLAN</span><h2>Derslerinle uyumlu çalışma haftası</h2><p>Çalışma günleri kalıcı veritabanında, SÜMOB dersleri ise yalnızca örnek olarak gösterilir.</p></div>
+    <div><span class="section-kicker">VERİTABANINA KAYITLI AYLIK PLAN</span><h2>Derslerinle uyumlu çalışma haftası</h2><p>Çalışma günleri kalıcıdır. Dersler ve planlama sınırları henüz demo varsayımıdır.</p></div>
     <a asp-controller="Home" asp-action="Rules" class="btn btn-light">Program kuralları ↗</a>
 </section>
 
@@ -23,8 +24,8 @@
 }
 
 <section class="schedule-summary" aria-label="Haftalık çalışma özeti">
-    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon blue">◷</span><span>Planlanan süre</span><strong>@Model.WorkHours.ToString("0.#", tr) <small>/ 22,5 saat</small></strong><div class="progress-line"><span style="width:@Model.WorkProgress%"></span></div></article>
-    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon green">✓</span><span>Çalışma günü</span><strong>@Model.WorkDayCount <small>/ 3 gün</small></strong><p>Bu ay toplam @monthShifts.Count gün · veritabanından</p></article>
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon blue">◷</span><span>Planlanan süre</span><strong>@Model.WorkHours.ToString("0.#", tr) <small>/ @((Model.Policy.MaxMinutesPerWeek / 60m).ToString("0.#", tr)) saat</small></strong><div class="progress-line"><span style="width:@Model.WorkProgress%"></span></div></article>
+    <article class="app-card schedule-kpi"><span class="schedule-kpi-icon green">✓</span><span>Çalışma günü</span><strong>@Model.WorkDayCount <small>/ @Model.Policy.MaxDaysPerWeek gün</small></strong><p>Bu ay toplam @monthShifts.Count gün · veritabanından</p></article>
     <article class="app-card schedule-kpi"><span class="schedule-kpi-icon amber">▦</span><span>Ders uyumu</span><strong>Çakışma yok</strong><p>Yeni vardiya eklerken otomatik kontrol edilir.</p></article>
 </section>
 
@@ -46,27 +47,32 @@
             </div>
         }
     </div></div>
-    <div class="schedule-legend"><span><i class="legend-course"></i>SÜMOB örnek dersi</span><span><i class="legend-work"></i>İŞKUR çalışması</span><span>@(Model.WorkDayCount < ProgramRules.MaxDaysPerWeek ? "Öneri: Cuma 10.30–18.00 dersle çakışmaz." : "Bu haftanın çalışma sınırına ulaşıldı.")</span></div>
+    <div class="schedule-legend"><span><i class="legend-course"></i>SÜMOB örnek dersi</span><span><i class="legend-work"></i>İŞKUR çalışması</span><span>@(Model.WorkDayCount < Model.Policy.MaxDaysPerWeek ? "Demo önerisi: Cuma 10.30–18.00." : "Bu haftanın çalışma günü sınırına ulaşıldı.")</span></div>
 </section>
 
 <div class="schedule-bottom-grid">
-    <section class="app-card schedule-editor"><header class="card-header-clean"><div><span class="section-kicker">ÇALIŞMA PLANI</span><h2>Yeni çalışma günü ekle</h2><p>Seçimlerin kaydedilmeden önce derslerle ve program sınırıyla karşılaştırılır.</p></div></header><form asp-action="AddShift" method="post" class="schedule-editor-form"><div class="row g-3"><div class="col-md-4"><label for="date" class="form-label">Tarih</label><input id="date" name="date" class="form-control" type="date" value="@suggestedDate.ToString("yyyy-MM-dd")" min="@Model.WeekStart.ToString("yyyy-MM-dd")" max="@Model.WeekEnd.ToString("yyyy-MM-dd")" required /></div><div class="col-md-3"><label for="start" class="form-label">Başlangıç</label><input id="start" name="start" class="form-control" type="time" value="10:30" required /></div><div class="col-md-3"><label for="end" class="form-label">Bitiş</label><input id="end" name="end" class="form-control" type="time" value="18:00" required /></div><div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Ekle</button></div></div><p class="schedule-form-hint">Her çalışma günü 7 saat 30 dakika olmalı. Haftada en fazla 3 gün planlanabilir.</p></form>
-        @if (Model.WorkDayCount < ProgramRules.MaxDaysPerWeek)
+    <section class="app-card schedule-editor"><header class="card-header-clean"><div><span class="section-kicker">ÇALIŞMA PLANI · DEMO KURALLARI</span><h2>Yeni çalışma günü ekle</h2><p>Seçimler derslerle ve geçici planlama sınırlarıyla karşılaştırılır.</p></div></header>
+        @if (canEditMonth)
         {
-            <form asp-action="AddShift" method="post" class="schedule-suggestion"><input type="hidden" name="date" value="@suggestedDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="start" value="10:30" /><input type="hidden" name="end" value="18:00" /><span><strong>Uygun zaman önerisi</strong><small>Cuma · 10.30–18.00 · 7,5 saat</small></span><button type="submit" class="btn btn-light btn-sm">Öneriyi ekle ↗</button></form>
+            <form asp-action="AddShift" method="post" class="schedule-editor-form"><div class="row g-3"><div class="col-md-3"><label for="date" class="form-label">Tarih</label><input id="date" name="date" class="form-control" type="date" value="@suggestedDate.ToString("yyyy-MM-dd")" min="@Model.WeekStart.ToString("yyyy-MM-dd")" max="@Model.WeekEnd.ToString("yyyy-MM-dd")" required /></div><div class="col-md-3"><label for="dayPart" class="form-label">Gün türü</label><select id="dayPart" name="dayPart" class="form-select"><option value="Full">Tam gün · 7 sa 30 dk</option><option value="Half">Yarım gün · 3 sa 45 dk</option></select></div><div class="col-md-2"><label for="start" class="form-label">Başlangıç</label><input id="start" name="start" class="form-control" type="time" value="10:30" required /></div><div class="col-md-2"><label for="end" class="form-label">Bitiş</label><input id="end" name="end" class="form-control" type="time" value="18:00" required /></div><div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Ekle</button></div></div><p class="schedule-form-hint">Demo varsayımı: haftada en çok @Model.Policy.MaxDaysPerWeek gün; çalışma içeren haftada en az @(Model.Policy.MinMinutesPerActiveWeek / 60m) saat. Yarım gün seçince saat aralığını 3 sa 45 dk olarak ayarlayın.</p></form>
         }
-        else
+        else { <p class="schedule-limit-notice">Bu ayın düzenleme aralığı kapalı (demo varsayımı).</p> }
+        @if (canEditMonth && Model.WorkDayCount < Model.Policy.MaxDaysPerWeek)
         {
-            <div class="schedule-limit-notice">Haftalık 3 gün / 22,5 saat sınırı doldu. Yeni gün eklemek için önce mevcut vardiyalardan birini kaldırın.</div>
+            <form asp-action="AddShift" method="post" class="schedule-suggestion"><input type="hidden" name="date" value="@suggestedDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="dayPart" value="Full" /><input type="hidden" name="start" value="10:30" /><input type="hidden" name="end" value="18:00" /><span><strong>Demo zaman önerisi</strong><small>Cuma · 10.30–18.00 · tam gün</small></span><button type="submit" class="btn btn-light btn-sm">Öneriyi ekle ↗</button></form>
+        }
+        else if (canEditMonth)
+        {
+            <div class="schedule-limit-notice">Haftalık gün sınırı doldu. Yeni gün eklemek için önce mevcut vardiyalardan birini kaldırın.</div>
         }
     </section>
     <aside class="app-card planned-shifts"><header class="card-header-clean"><div><span class="section-kicker">BU HAFTA</span><h2>Planlanan çalışmalar</h2><p>@Model.WorkDayCount günlük plan · kalıcı kayıt</p></div></header><div class="planned-shift-list">
         @foreach (var shift in Model.Shifts.OrderBy(shift => shift.Date))
         {
-            <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · 7,5 saat</small></div>@if (MonthlyPlanStatus.CanEdit(shift.PlanStatus)) { <form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form> }</div>
-            @if (MonthlyPlanStatus.CanEdit(shift.PlanStatus))
+            <div class="planned-shift"><span class="planned-date"><strong>@shift.Date.Day</strong><small>@shift.Date.ToString("MMM", tr)</small></span><div><strong>@shift.Date.ToString("dddd", tr)</strong><small>@shift.Start.ToString("HH:mm")–@shift.End.ToString("HH:mm") · @(shift.DayPart == "Half" ? "Yarım gün" : "Tam gün")</small></div>@if (MonthlyPlanStatus.CanEdit(shift.PlanStatus) && Model.Policy.IsMonthEditable(shift.Date, DateOnly.FromDateTime(DateTime.Today))) { <form asp-action="RemoveShift" method="post"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><button type="submit" class="planned-remove" aria-label="@shift.Date.ToString("d MMMM", tr) planını kaldır">×</button></form> }</div>
+            @if (MonthlyPlanStatus.CanEdit(shift.PlanStatus) && Model.Policy.IsMonthEditable(shift.Date, DateOnly.FromDateTime(DateTime.Today)))
             {
-                <form asp-action="UpdateShift" method="post" class="vize-shift-edit"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><label>Başlangıç <input name="start" type="time" value="@shift.Start.ToString("HH:mm")" required /></label><label>Bitiş <input name="end" type="time" value="@shift.End.ToString("HH:mm")" required /></label><button type="submit" class="btn btn-light btn-sm">Saatleri güncelle</button></form>
+                <form asp-action="UpdateShift" method="post" class="vize-shift-edit"><input type="hidden" name="week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" /><input type="hidden" name="id" value="@shift.Id" /><label>Gün türü <select name="dayPart"><option value="Full" selected="@(shift.DayPart != "Half")">Tam</option><option value="Half" selected="@(shift.DayPart == "Half")">Yarım</option></select></label><label>Başlangıç <input name="start" type="time" value="@shift.Start.ToString("HH:mm")" required /></label><label>Bitiş <input name="end" type="time" value="@shift.End.ToString("HH:mm")" required /></label><button type="submit" class="btn btn-light btn-sm">Güncelle</button></form>
             }
         }
     </div></aside>
@@ -76,7 +82,7 @@
     <div class="payment-section-heading"><div><span class="section-kicker">AYLIK PLAN · KALICI KAYIT</span><h2>@monthDate.ToString("MMMM yyyy", tr) çalışma günleri</h2><p>Hafta oklarıyla farklı aylara geçebilirsiniz. Bu liste her açılışta veritabanından okunur.</p></div><strong>@monthShifts.Count gün · @((monthShifts.Sum(x => x.Minutes) / 60m).ToString("0.#", tr)) saat</strong></div>
     <div class="plan-status-strip">
         <div><span class="section-kicker">PLAN DURUMU</span><strong class="status-badge @(monthPlan?.Status == MonthlyPlanStatus.Approved ? "success" : monthPlan?.Status == MonthlyPlanStatus.NeedsRevision ? "warning" : "info")">@(monthPlan is null ? "Henüz oluşturulmadı" : MonthlyPlanStatus.Label(monthPlan.Status))</strong></div>
-        @if (monthPlan is not null && MonthlyPlanStatus.CanSubmit(monthPlan.Status, monthPlan.DayCount))
+        @if (canEditMonth && monthPlan is not null && MonthlyPlanStatus.CanSubmit(monthPlan.Status, monthPlan.DayCount))
         {
             <form asp-action="SubmitPlan" method="post"><input type="hidden" name="year" value="@monthDate.Year" /><input type="hidden" name="month" value="@monthDate.Month" /><button class="btn btn-primary btn-sm" type="submit">Planı incelemeye gönder</button></form>
         }

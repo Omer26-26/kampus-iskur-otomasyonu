@@ -8,6 +8,21 @@ public static class DemoDataSeeder
 {
     public static async Task SeedAsync(IskurDbContext db)
     {
+        var policyDefaults = new Dictionary<string, string>
+        {
+            ["FullDayMinutes"] = "450", ["HalfDayMinutes"] = "225",
+            ["MaxDaysPerWeek"] = "3", ["MinMinutesPerActiveWeek"] = "450",
+            ["StartHour"] = "8", ["EndHour"] = "20", ["FutureMonths"] = "1",
+            ["WeekendsAllowed"] = "false", ["BlockedDates"] = ""
+        };
+        var policyStart = new DateOnly(2026, 1, 1);
+        foreach (var (key, value) in policyDefaults)
+        {
+            var fullKey = "WorkPlan." + key;
+            if (!await db.ProgramSettings.AnyAsync(x => x.Key == fullKey && x.EffectiveFrom == policyStart))
+                db.ProgramSettings.Add(new ProgramSetting { Id = Guid.NewGuid(), Key = fullKey, Value = value, EffectiveFrom = policyStart });
+        }
+        await db.SaveChangesAsync();
         if (await db.Users.AnyAsync()) return;
 
         var computer = new Department { Id = Guid.NewGuid(), Code = "BIL", Name = "Bilgisayar Mühendisliği" };
