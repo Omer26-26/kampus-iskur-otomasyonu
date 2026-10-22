@@ -39,6 +39,7 @@ public sealed class LeaveService(IskurDbContext db)
         var eligible = await db.PlannedWorkDays.AsNoTracking()
             .Where(x => x.MonthlyWorkPlan.ProgramParticipationId == participation.Id
                 && x.MonthlyWorkPlan.Status == MonthlyPlanStatus.Approved && x.Date >= today
+                && x.DayPart == "Full"
                 && (!participation.EndDate.HasValue || x.Date <= participation.EndDate.Value))
             .OrderBy(x => x.Date).Select(x => x.Date).ToListAsync();
         var occupied = requests.Where(x => x.Status is LeaveStatus.Pending or LeaveStatus.Approved)
@@ -69,8 +70,8 @@ public sealed class LeaveService(IskurDbContext db)
             return "İzin tarihi gelecekte ve aktif katılım dönemi içinde olmalıdır.";
         if (!await db.PlannedWorkDays.AnyAsync(x => x.Date == date
             && x.MonthlyWorkPlan.ProgramParticipationId == participation.Id
-            && x.MonthlyWorkPlan.Status == MonthlyPlanStatus.Approved))
-            return "Yalnızca onaylı plandaki çalışma günü için izin istenebilir (demo varsayımı).";
+            && x.MonthlyWorkPlan.Status == MonthlyPlanStatus.Approved && x.DayPart == "Full"))
+            return "Yalnızca onaylı plandaki tam çalışma günü için izin istenebilir (demo varsayımı).";
         if (await db.LeaveRequests.AnyAsync(x => x.ProgramParticipationId == participation.Id && x.Date == date
             && (x.Status == LeaveStatus.Pending || x.Status == LeaveStatus.Approved)))
             return "Bu gün için zaten açık veya onaylı bir izin talebi var.";

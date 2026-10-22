@@ -135,7 +135,7 @@
     "13:2"
   ],
   "step": "leave-workflow-local-ui-ready-figma-sync-pending-rate-limit",
-  "lastSyncAttempt": "2026-10-22: After implementing Student/Leaves, Coordinator/Leaves and shared sidebar leave links, Figma get_metadata for the target file returned Starter-plan MCP tool-call limit. No leave UI changes were made in Figma. Earlier Schedule 56:597 and Rules 76:555 sync remains as recorded; Dashboard 16:790 readback still pending.",
+  "lastSyncAttempt": "2026-10-22: After tightening leave requests to full planned days and changing the validation copy, Figma get_metadata again returned the Starter-plan MCP tool-call limit. No leave UI changes were made in Figma. Student/Leaves, Coordinator/Leaves and sidebar links from the earlier leave workflow remain pending. Earlier Schedule 56:597 and Rules 76:555 sync remains as recorded; Dashboard 16:790 readback still pending.",
   "navigationComponentSetId": "19:597",
   "monthlyPlanPanelId": "74:551",
   "monthlyPlanReviewPanelId": "74:567",
@@ -152,6 +152,7 @@
   "temporaryCaptureScriptRemoved": true,
   "pending": [
     "create-separate-editable-student-leaves-and-coordinator-leaves-frames-on-active-screens-page-after-figma-limit-resets",
+    "sync-student-leaves-full-day-only-validation-copy-after-figma-limit-resets",
     "sync-new-leave-links-in-all-existing-shared-student-and-faculty-sidebar-designs-without-duplicating-frames",
     "verify-dashboard-16:790-provisional-rule-text-render-after-figma-limit-resets",
     "grid-child-centering",
