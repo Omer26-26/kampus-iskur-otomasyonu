@@ -5,7 +5,7 @@
     var selected=Model.SelectedView;
     var screen=ProgramWorkspace.Screens[selected];
     ViewData["Title"]=screen.Title;
-    var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","ADVISOR"=>"Danışman öğretim elemanı","HEAD"=>"Bölüm başkanı","FACULTY"=>"Fakülte sekreterliği / Dekanlık",_=>"Sistem yöneticisi"};
+    var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","ADVISOR"=>"Danışman öğretim elemanı","HEAD"=>"Bölüm başkanı","FACULTY"=>string.IsNullOrEmpty(Model.StaffTitle)?"Fakülte yetkilisi":Model.StaffTitle,_=>"Sistem yöneticisi"};
     var recordViews=new[]{"registration","plan","leave","attendance","tasks"};
     var descriptions=System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.ToDictionary(x=>x.Key,x=>new{x.Value.Title,x.Value.Description}));
 }
@@ -23,11 +23,27 @@
     <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Danışman ve atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
         <partial name="Workspace/_QrCreate" model="Model"/>
+        <partial name="Workspace/_CampusLocations" model="Model"/>
         @if(Model.Role=="STUDENT"){
-            <div class="product-panel"><div class="product-panel-heading"><h2>QR ile devam doğrula</h2><p>Telefon kameranızla QR bağlantısını açabilir veya kodu aşağıya yapıştırabilirsiniz.</p></div>
-            <form asp-action="Scan" method="post"><label for="scan-token">QR içeriği<input name="token" id="scan-token" class="form-control" required maxlength="200" autocomplete="off"/></label><button class="btn btn-primary">Devamı doğrula</button></form>
-            <p class="product-help">Bugünün onaylı çalışma planı ve uygun saat dilimi gerekir. Aynı gün için tekrar devam kaydı oluşturulmaz.</p></div>
+            var mapping = Model.FacultyCampuses.FirstOrDefault(f => f.Faculty == Model.AccountProfile?.Faculty);
+            var campus = Model.Campuses.FirstOrDefault(c => c.Id == mapping?.CampusId);
+            var locationConfigured = campus != null && IskurOtomasyonu.Services.CampusLocation.Configured(campus);
+            <div class="product-panel"><div class="product-panel-heading"><h2>İŞKUR yoklaması</h2><p>Fakültenize asılan sabit İŞKUR QR'ını telefonunuzla okutunuz.</p></div>
+            @if(!locationConfigured){<p class="alert alert-warning" role="status">Fakültenizin/MYO'nuzun yerleşke alanı henüz tanımlanmadı veya pasif. Yetkili birimle iletişime geçiniz.</p>}
+            @if(campus!=null){<p>İzin verilen alan: <strong>@campus.Name</strong>. @(campus.IsMainCampus ? "Ana kampüsün tanımlı sınırları içinde okutabilirsiniz." : "Yalnız kendi okulunuzun tanımlı yerleşkesinde okutabilirsiniz.")</p>}
+            <form asp-action="StaticScan" method="post" data-static-qr data-location-required="true">
+            <input name="payload" type="hidden" data-qr-payload/>
+            <button type="button" class="btn btn-primary" data-qr-start disabled="@(!locationConfigured)">QR okut</button>
+            <button type="button" class="btn btn-outline-secondary" data-qr-stop hidden>Kamerayı kapat</button>
+            <div data-qr-camera hidden class="mt-3"><video data-qr-video playsinline muted aria-label="Fakülte QR'ını kameraya gösteriniz" style="width:100%;max-width:480px;border-radius:12px"></video></div>
+            <p data-qr-camera-status role="status" aria-live="polite" class="mt-2"></p>
+            <p data-location-status role="status" aria-live="polite"></p>
+            <p class="product-help">Kamera ve konum izni gerekir. QR okunduğunda konumunuz kontrol edilir; görüntüler ve konum koordinatlarınız kaydedilmez.</p>
+            <noscript>QR okutmak için tarayıcınızda JavaScript açık olmalıdır.</noscript>
+            </form>
+            <p class="product-help">Girişte ve çıkışta aynı QR'ı okutunuz. Sistem saat aralığına göre işlemi belirler. İki okutma tamamlandığında gün var sayılır.</p></div>
         }
+        <partial name="Workspace/_AttendanceAudit" model="Model"/>
     </section>
     <section data-workspace-section="reports" hidden="@(selected!="reports")" aria-label="Rapor filtreleri ve gerçek kayıtlar"><partial name="Workspace/_Reports" model="Model"/></section>
     @if(manager){<section data-workspace-section="management" hidden="@(selected!="management")" aria-label="Program yönetimi"><partial name="Workspace/_Management" model="Model"/><partial name="Workspace/_System" model="Model"/></section>}
@@ -39,4 +55,4 @@
         <partial name="Workspace/_Participations" model="Model"/>
     </section>
 </div>
-@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script>}
+@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script><script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script><script src="~/js/attendance-scanner.js" asp-append-version="true"></script>}

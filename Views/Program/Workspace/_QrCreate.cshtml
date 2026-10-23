@@ -1,4 +1,12 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Services
 @{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
-@if(manager){<details class="card p-3 mb-3"><summary>Dinamik QR oturumu</summary><form asp-action="CreateWindow" method="post"><label>Başlangıç (Türkiye saati)<input type="datetime-local" name="start" required class="form-control"/></label><label>Bitiş<input type="datetime-local" name="end" required class="form-control"/></label><button class="btn btn-primary">QR ekranını aç</button></form></details>}
+@if(manager){
+    var hours=Model.EffectiveQrSchedule;
+    <section class="card p-3 mb-3" aria-labelledby="daily-qr-heading">
+        <h2 id="daily-qr-heading" class="h5">Giriş ve çıkış saatleri</h2>
+        <p>Öğrenciler, hesaplarındaki QR okut alanından yoklamalarını tamamlar. Giriş ve çıkış için geçerli saatleri aşağıdaki ayarlardan belirleyebilirsiniz.</p>
+        <p class="product-help mt-3">Bugün: @Model.QrToday.ToString("dd.MM.yyyy") · Giriş @hours.EntryTime.ToString("HH:mm"), çıkış @hours.ExitTime.ToString("HH:mm") · Her saatten itibaren @hours.WindowMinutes dakika. Saat değişiklikleri için aşağıdaki ayarları kullanınız.</p>
+    </section>
+    <partial name="Workspace/_QrScheduleSettings" model="Model"/>
+}

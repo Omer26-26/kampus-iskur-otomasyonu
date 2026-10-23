@@ -15,12 +15,20 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
 {
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+        if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var legacyAction)&&new[]{nameof(CreateWindow),nameof(CreateAttendanceWindows),nameof(StartDailyQr),nameof(Qr),nameof(Token),nameof(Scan)}.Contains(legacyAction)){
+            context.Result=StatusCode(410,"Dinamik QR akışı kaldırıldı. Devam takibindeki QR okut düğmesini ve fakültenin sabit QR'ını kullanınız.");return;
+        }
         if (!await access.Load(HttpContext.Session)) { context.Result = HttpMethods.IsGet(Request.Method) ? RedirectToAction("Index","Iskur",new { tab="login",redirect=Request.Path+Request.QueryString }) : StatusCode(401); return; }
-        if(!ModelState.IsValid){context.Result=BadRequest("İstek alanlarının biçimi geçersiz.");return;}
+        if(!ModelState.IsValid){
+            if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var actionName)&&actionName==nameof(StaticScan)){
+                Audit("QR reddi","Geçersiz form","Konum veya diğer istek alanlarının biçimi geçersiz.");await db.SaveChangesAsync();
+            }
+            context.Result=BadRequest("İstek alanlarının biçimi geçersiz.");return;
+        }
         await next();
     }
     private IQueryable<Participation> Scoped => access.Scope(db.Participations.Include(p => p.Student));
-    private void Audit(string action, object record, string detail = "") => db.Audits.Add(new() { Actor = access.ActorId.ToString(), Action = action, Record = record.ToString() ?? "", Detail = detail });
+    private void Audit(string action, object record, string detail = "", string? faculty = null) => db.Audits.Add(new() { At = clock.GetUtcNow().UtcDateTime, Actor = access.ActorId.ToString(), Faculty = faculty ?? (access.Role == "SUPER" ? null : access.Faculty), RequestId = HttpContext.TraceIdentifier, Action = action, Record = record.ToString() ?? "", Detail = detail });
     private async Task<ProgramPolicy> Policy() => await db.Policies.SingleOrDefaultAsync(p => p.Id == 1) ?? new();
     private IActionResult Done(string message)
     {
@@ -43,7 +51,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Catalog(string kind,string faculty,string name,bool active)
     {
-        if(!access.Manager||(access.Role!="SUPER"&&faculty!=access.Faculty)||!Text(faculty,200)||!Text(name,150))return StatusCode(403);
+        if(!access.Manager||(access.Role!="SUPER"&&faculty!=access.Faculty)||!Text(faculty,200)||!FacultyConstants.Faculties.Contains(faculty)||!Text(name,150))return StatusCode(403);
         if(kind=="department"){var item=await DepartmentFor(faculty,name);item.Active=active;}
         else if(kind=="unit"){var item=await UnitFor(faculty,name);item.Active=active;}
         else return BadRequest();
@@ -86,14 +94,18 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> SaveStaff(string username,string fullName,string role,string faculty,string? department,string? password,bool active=true)
     {
         if(access.Role!="SUPER") return StatusCode(403);
+        var title=role switch{"DEAN"=>"Dekan","SECRETARY"=>"Fakülte sekreteri",_=>""};
+        if(title!="")role="FACULTY";
         if(role is not ("SUPER" or "FACULTY" or "HEAD" or "ADVISOR") || !Text(username,150) || !Text(fullName,200) || !FacultyConstants.Faculties.Contains(faculty) || role is "HEAD" or "ADVISOR" && !Text(department,150)) return BadRequest();
-        username=username.Trim().ToLowerInvariant();if(!username.Contains('@'))username+="@selcuk.edu.tr";
+        var normalizedUsername=AccountConventions.NormalizeStaffUsername(username);if(normalizedUsername==null)return BadRequest("Kullanıcı adı isim_soyisim@selcuk.edu.tr biçiminde olmalıdır.");username=normalizedUsername;
         var staff=await accounts.Staff.SingleOrDefaultAsync(s=>s.Username==username);
         if(staff?.Id==access.ActorId && (!active || role!="SUPER")) return BadRequest("Kendi yönetici erişiminizi kapatamazsınız.");
-        if(staff==null){if(password==null||password.Length<12)return BadRequest("Yeni personel parolası en az 12 karakter olmalıdır.");staff=new(){Id=Guid.NewGuid(),Username=username};accounts.Staff.Add(staff);}
-        if(!string.IsNullOrEmpty(password)){if(password.Length<12||password.Length>200)return BadRequest();var salt=RandomNumberGenerator.GetBytes(16);staff.PasswordSalt=Convert.ToBase64String(salt);staff.PasswordHash=Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password,salt,100_000,HashAlgorithmName.SHA256,32));}
-        staff.FullName=fullName;staff.Role=role;staff.Faculty=faculty;staff.Department=department??"";staff.IsActive=active;
-        await accounts.SaveChangesAsync();Audit("Personel yetkisi güncelleme",staff.Id);await db.SaveChangesAsync();return Done("Personel yetkileri güncellendi.");
+        if(staff==null&&!AccountConventions.ValidStaffPassword(password))return BadRequest("Yeni personel parolası tam 6 küçük harften oluşmalıdır.");
+        if(!string.IsNullOrEmpty(password)&&!AccountConventions.ValidStaffPassword(password))return BadRequest("Personel parolası tam 6 küçük harften oluşmalıdır.");
+        if(staff==null){staff=new(){Id=Guid.NewGuid(),Username=username};accounts.Staff.Add(staff);}
+        if(!string.IsNullOrEmpty(password)){var salt=RandomNumberGenerator.GetBytes(16);staff.PasswordSalt=Convert.ToBase64String(salt);staff.PasswordHash=Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password,salt,100_000,HashAlgorithmName.SHA256,32));}
+        staff.FullName=fullName;staff.Role=role;staff.Title=title!=""?title:role=="FACULTY"?staff.Title:"";staff.Faculty=faculty;staff.Department=department??"";staff.IsActive=active;
+        await accounts.SaveChangesAsync();Audit("Personel yetkisi güncelleme",staff.Id,JsonSerializer.Serialize(new{staff.Username,staff.Role,staff.Title,staff.Faculty,staff.IsActive}));await db.SaveChangesAsync();return Done("Personel yetkileri güncellendi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -112,8 +124,10 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(Request.Query["view"]=="management"&&!access.Manager)return StatusCode(403);
         ViewBag.Staff=await accounts.Staff.Where(s=>s.IsActive&&(access.Role=="SUPER"||s.Faculty==access.Faculty)&&(access.Role!="HEAD"||s.Department==access.Department)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync();
         var q = Scoped;
+        ViewBag.FilterDepartments=await Scoped.Select(p=>p.Student.Department).Distinct().OrderBy(d=>d).ToListAsync();
+        ViewBag.FilterStudents=await Scoped.Select(p=>new StudentFilterOption(p.StudentId,p.Student.Name,p.Student.StudentNo)).Distinct().ToListAsync();
         if (student != null) q = q.Where(p => p.StudentId == student);
-        if (department != null) q = q.Where(p => p.Student.Department == department);
+        if (!string.IsNullOrWhiteSpace(department)) { var selectedDepartment=department.Trim(); q = q.Where(p => p.Student.Department == selectedDepartment); }
         if (advisor != null) q = q.Where(p => p.AdvisorId == advisor);
         if (active != null) q = q.Where(p => p.Student.Active == active);
         if(completed!=null)q=q.Where(p=>db.Tasks.Any(t=>t.ParticipationId==p.Id&&t.Completed==completed));
@@ -125,7 +139,14 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var plans = await db.Plans.Include(p => p.Days).Include(p=>p.Exclusions).Where(p => ids.Contains(p.ParticipationId) && p.Year == y && p.Month == m).AsNoTracking().ToListAsync();
         var tasks = db.Tasks.Include(t => t.Evaluations).Where(t => ids.Contains(t.ParticipationId));
         if (completed != null) tasks = tasks.Where(t => t.Completed == completed);
-        var result = new ProgramDashboard { SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, Year = y, Month = m, Students = people, Plans = plans,
+        var assignedUnitIds = people.Where(p => p.UnitId != null).Select(p => p.UnitId!.Value).ToList();
+        var units = await db.Units.Where(u => access.Role == "SUPER" || access.Manager && u.Faculty == access.Faculty || !access.Manager && assignedUnitIds.Contains(u.Id)).AsNoTracking().OrderBy(u => u.Name).ToListAsync();
+        var qrScope=access.Role=="SUPER"?"ALL":access.Faculty;
+        var qrSchedules=access.Manager?await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==qrScope||s.Scope=="ALL").ToListAsync():[];
+        var result = new ProgramDashboard { QrToday=today, EffectiveQrSchedule=QrScheduleRules.Resolve(qrSchedules,qrScope,today), DefaultQrSchedule=QrScheduleRules.Resolve(qrSchedules.Where(s=>s.DayKey=="default"),qrScope,today), QrDayOverrides=qrSchedules.Where(s=>s.Scope==qrScope&&s.DayKey!="default").OrderBy(s=>s.DayKey).ToList(), WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans,
+            Campuses = await db.Campuses.AsNoTracking().Where(c => db.FacultyCampuses.Any(f => f.CampusId == c.Id && (access.Role == "SUPER" || f.Faculty == access.Faculty))).OrderBy(c => c.Name).ToListAsync(),
+            FacultyCampuses = await db.FacultyCampuses.AsNoTracking().Where(f => access.Role == "SUPER" || f.Faculty == access.Faculty).OrderBy(f => f.Faculty).ToListAsync(),
+            AttendanceAudits = access.Manager ? await db.Audits.AsNoTracking().Where(a => (access.Role == "SUPER" || a.Faculty == access.Faculty) && (a.Action.StartsWith("QR ") || a.Action.StartsWith("Devam ") || a.Action.StartsWith("Yerleşke "))).OrderByDescending(a => a.Id).Take(100).ToListAsync() : [],
             Assignments=await db.Assignments.Where(a=>ids.Contains(a.ParticipationId)).AsNoTracking().ToListAsync(),
             AccountProfile=access.Role=="STUDENT"?await db.Students.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==access.ProgramStudentId):null,
             AwaitingParticipation=access.Manager?await db.Students.AsNoTracking().Where(s=>(access.Role=="SUPER"||s.Faculty==access.Faculty)&&!db.Participations.Any(p=>p.StudentId==s.Id)).ToListAsync():[],
@@ -294,13 +315,112 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateWindow(string start, string end)
+    public async Task<IActionResult> StaticScan(string payload, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy=null, long? capturedAt=null)
+    {
+        if(access.Role!="STUDENT")return StatusCode(403);
+        async Task<IActionResult> Reject(string reason){Audit("QR reddi","Sabit fakülte QR",reason);await db.SaveChangesAsync();return BadRequest(reason);}
+        if(!StaticQrRules.TryParse(payload,out var posterId))return await Reject("Bu kod sisteme ait bir fakülte QR'ı değil.");
+        var mapping=await db.FacultyCampuses.AsNoTracking().SingleOrDefaultAsync(f=>f.PosterId==posterId);
+        if(mapping==null||!FacultyConstants.Faculties.Contains(mapping.Faculty))return await Reject("Fakülte QR'ı geçersiz veya kullanım dışı.");
+        var ownFaculty=await db.Students.Where(s=>s.Id==access.ProgramStudentId).Select(s=>s.Faculty).SingleOrDefaultAsync();
+        if(ownFaculty!=mapping.Faculty)return await Reject("Kendi fakültenizin İŞKUR QR'ını okutunuz.");
+        var now=clock.GetUtcNow();var today=ProgramRules.Today(now);
+        var entryId=StaticQrRules.WindowId(posterId,today,"Entry");var exitId=StaticQrRules.WindowId(posterId,today,"Exit");
+        var windows=await db.Windows.Where(w=>w.Id==entryId||w.Id==exitId).ToListAsync();
+        if(windows.Count==0){
+            var schedules=await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==mapping.Faculty||s.Scope=="ALL").ToListAsync();
+            var schedule=QrScheduleRules.Resolve(schedules,mapping.Faculty,today);
+            if(!QrScheduleRules.Valid(schedule.EntryTime,schedule.ExitTime,schedule.WindowMinutes))return await Reject("Fakültenizin QR saat ayarı geçersiz. Yetkiliye bildiriniz.");
+            var ranges=StaticQrRules.Ranges(schedule,today);
+            if(!(now>=ranges.EntryStart&&now<ranges.EntryEnd||now>=ranges.ExitStart&&now<ranges.ExitEnd))
+                return await Reject($"Şu an yoklama saati değil. Giriş {ranges.EntryStart:HH:mm}–{ranges.EntryEnd:HH:mm}, çıkış {ranges.ExitStart:HH:mm}–{ranges.ExitEnd:HH:mm} (Türkiye saati).");
+            var group=StaticQrRules.GroupId(posterId,today);
+            QrWindow Window(Guid id,string operation,DateTimeOffset start,DateTimeOffset end)=>new(){Id=id,GroupId=group,Operation=operation,CreatedBy=Guid.Empty,Faculty=mapping.Faculty,Start=start,End=end,Secret=Convert.ToHexString(RandomNumberGenerator.GetBytes(32))};
+            windows=[Window(entryId,"Entry",ranges.EntryStart,ranges.EntryEnd),Window(exitId,"Exit",ranges.ExitStart,ranges.ExitEnd)];
+            db.Windows.AddRange(windows);Audit("QR sabit günlük aralıklar",group,JsonSerializer.Serialize(new{PosterId=posterId,Faculty=mapping.Faculty,Date=today,Entry=ranges.EntryStart,EntryEnd=ranges.EntryEnd,Exit=ranges.ExitStart,ExitEnd=ranges.ExitEnd}),mapping.Faculty);
+            try{await db.SaveChangesAsync();}catch(DbUpdateException){
+                db.ChangeTracker.Clear();windows=await db.Windows.Where(w=>w.Id==entryId||w.Id==exitId).ToListAsync();
+                if(windows.Count!=2)return Conflict("Eşzamanlı yoklama işlemi var. QR'ı yeniden okutunuz.");
+            }
+        }
+        if(windows.Count!=2)return await Reject("Günün yoklama aralıkları eksik. Yetkiliye bildiriniz.");
+        var window=windows.SingleOrDefault(w=>now>=w.Start&&now<w.End);
+        if(window==null)return await Reject("Şu an fakültenizin giriş veya çıkış okutma aralığında değilsiniz.");
+        if(windows.Any(w=>w.Faculty!=mapping.Faculty))return await Reject("QR kapsamı uyuşmuyor. Yetkiliye bildiriniz.");
+        return await Scan(ProgramRules.Token(window,now),latitude,longitude,accuracy,capturedAt);
+    }
+    [HttpGet]
+    public IActionResult StaticPoster(Guid id)
+    {
+        if(!access.Manager)return StatusCode(403);
+        return RedirectToAction(nameof(Index),new{view="attendance"});
+    }
+    [HttpGet]
+    public IActionResult StaticPosterSvg(Guid id) => StatusCode(403);
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveQrSchedule(TimeOnly entryTime, TimeOnly exitTime, int windowMinutes, DateOnly? date=null)
+    {
+        if(!access.Manager)return StatusCode(403);
+        if(!QrScheduleRules.Valid(entryTime,exitTime,windowMinutes))return BadRequest("Giriş ve çıkış saatleri sıralı olmalı; okutma süresi 1–120 dakika olmalı ve aralıklar çakışmamalıdır.");
+        if(date!=null&&date<ProgramRules.Today(clock.GetUtcNow()))return BadRequest("Geçmiş bir günün saat ayarı değiştirilemez.");
+        var scope=access.Role=="SUPER"?"ALL":access.Faculty;var key=date?.ToString("yyyy-MM-dd")??"default";
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var row=await db.QrSchedules.SingleOrDefaultAsync(s=>s.Scope==scope&&s.DayKey==key);
+        var previous=row==null?null:new{row.EntryTime,row.ExitTime,row.WindowMinutes};
+        if(row==null){row=new(){Scope=scope,DayKey=key};db.QrSchedules.Add(row);}
+        row.EntryTime=entryTime;row.ExitTime=exitTime;row.WindowMinutes=windowMinutes;
+        Audit("QR saat ayarı",row.Id,JsonSerializer.Serialize(new{Scope=scope,Day=key,Previous=previous,entryTime,exitTime,windowMinutes}));
+        await db.SaveChangesAsync();await tx.CommitAsync();return Done(date==null?"Tüm günler için varsayılan QR saatleri kaydedildi. Açılmış QR oturumları değişmedi.":"Seçilen güne özel QR saatleri kaydedildi. Açılmış QR oturumları değişmedi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteQrDayOverride(DateOnly date)
+    {
+        if(!access.Manager)return StatusCode(403);
+        var scope=access.Role=="SUPER"?"ALL":access.Faculty;var key=date.ToString("yyyy-MM-dd");
+        var row=await db.QrSchedules.SingleOrDefaultAsync(s=>s.Scope==scope&&s.DayKey==key);
+        if(row==null)return NotFound();
+        Audit("QR gün ayarı kaldırıldı",row.Id,JsonSerializer.Serialize(new{row.Scope,row.DayKey,row.EntryTime,row.ExitTime,row.WindowMinutes}));
+        db.QrSchedules.Remove(row);await db.SaveChangesAsync();return Done("Güne özel ayar kaldırıldı; varsayılan saatler kullanılacak. Açılmış oturumlar değişmedi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartDailyQr(TimeOnly entryTime, TimeOnly exitTime)
+    {
+        if(!access.Manager)return StatusCode(403);
+        var today=ProgramRules.Today(clock.GetUtcNow());var scope=access.Role=="SUPER"?"ALL":access.Faculty;
+        var settings=await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==scope||s.Scope=="ALL").ToListAsync();
+        var rule=QrScheduleRules.Resolve(settings,scope,today);
+        if(!QrScheduleRules.Valid(entryTime,exitTime,rule.WindowMinutes))return BadRequest("Çıkış saati girişten sonra olmalı; okutma aralıkları çakışmamalıdır.");
+        DateTimeOffset At(TimeOnly time)=>new(today.ToDateTime(time),TimeSpan.FromHours(3));
+        var starts=At(entryTime);var ends=starts.AddMinutes(rule.WindowMinutes);var exitStarts=At(exitTime);var exitEnds=exitStarts.AddMinutes(rule.WindowMinutes);
+        if(exitEnds<=clock.GetUtcNow())return BadRequest("Bugünün çıkış okutma süresi sona erdi. Saatleri kontrol ediniz.");
+        var existing=await db.Windows.AsNoTracking().FirstOrDefaultAsync(w=>w.Faculty==scope&&w.Operation=="Entry"&&w.Start==starts&&w.End==ends&&w.GroupId!=null&&db.Windows.Any(x=>x.GroupId==w.GroupId&&x.Operation=="Exit"&&x.Start==exitStarts&&x.End==exitEnds));
+        if(existing!=null){Audit("QR günlük ekran açıldı",existing.Id,"Aynı saatlerdeki mevcut giriş/çıkış oturumu kullanıldı.");await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=existing.Id});}
+        string Stamp(TimeOnly time)=>today.ToString("yyyy-MM-dd")+"T"+time.ToString("HH:mm");
+        return await CreateAttendanceWindows(Stamp(entryTime),Stamp(entryTime.AddMinutes(rule.WindowMinutes)),Stamp(exitTime),Stamp(exitTime.AddMinutes(rule.WindowMinutes)));
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateWindow(string start, string end, string operation = "Entry")
     {
         if(!DateTime.TryParseExact(start,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var localStart)||!DateTime.TryParseExact(end,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var localEnd))return BadRequest("Türkiye saatiyle geçerli aralık giriniz.");
         var starts=new DateTimeOffset(DateTime.SpecifyKind(localStart,DateTimeKind.Unspecified),TimeSpan.FromHours(3));var ends=new DateTimeOffset(DateTime.SpecifyKind(localEnd,DateTimeKind.Unspecified),TimeSpan.FromHours(3));
-        if (!access.Manager || ends <= starts || ends-starts > TimeSpan.FromHours(12) || ends <= clock.GetUtcNow()) return BadRequest();
-        var w = new QrWindow { CreatedBy = access.ActorId, Faculty = access.Role == "SUPER" ? "ALL" : access.Faculty, Start = starts, End = ends, Secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
-        db.Windows.Add(w); Audit("QR oturumu",w.Id); await db.SaveChangesAsync(); return RedirectToAction(nameof(Qr),new { id = w.Id });
+        if (!access.Manager || operation is not ("Entry" or "Exit") || ends <= starts || ends-starts > TimeSpan.FromHours(12) || ends <= clock.GetUtcNow() || ProgramRules.Today(starts) != ProgramRules.Today(ends.AddTicks(-1))) return BadRequest();
+        var w = new QrWindow { Operation = operation, CreatedBy = access.ActorId, Faculty = access.Role == "SUPER" ? "ALL" : access.Faculty, Start = starts, End = ends, Secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
+        db.Windows.Add(w); Audit("QR oturumu",w.Id,JsonSerializer.Serialize(new { w.Operation, w.Faculty, w.Start, w.End })); await db.SaveChangesAsync(); return RedirectToAction(nameof(Qr),new { id = w.Id });
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateAttendanceWindows(string entryStart, string entryEnd, string exitStart, string exitEnd)
+    {
+        if (!access.Manager) return StatusCode(403);
+        DateTimeOffset? Parse(string value) => DateTime.TryParseExact(value,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var parsed) ? new DateTimeOffset(DateTime.SpecifyKind(parsed,DateTimeKind.Unspecified),TimeSpan.FromHours(3)) : null;
+        var a=Parse(entryStart);var b=Parse(entryEnd);var c=Parse(exitStart);var d=Parse(exitEnd);
+        if(a==null||b==null||c==null||d==null||a>=b||b>c||c>=d||d<=clock.GetUtcNow()||b-a>TimeSpan.FromHours(12)||d-c>TimeSpan.FromHours(12)||ProgramRules.Today(a.Value)!=ProgramRules.Today(d.Value.AddTicks(-1)))
+            return BadRequest("Aynı çalışma günü için sıralı ve çakışmayan giriş/çıkış aralıkları giriniz. Bitiş saatleri aralığa dahil değildir.");
+        var group=Guid.NewGuid();
+        QrWindow Window(string operation,DateTimeOffset start,DateTimeOffset end) => new() { GroupId=group,Operation=operation,CreatedBy=access.ActorId,Faculty=access.Role=="SUPER"?"ALL":access.Faculty,Start=start,End=end,Secret=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
+        var entry=Window("Entry",a.Value,b.Value);var exit=Window("Exit",c.Value,d.Value);
+        db.Windows.AddRange(entry,exit);
+        Audit("QR giriş/çıkış aralıkları",group,JsonSerializer.Serialize(new { entry.Faculty,Entry=new{entry.Id,entry.Start,entry.End},Exit=new{exit.Id,exit.Start,exit.End} }));
+        await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=entry.Id});
     }
     [HttpGet]
     public async Task<IActionResult> Qr(Guid id)
@@ -308,7 +428,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (!access.Manager) return StatusCode(403);
         var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
         if (w == null) return StatusCode(403);
-        ViewBag.WindowId = id; return View();
+        ViewBag.WindowId = id; ViewBag.Window = w;
+        ViewBag.PairedWindows = w.GroupId == null ? new List<QrWindow>() : await db.Windows.AsNoTracking().Where(x => x.GroupId == w.GroupId && (access.Role == "SUPER" || x.Faculty == access.Faculty)).OrderBy(x => x.Start).ToListAsync();
+        return View();
     }
     [HttpGet]
     public async Task<IActionResult> Token(Guid id)
@@ -318,40 +440,130 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (w == null) return StatusCode(403); var now = clock.GetUtcNow();
         if (now < w.Start || now >= w.End) return BadRequest("QR zaman aralığı kapalı.");
         var token = ProgramRules.Token(w,now);
-        var url = Url.Action(nameof(Index),"Program",new { token },Request.Scheme)!;
+        var url = Url.Action(nameof(Index),"Program",new { token, view = "attendance" },Request.Scheme)!;
         using var generator = new QRCoder.QRCodeGenerator();
         using var data = generator.CreateQrCode(url,QRCoder.QRCodeGenerator.ECCLevel.Q);
         using var qr = new QRCoder.SvgQRCode(data);
         return Json(new { token, svg = qr.GetGraphic(6), expires = Math.Min(w.End.ToUnixTimeSeconds(), (now.ToUnixTimeSeconds()/30+1)*30) });
     }
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Scan(string token)
+    public async Task<IActionResult> Scan(string token, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy = null, long? capturedAt = null)
     {
-        if (access.Role != "STUDENT" || token == null || token.Length > 200 || !Guid.TryParseExact(token.Split('.')[0],"N",out var id)) return BadRequest();
+        if (access.Role != "STUDENT") return StatusCode(403);
+        if (token == null || token.Length > 200 || !Guid.TryParseExact(token.Split('.')[0],"N",out var id)) {
+            Audit("QR reddi","Geçersiz istek","QR içeriği eksik veya biçimi geçersiz.");await db.SaveChangesAsync();return BadRequest("QR içeriği geçersiz.");
+        }
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var w = await db.Windows.SingleOrDefaultAsync(w => w.Id == id); var now = clock.GetUtcNow();
-        if (w == null || !ProgramRules.ValidToken(w,token,now)) return BadRequest("QR geçersiz veya süresi dolmuş.");
+        async Task<IActionResult> Reject(string message, bool conflict=false) {
+            await tx.RollbackAsync();await tx.DisposeAsync();
+            Audit("QR reddi",id,JsonSerializer.Serialize(new{Reason=message,Operation=w?.Operation}));await db.SaveChangesAsync();
+            return conflict ? Conflict(message) : BadRequest(message);
+        }
+        if (w == null || !ProgramRules.ValidToken(w,token,now) || w.Operation is not ("Entry" or "Exit")) return await Reject("QR geçersiz veya süresi dolmuş.");
         var today = ProgramRules.Today(now);
         var days = await db.Days.Include(d => d.Plan).ThenInclude(p => p.Participation).ThenInclude(p => p.Student)
             .Where(d => d.Date == today && d.Plan.State == "Onaylandı" && Scoped.Select(p => p.Id).Contains(d.Plan.ParticipationId)).ToListAsync();
-        var day = days.SingleOrDefault(d => d.Plan.Participation.Student.Active && (w.Faculty == "ALL" || w.Faculty == d.Plan.Participation.Student.Faculty) && d.Date >= d.Plan.Participation.Start && (d.Plan.Participation.End == null || d.Date <= d.Plan.Participation.End));
-        if (day == null) return BadRequest("Bugün onaylı planınız veya uygun katılımınız yok.");
+        var eligibleDays = days.Where(d => d.Plan.Participation.Student.Active && (w.Faculty == "ALL" || w.Faculty == d.Plan.Participation.Student.Faculty) && d.Date >= d.Plan.Participation.Start && (d.Plan.Participation.End == null || d.Date <= d.Plan.Participation.End)).ToList();
+        if(eligibleDays.Count>1)return await Reject("Bugün için birden fazla uygun plan kaydı var. Yetkili birimle iletişime geçiniz.");
+        var day = eligibleDays.SingleOrDefault();
+        if (day == null) return await Reject("Bugün onaylı planınız veya uygun katılımınız yok.");
+        var mapping=await db.FacultyCampuses.Include(f=>f.Campus).SingleOrDefaultAsync(f=>f.Faculty==day.Plan.Participation.Student.Faculty);
+        if(mapping==null)return await Reject("Fakültenizin/MYO'nuzun yerleşke eşleştirmesi henüz tanımlanmadı.");
+        var campus=mapping.Campus;
+        var locationError=CampusLocation.Validate(campus,latitude,longitude,accuracy,capturedAt,now);
+        if(locationError!=null)return await Reject(locationError);
         var hour = now.ToOffset(TimeSpan.FromHours(3)).Hour;
-        if (day.Slot == "Öğleden önce" && hour >= 12 || day.Slot == "Öğleden sonra" && hour < 12) return BadRequest("Çalışma dilimi dışında.");
-        if (await db.Leaves.AnyAsync(l => l.ParticipationId == day.Plan.ParticipationId && l.State == "Onaylandı" && l.Start <= today && l.End >= today)) return Conflict("Onaylı izin var.");
-        if (await db.Attendance.AnyAsync(a => a.PlannedDayId == day.Id)) return Conflict("Bu günün devamı zaten kayıtlı.");
-        db.Attendance.Add(new() { PlannedDayId = day.Id, WindowId = id, At = now, Hours = day.Hours }); Audit("QR devam",day.Id);
-        try { await db.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict("Devam zaten kayıtlı veya veri bütünlüğü hatası."); }
-        return Done("Devam doğrulandı; planın saat karşılığı kaydedildi.");
+        if (w.Operation=="Entry" && (day.Slot == "Öğleden önce" && hour >= 12 || day.Slot == "Öğleden sonra" && hour < 12)) return await Reject("Çalışma dilimi dışında.");
+        if (await db.Leaves.AnyAsync(l => l.ParticipationId == day.Plan.ParticipationId && l.State == "Onaylandı" && l.Start <= today && l.End >= today)) return await Reject("Onaylı izin var.",true);
+        var row=await db.Attendance.SingleOrDefaultAsync(a=>a.PlannedDayId==day.Id);
+        if(w.Operation=="Entry") {
+            if(row!=null)return await Reject("Bu gün için giriş veya yetkili devam kararı zaten var.",true);
+            row=new(){PlannedDayId=day.Id,WindowId=id,At=now,Hours=0,State="Open",CampusId=campus.Id,Reason="QR girişi alındı; çıkış bekleniyor"};db.Attendance.Add(row);
+        } else {
+            if(row==null)return await Reject("Çıkıştan önce geçerli bir giriş kaydı gerekir.",true);
+            if(row.State!="Open"||row.CheckoutAt!=null)return await Reject("Çıkış zaten kaydedildi veya yetkili devam kararı var.",true);
+            if(now<=row.At)return await Reject("Çıkış zamanı girişten sonra olmalıdır.");
+            if(row.CampusId!=campus.Id)return await Reject("Girişten sonra yerleşke eşleştirmesi değişmiş. Yetkili düzeltmesi gerekir.",true);
+            var entryWindow=await db.Windows.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==row.WindowId);
+            if(w.GroupId!=null && entryWindow?.GroupId!=w.GroupId)return await Reject("Giriş kaydı bu giriş/çıkış oturumuna ait değil. Yetkili düzeltmesi gerekir.",true);
+            row.CheckoutAt=now;row.CheckoutWindowId=id;row.State="Complete";row.Hours=day.Hours;row.Reason="QR giriş ve çıkışı tamamlandı; plan günü var";
+        }
+        Audit(w.Operation=="Entry"?"QR giriş":"QR çıkış",day.Id,JsonSerializer.Serialize(new{AttendanceId=row.Id,WindowId=id,CampusId=campus.Id,campus.Name,campus.Revision,campus.BoundaryJson,campus.Latitude,campus.Longitude,campus.RadiusMeters,State=row.State,row.Hours,LocationResult="Accepted",AccuracyMeters=accuracy}));
+        try { await db.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) {
+            await tx.RollbackAsync();await tx.DisposeAsync();db.ChangeTracker.Clear();Audit("QR kayıt çakışması",day.Id,"Eşzamanlı veya mükerrer işlem; kayıt tamamlanmadı.");await db.SaveChangesAsync();return Conflict("Devam zaten kayıtlı veya veri bütünlüğü hatası.");
+        }
+        return Done(w.Operation=="Entry"?"Giriş kaydedildi. Günün var sayılması için çıkış QR'ını da okutunuz.":"Çıkış kaydedildi. Gününüz onaylı plan saatleriyle var olarak işlendi.");
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAttendance(Guid dayId, bool present, string reason)
+    {
+        if(!access.Manager)return StatusCode(403);
+        if(!Text(reason))return BadRequest("Var/yok kararı için gerekçe zorunludur.");
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var day=await db.Days.Include(d=>d.Plan).ThenInclude(p=>p.Participation).ThenInclude(p=>p.Student).SingleOrDefaultAsync(d=>d.Id==dayId&&Scoped.Select(p=>p.Id).Contains(d.Plan.ParticipationId));
+        if(day==null)return StatusCode(403);
+        if(day.Plan.State!="Onaylandı"||day.Date>ProgramRules.Today(clock.GetUtcNow()))return BadRequest("Yalnız bugünün ve geçmişin onaylı plan günleri değiştirilebilir.");
+        if(present && await db.Leaves.AnyAsync(l=>l.ParticipationId==day.Plan.ParticipationId&&l.State=="Onaylandı"&&l.Start<=day.Date&&l.End>=day.Date))return Conflict("Onaylı izinli güne var yazılamaz. Önce izin kaydı değerlendirilmelidir.");
+        var row=await db.Attendance.SingleOrDefaultAsync(a=>a.PlannedDayId==day.Id);
+        var previous=row==null?null:new{row.State,row.Hours,row.At,row.CheckoutAt,row.Reason};
+        if(row==null){row=new(){PlannedDayId=day.Id,At=clock.GetUtcNow()};db.Attendance.Add(row);}
+        row.State="Corrected";row.Hours=present?day.Hours:0;row.Reason=reason.Trim();row.CorrectedBy=access.ActorId;
+        Audit("Devam var/yok düzeltmesi",day.Id,JsonSerializer.Serialize(new{Previous=previous,Present=present,Hours=row.Hours,Reason=row.Reason,Faculty=day.Plan.Participation.Student.Faculty,day.Date}),day.Plan.Participation.Student.Faculty);
+        try{await db.SaveChangesAsync();await tx.CommitAsync();}catch(DbUpdateException){return Conflict("Eşzamanlı devam işlemi var. Sayfayı yenileyerek tekrar deneyiniz.");}
+        return Done(present?"Gün gerekçeli yetkili kararıyla var olarak kaydedildi.":"Gün gerekçeli yetkili kararıyla yok olarak kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CampusLocationSettings(Guid id, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double radiusMeters, string? boundaryJson, bool active, string reason)
+    {
+        if(!access.Manager)return StatusCode(403);
+        if(!Text(reason))return BadRequest("Yerleşke alanı değişikliği için gerekçe zorunludur.");
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var campus=await db.Campuses.SingleOrDefaultAsync(c=>c.Id==id);
+        if(campus==null)return NotFound();
+        var mappings=await db.FacultyCampuses.Where(f=>f.CampusId==id).ToListAsync();
+        if(!mappings.Any(f=>FacultyConstants.Faculties.Contains(f.Faculty)))return BadRequest("Bu yerleşke güncel fakülte kapsamı dışında; geçmiş kayıtlar için saklanıyor.");
+        if(access.Role!="SUPER"&&(campus.IsMainCampus||mappings.Count==0||mappings.Any(f=>f.Faculty!=access.Faculty)))return StatusCode(403);
+        var candidate=new AttendanceCampus{Active=true,Latitude=latitude,Longitude=longitude,RadiusMeters=radiusMeters,BoundaryJson=boundaryJson?.Trim()??""};
+        if(!CampusLocation.Configured(candidate))return BadRequest("Geçerli alan sınırı veya merkez ve 10–2000 metre yarıçap giriniz.");
+        var previous=new{campus.Latitude,campus.Longitude,campus.RadiusMeters,campus.BoundaryJson,campus.Active,campus.Revision};
+        campus.Latitude=latitude;campus.Longitude=longitude;campus.RadiusMeters=radiusMeters;campus.BoundaryJson=candidate.BoundaryJson;campus.Active=active;campus.Revision++;
+        Audit("Yerleşke alanı değişikliği",id,JsonSerializer.Serialize(new{Previous=previous,Current=new{campus.Latitude,campus.Longitude,campus.RadiusMeters,campus.BoundaryJson,campus.Active,campus.Revision},Reason=reason}),access.Role=="SUPER"?null:access.Faculty);
+        await db.SaveChangesAsync();await tx.CommitAsync();return Done("Yerleşke sınırı ve değişiklik geçmişi kaydedildi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AssignFacultyCampus(string faculty, Guid campusId, string reason)
+    {
+        if(access.Role!="SUPER")return StatusCode(403);
+        if(!Text(faculty,200)||!FacultyConstants.Faculties.Contains(faculty.Trim())||!Text(reason)||!await db.Campuses.AnyAsync(c=>c.Id==campusId&&c.Active))return BadRequest("Kapsamdaki 24 fakülteden birini, aktif yerleşkeyi ve gerekçeyi seçiniz.");
+        var mapping=await db.FacultyCampuses.SingleOrDefaultAsync(f=>f.Faculty==faculty.Trim());
+        var previous=mapping?.CampusId;
+        if(mapping==null){mapping=new(){Faculty=faculty.Trim(),PosterId=AttendanceCampusSeed.Id("poster:"+faculty.Trim())};db.FacultyCampuses.Add(mapping);}
+        mapping.CampusId=campusId;
+        Audit("Yerleşke okul eşleştirmesi",mapping.Faculty,JsonSerializer.Serialize(new{PreviousCampusId=previous,CampusId=campusId,Reason=reason}),mapping.Faculty);
+        await db.SaveChangesAsync();return Done("Fakülte/MYO yerleşke eşleştirmesi kaydedildi.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnitLocation(Guid id, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double latitude, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double longitude, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double radiusMeters)
+    {
+        if (!access.Manager) return StatusCode(403);
+        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id && (access.Role == "SUPER" || u.Faculty == access.Faculty));
+        if (unit == null) return StatusCode(403);
+        if (!new AttendanceLocation { Latitude = latitude, Longitude = longitude, RadiusMeters = radiusMeters }.Configured)
+            return BadRequest("Geçerli bina koordinatları ve 10–100 metre arasında bir sınır giriniz.");
+        Audit("Birim yoklama alanı", id, JsonSerializer.Serialize(new { Previous = new { unit.Latitude, unit.Longitude, unit.RadiusMeters }, Latitude = latitude, Longitude = longitude, RadiusMeters = radiusMeters }));
+        unit.Latitude = latitude; unit.Longitude = longitude; unit.RadiusMeters = radiusMeters;
+        await db.SaveChangesAsync(); return Done("Çalışma biriminin bina konumu ve yoklama sınırı kaydedildi.");
+    }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CorrectAttendance(Guid id, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal hours, string reason)
     {
         if (!access.Manager || !Text(reason)) return StatusCode(403);
         var row = await db.Attendance.Include(a => a.PlannedDay).SingleOrDefaultAsync(a => a.Id == id && Scoped.Select(p => p.Id).Contains(a.PlannedDay.Plan.ParticipationId));
         if (row == null) return StatusCode(403); if (hours < 0 || hours > row.PlannedDay.Hours) return BadRequest();
-        Audit("Devam düzeltmesi",id,$"{row.Hours} -> {hours}; {reason}"); row.Hours = hours; row.CorrectedBy = access.ActorId; row.Reason = reason;
+        Audit("Devam düzeltmesi",id,JsonSerializer.Serialize(new{PreviousHours=row.Hours,PreviousState=row.State,Hours=hours,Reason=reason})); row.State="Corrected";row.Hours = hours; row.CorrectedBy = access.ActorId; row.Reason = reason;
         await db.SaveChangesAsync(); return Done("Düzeltme gerekçe, kullanıcı ve zamanıyla kaydedildi.");
     }
 
@@ -425,19 +637,22 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var tasks=await db.Tasks.Where(t=>ids.Contains(t.ParticipationId)).AsNoTracking().ToListAsync();
         var rows=new List<string[]>();
         foreach(var plan in plans) {
-            var p=people.Single(p=>p.Id==plan.ParticipationId); var days=plan.Days; var done=attendanceRows.Where(a=>days.Any(d=>d.Id==a.PlannedDayId)).ToList();
+            var p=people.Single(p=>p.Id==plan.ParticipationId); var days=plan.Days; var done=attendanceRows.Where(a=>a.State!="Open"&&a.Hours>0&&days.Any(d=>d.Id==a.PlannedDayId)).ToList();
             var allowed=leaves.Where(l=>l.ParticipationId==p.Id&&l.State=="Onaylandı").ToList();
-            var absent=plan.State != "Onaylandı" ? 0 : days.Count(d=>d.Date<ProgramRules.Today(clock.GetUtcNow())&&!done.Any(a=>a.PlannedDayId==d.Id)&&!allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date));
+            var absent=plan.State != "Onaylandı" ? 0 : days.Count(d=>(d.Date<ProgramRules.Today(clock.GetUtcNow())||attendanceRows.Any(a=>a.PlannedDayId==d.Id&&a.State=="Corrected"&&a.Hours==0))&&!done.Any(a=>a.PlannedDayId==d.Id)&&!allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date));
             using var snapshot=JsonDocument.Parse(plan.ProfileSnapshot); string Snap(string key,string fallback)=>snapshot.RootElement.TryGetProperty(key,out var value)?value.ToString():fallback;
             var own=leaves.Where(l=>l.ParticipationId==p.Id).ToList(); var used=ProgramRules.Used(own); var pending=own.Where(l=>l.Type=="İzin"&&l.State=="Bekliyor").Sum(l=>l.Days);
             var warning=ProgramRules.Warning(used,pending,policy,absent);var total=done.Sum(a=>a.Hours);
             if(minHours!=null&&total<minHours||attendance=="Var"&&done.Count==0||attendance=="Yok"&&absent==0||risk&&warning=="")continue;
             rows.Add([access.Manager||access.Role=="STUDENT"?Snap("TcNo",p.Student.TcNo):"Gizli",Snap("Name",p.Student.Name),access.Manager||access.Role=="STUDENT"?Snap("Iban",p.Student.Iban):"Gizli",Snap("Department",p.Student.Department),Snap("Unit",p.Unit),$"{plan.Year}-{plan.Month:00}",string.Join(" ",days.OrderBy(d=>d.Date).Select(d=>$"{d.Date:dd}:{d.Slot}")),string.Join(" ",done.Select(a=>a.PlannedDay.Date.ToString("dd"))),total.ToString(System.Globalization.CultureInfo.InvariantCulture),days.Where(d=>allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date&&l.Type=="İzin")).Sum(d=>d.Slot=="Tam"?1m:.5m).ToString(),absent.ToString(),used.ToString(),pending.ToString(),(policy.LeaveDays-used).ToString(),warning,Snap("AdvisorId",p.AdvisorId?.ToString()??"Atanmadı"),tasks.Count(t=>t.ParticipationId==p.Id&&!t.Completed).ToString(),tasks.Count(t=>t.ParticipationId==p.Id&&t.Completed).ToString(),p.Student.Active?"Aktif":"Pasif",plan.State]);
+            var events=attendanceRows.Where(a=>days.Any(d=>d.Id==a.PlannedDayId)).OrderBy(a=>a.PlannedDay.Date).ToList();
+            rows[^1]=[..rows[^1],string.Join(" ",events.Where(a=>a.State=="Open").Select(a=>a.PlannedDay.Date.ToString("dd"))),
+                string.Join(" | ",events.Select(a=>$"{a.PlannedDay.Date:dd}: "+(a.WindowId==null?"Yetkili kaydı":$"Giriş {a.At.ToOffset(TimeSpan.FromHours(3)):HH:mm:ss}")+(a.CheckoutAt==null?"":$" Çıkış {a.CheckoutAt.Value.ToOffset(TimeSpan.FromHours(3)):HH:mm:ss}")+(a.State=="Open"?" (çıkış bekleniyor)":a.Hours>0?" (var)":" (yok)")))];
         }
         Audit(export?"CSV dışa aktarma":"Rapor görüntüleme","Program",$"{year}/{month}; {rows.Count} satır"); await db.SaveChangesAsync();
-        string[] headers=["T.C.","Ad soyad","IBAN","Bölüm","Birim","Ay/Yıl","Planlanan günler","Gerçekleşen günler","Saat","İzinli gün","Devamsızlık","Kullanılan izin","Bekleyen izin","Kalan izin","Uyarı","Danışman","Tamamlanmamış görev","Tamamlanan görev","Öğrenci durumu","Plan durumu"];
+        string[] headers=["T.C.","Ad soyad","IBAN","Bölüm","Birim","Ay/Yıl","Planlanan günler","Gerçekleşen günler","Saat","İzinli gün","Devamsızlık","Kullanılan izin","Bekleyen izin","Kalan izin","Uyarı","Danışman","Tamamlanmamış görev","Tamamlanan görev","Öğrenci durumu","Plan durumu","Çıkış bekleyen günler","Giriş/çıkış kayıtları (Türkiye saati)"];
         if(export) { var csv=string.Join(";",headers.Select(ProgramRules.Csv))+"\r\n"+string.Join("\r\n",rows.Select(r=>string.Join(";",r.Select(ProgramRules.Csv)))); return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),"text/csv; charset=utf-8","Iskur_rapor.csv"); }
-        ViewBag.Headers=headers; return View(rows);
+        ViewBag.PendingExitCount=attendanceRows.Count(a=>a.State=="Open");ViewBag.Headers=headers; return View(rows);
     }
 }
 

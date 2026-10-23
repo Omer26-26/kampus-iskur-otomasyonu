@@ -10,8 +10,8 @@ foreach($role in @('SUPER','FACULTY','HEAD','ADVISOR','STUDENT')){
         $token=[regex]::Match($html,'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value
         Test-Check ($response.StatusCode -eq 200 -and $token.Length -gt 0) "$role giriş formu ve antiforgery"
         $fields=[Collections.Generic.Dictionary[string,string]]::new();$fields['__RequestVerificationToken']=$token
-        if($role -eq 'STUDENT'){$fields['LoginModel.Email']='student@example.invalid';$fields['LoginModel.Password']='Synthetic-Web-Only-2026!';$path='/Iskur/Login'}
-        else{$fields['username']=$role.ToLowerInvariant()+'@example.invalid';$fields['password']='Synthetic-Web-Only-2026!';$path='/Login/Index'}
+        if($role -eq 'STUDENT'){$fields['LoginModel.Email']='student@example.invalid';$fields['LoginModel.Password']='123456';$path='/Iskur/Login'}
+        else{$fields['username']=$role.ToLowerInvariant()+'_test@selcuk.edu.tr';$fields['password']='abcdef';$path='/Login/Index'}
         $response=$client.PostAsync($path,[Net.Http.FormUrlEncodedContent]::new($fields)).GetAwaiter().GetResult()
         Test-Check ($response.StatusCode -eq 302) "$role oturum açma yanıtı"
         $response=$client.GetAsync('/Program?year=2026&month=10').GetAwaiter().GetResult();$html=$response.Content.ReadAsStringAsync().GetAwaiter().GetResult()

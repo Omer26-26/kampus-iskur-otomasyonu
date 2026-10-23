@@ -127,7 +127,18 @@ namespace IskurOtomasyonu.Controllers
                 return View("Index", model);
             }
 
+            if (!FacultyConstants.Faculties.Contains(reg.Faculty ?? ""))
+            {
+                model.ActiveTab = "register";
+                ViewBag.RegisterError = "Listede yer alan 24 fakülteden birini seçiniz.";
+                return View("Index", model);
+            }
+
             // Simple validation
+            if(!AccountConventions.TryParseStudentNumber(reg.StudentNo,out _)||!AccountConventions.ValidStudentPassword(reg.Password))
+            {
+                model.ActiveTab="register";ViewBag.RegisterError=AccountConventions.StudentNumberMessage+" Öğrenci parolası tam 6 rakamdan oluşmalıdır.";return View("Index",model);
+            }
             if (string.IsNullOrWhiteSpace(reg.TcNo) || reg.TcNo.Length != 11 ||
                 string.IsNullOrWhiteSpace(reg.FirstName) || string.IsNullOrWhiteSpace(reg.LastName) ||
                 string.IsNullOrWhiteSpace(reg.StudentNo) || string.IsNullOrWhiteSpace(reg.StudentEmail) ||

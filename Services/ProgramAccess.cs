@@ -6,6 +6,7 @@ namespace IskurOtomasyonu.Services;
 public class ProgramAccess(ApplicationDbContext accounts)
 {
     public string Role { get; private set; } = "";
+    public string Title { get; private set; } = "";
     public Guid ActorId { get; private set; }
     public string Faculty { get; private set; } = "";
     public string Department { get; private set; } = "";
@@ -19,14 +20,14 @@ public class ProgramAccess(ApplicationDbContext accounts)
         {
             var staff = await accounts.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.IsActive);
             if (staff == null || staff.Role is not ("SUPER" or "FACULTY" or "HEAD" or "ADVISOR")) return false;
-            Role = staff.Role; ActorId = id; Faculty = staff.Faculty; Department = staff.Department;
+            Role = staff.Role; Title = staff.Title; ActorId = id; Faculty = staff.Faculty; Department = staff.Department;
             return Role is "SUPER" or "FACULTY" || !string.IsNullOrWhiteSpace(Department);
         }
         if (!IskurController.IsStudentLoggedIn(session) || !Guid.TryParse(session.GetString(IskurController.StudentIdKey), out id)) return false;
         var student=await accounts.Students.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id);
         if(student==null)return false;
         ProgramStudentId=await accounts.AccountLinks.Where(l=>l.AccountId==id).Select(l=>(Guid?)l.ProgramStudentId).SingleOrDefaultAsync();
-        Role = "STUDENT"; ActorId = id; TcNo = student.TcNo; StudentNo = student.StudentNo;
+        Role = "STUDENT"; ActorId = id; TcNo = student.TcNo; StudentNo = student.StudentNo; Faculty = student.Faculty; Department = student.Department;
         return ProgramStudentId!=null;
     }
     public IQueryable<Participation> Scope(IQueryable<Participation> query) => Role switch

@@ -5,6 +5,8 @@ var backFilters=Context.Request.Query.Where(q=>new[]{"student","department","adv
 <a asp-action="Index" asp-all-route-data="backFilters" class="btn btn-outline-primary mb-3">← Çalışma alanına dön</a>
 <h1>Çalışma raporu</h1>
 <p>Filtreler ekran ve CSV için aynıdır. Saatler doğrulanmış devam kayıtlarından hesaplanır. Yıllık raporda her ay ayrı satırdır.</p>
+<p>Giriş ve çıkış tamamlandığında gün planlanan saat karşılığıyla var sayılır; geçen süre hesaplanmaz. Çıkış bekleyen kayıtlar gerçekleşen günlere dahil edilmez. Gerekçeli yetkili var/yok kararları geçerlidir.</p>
+@if(ViewBag.PendingExitCount is int pending && pending>0){<p class="alert alert-warning">Seçili dönemde çıkışı tamamlanmamış @pending giriş kaydı var. Devam takibinden kontrol ediniz.</p>}
 <p>Filtrelenen toplam çalışma saati: @Model.Sum(r=>decimal.Parse(r[8],System.Globalization.CultureInfo.InvariantCulture))</p>
 <a href="@(Context.Request.Path + Context.Request.QueryString + (Context.Request.QueryString.HasValue ? "&" : "?") + "export=true")" class="btn btn-primary">CSV indir</a>
 @if(!Model.Any()){<div class="program-empty mt-3"><h2 class="h5">Bu filtrelerde rapor kaydı bulunamadı</h2><p>Çalışma alanına dönerek dönem veya öğrenci filtrelerini değiştirebilirsiniz.</p></div>}

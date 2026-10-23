@@ -206,7 +206,7 @@
                                 
                                 <div>
                                     <h4 class="fw-bold mb-0 text-dark">Adım 3: İstenen Belgelerin Yüklenmesi</h4>
-                                    <span class="text-muted small">Belgeleri PDF, JPG veya PNG formatında yükleyebilirsiniz.</span>
+                                    <span class="text-muted small">Belgeleri PDF, JPG/JPEG, PNG veya DOCX formatında yükleyebilirsiniz.</span>
                                 </div>
                             </div>
 
@@ -241,7 +241,7 @@
                                         <label class="form-label fw-bold mb-1">1. Öğrenci Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Barkodlu veya Üniversite Onaylı</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -255,7 +255,7 @@
                                         <label class="form-label fw-bold mb-1">2. Kimlik Fotokopisi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> T.C. Kimlik Kartı Önlü ve Arkalı</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -269,7 +269,7 @@
                                         <label class="form-label fw-bold mb-1">3. Adli Sicil Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet üzerinden alınmış barkodlu belge</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="AdliSicil" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="AdliSicil" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -283,7 +283,7 @@
                                         <label class="form-label fw-bold mb-1">4. Banka Hesap IBAN Bilgisi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> Dekont, hesap cüzdanı veya banka ekran görüntüsü</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="IbanBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="IbanBelgesi" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -297,7 +297,7 @@
                                         <label class="form-label fw-bold mb-1">5. Tarihçeli Yerleşim Yeri Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Tarihçeli Yerleşim Yeri ve Diğer Adres</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -311,7 +311,7 @@
                                         <label class="form-label fw-bold mb-1">6. SGK Tescil ve Hizmet Dökümü <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> Katılımcının e-Devlet Barkodlu SGK dökümü</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="SgkDokumu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="SgkDokumu" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -325,7 +325,7 @@
                                         <label class="form-label fw-bold mb-1">7. Sağlık Raporu <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> Aile Hekimi veya Sağlık Kuruluşundan</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -339,7 +339,7 @@
                                         <label class="form-label fw-bold text-danger mb-1">8. Katılımcı Taahhütnamesi (Islak İmzalı) <span class="text-danger">*</span></label>
                                         <div class="text-danger small mb-2"> Her sayfası ıslak imzalı taranmış dosya</div>
                                         <div class="file-dropzone border-danger">
-                                            <input type="file" asp-for="Taahhutname" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="Taahhutname" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">İmzalı Taahhütnameyi Yükleyin</div>
                                             <div class="file-feedback"></div>
@@ -362,7 +362,7 @@
                                         <label class="form-label fw-bold mb-1">1. T.C. Kimlik Fotokopisi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2">Önlü arkalı T.C. Kimlik Kartı</div>
                                         <div class="file-dropzone">
-                                            <input type="file" name="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="KimlikFotokopisi" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -376,7 +376,7 @@
                                         <label class="form-label fw-bold mb-1">2. Nüfus Kayıt Örneği Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Vukuatlı Nüfus Kayıt Örneği</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="NufusKayit" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="NufusKayit" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -390,7 +390,7 @@
                                         <label class="form-label fw-bold mb-1">3. Öğrenci Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Barkodlu Belge</div>
                                         <div class="file-dropzone">
-                                            <input type="file" name="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="OgrenciBelgesi" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -404,7 +404,7 @@
                                         <label class="form-label fw-bold mb-1">4. Adli Sicil Kaydı <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Adli Sicil Kaydı</div>
                                         <div class="file-dropzone">
-                                            <input type="file" name="AdliSicil" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="AdliSicil" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -418,7 +418,7 @@
                                         <label class="form-label fw-bold mb-1">5. Tarihçeli Yerleşim Yeri ve Diğer Adres <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet Barkodlu Belge</div>
                                         <div class="file-dropzone">
-                                            <input type="file" name="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="YerlesimYeri" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -432,7 +432,7 @@
                                         <label class="form-label fw-bold mb-1">6. Aynı Hanede İkamet Eden Kişi Belgesi <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2"> e-Devlet [Aynı Hanede İkamet Eden Kişi Belgesi Sorgulama]</div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="AyniHanedeIkamet" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="AyniHanedeIkamet" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -448,7 +448,7 @@
                                              Katılımcının ve aynı hanede ikamet edenlerden 18 yaş üstündekilerin e-Devlet Barkodlu belgesi. <strong>Her bir hane üyesinin kendi e-Devletinden alınacaktır.</strong> Birden fazla dosya seçebilirsiniz.
                                         </div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="SgkDokumuHane" multiple accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="SgkDokumuHane" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Tüm Hane Bireylerinin SGK Dökümlerini Seçin (Çoklu Seçim)</div>
                                             <div class="file-feedback"></div>
@@ -464,7 +464,7 @@
                                              Aynı adreste ikamet eden aile üyelerinin gelir durumunu gösteren belgeler (Maaş Bordrosu, Gelir Vergisi Beyannamesi vb. Toplam net gelir 3 asgari ücreti aşmamalıdır). Birden fazla dosya seçebilirsiniz.
                                         </div>
                                         <div class="file-dropzone">
-                                            <input type="file" asp-for="HaneGelirBeyani" multiple accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" asp-for="HaneGelirBeyani" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Tüm Gelir Belgelerini Seçin (Çoklu Seçim)</div>
                                             <div class="file-feedback"></div>
@@ -478,7 +478,7 @@
                                         <label class="form-label fw-bold mb-1">9. Sağlık Raporu <span class="text-danger">*</span></label>
                                         <div class="text-muted small mb-2">Aile Hekimi veya Yetkili Sağlık Kuruluşu</div>
                                         <div class="file-dropzone">
-                                            <input type="file" name="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="SaglikRaporu" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">Dosya Seçin veya Sürükleyin</div>
                                             <div class="file-feedback"></div>
@@ -492,7 +492,7 @@
                                         <label class="form-label fw-bold text-danger mb-1">10. Katılımcı Taahhütnamesi (Islak İmzalı) <span class="text-danger">*</span></label>
                                         <div class="text-danger small mb-2"> Her sayfa altı ıslak imzalı / paraflı</div>
                                         <div class="file-dropzone border-danger">
-                                            <input type="file" name="Taahhutname" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <input type="file" name="Taahhutname" accept=".pdf,.jpg,.jpeg,.png,.docx" />
                                             
                                             <div class="small fw-semibold text-dark mt-1">İmzalı Taahhütnameyi Yükleyin</div>
                                             <div class="file-feedback"></div>

@@ -4,7 +4,7 @@
     <h2 class="h5">Sınıf Bilgisi ve Ders Programı</h2>
     <form asp-controller="OgrenciBelgeleri" asp-action="Save" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
         <div class="col-md-3"><label for="participantGrade" class="form-label">Sınıfınız</label><select name="grade" id="participantGrade" class="form-select" required><option value="">Sınıf seçiniz</option>@foreach (var grade in IskurOtomasyonu.Controllers.OgrenciBelgeleriController.Grades) { <option value="@grade" selected="@(Model.ParticipationProfile?.Grade == grade)">@grade</option> }</select></div>
-        <div class="col-md-6"><label for="classSchedule" class="form-label">Ders programınızı yükleyiniz</label><input name="schedule" id="classSchedule" type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-control" /><small class="text-secondary">PDF, JPG veya PNG · En fazla 10 MB. Yeni dosya seçmezseniz mevcut programınız korunur.</small></div><div class="col-md-3"><button class="btn btn-primary">Bilgileri kaydet</button></div>
+        <div class="col-md-6"><label for="classSchedule" class="form-label">Ders programınızı yükleyiniz</label><input name="schedule" id="classSchedule" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" class="form-control" /><small class="text-secondary">PDF, JPG/JPEG, PNG veya DOCX · En fazla 10 MB. Yeni dosya seçmezseniz mevcut programınız korunur.</small></div><div class="col-md-3"><button class="btn btn-primary">Bilgileri kaydet</button></div>
     </form>
     @if (Model.ParticipationProfile?.ScheduleFile != null) { <p class="mt-3 mb-0">Yüklenen program: <a asp-controller="OgrenciBelgeleri" asp-action="Schedule" asp-route-memberId="@Model.Member.Id">@Model.ParticipationProfile.ScheduleName</a></p> }
 </section>

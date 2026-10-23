@@ -13,3 +13,5 @@ BEGIN
         IsActive bit NOT NULL DEFAULT 1
     );
 END;
+IF COL_LENGTH(N'dbo.Staff',N'Title') IS NULL
+    ALTER TABLE dbo.Staff ADD Title nvarchar(40) NOT NULL CONSTRAINT DF_Staff_Title DEFAULT N'';

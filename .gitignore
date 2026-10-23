@@ -15,3 +15,9 @@
 .env
 .env.*
 !.env.example
+
+# Yerel çalışma ve doğrulama çıktıları
+node_modules/
+outputs/
+Verification/*-error.html
+Verification/*-fixtures.json

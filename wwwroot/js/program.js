@@ -46,6 +46,11 @@ document.addEventListener('DOMContentLoaded', () => {
         root.querySelectorAll('[data-workspace-section]').forEach(section => section.hidden = !section.dataset.workspaceSection.split(' ').includes(name));
         const viewField = root.querySelector('input[name="view"]');
         if (viewField) viewField.value = name;
+        root.querySelectorAll('[data-filter-views]').forEach(field => {
+            const visible = field.dataset.filterViews.split(' ').includes(name);
+            field.hidden = !visible;
+            field.querySelectorAll('input,select').forEach(input => input.disabled = !visible);
+        });
         const heading = root.querySelector('[data-workspace-heading]');
         if (heading) heading.textContent = viewNames[name];
         if (titleSuffix) document.title = viewNames[name] + ' - ' + titleSuffix;
@@ -167,6 +172,21 @@ document.addEventListener('DOMContentLoaded', () => {
         buttons.forEach(button => button.disabled = true);
         form.setAttribute('aria-busy', 'true');
         try {
+            if (form.dataset.locationRequired === 'true') {
+                const status = form.querySelector('[data-location-status]');
+                status.textContent = 'Güncel konumunuz alınıyor. Telefonunuzdaki konum isteğine izin veriniz.';
+                if (!window.isSecureContext || !navigator.geolocation)
+                    throw new Error('Konum için güvenli HTTPS bağlantısı ve konumu destekleyen bir tarayıcı gerekir.');
+                const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, error => {
+                    const messages = {1:'Konum izni verilmedi. Tarayıcı ve telefon ayarlarından konumu açıp tekrar deneyiniz.', 2:'Konum alınamadı. Telefonunuzun konumunu açıp tekrar deneyiniz.', 3:'Konum alınması zaman aşımına uğradı. Tekrar deneyiniz.'};
+                    reject(new Error(messages[error.code] || 'Konum alınamadı.'));
+                }, {enableHighAccuracy:true, maximumAge:0, timeout:15000}));
+                data.set('latitude', String(position.coords.latitude));
+                data.set('longitude', String(position.coords.longitude));
+                data.set('accuracy', String(position.coords.accuracy));
+                data.set('capturedAt', String(Math.round(position.timestamp)));
+                status.textContent = 'Konum alındı; okulunuza tanımlı yerleşke ve giriş/çıkış QR geçerliliği kontrol ediliyor.';
+            }
             const response = await fetch(form.action, { method: 'POST', body: data, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (response.status === 401) throw new Error('Oturumunuz sona erdi. Bilgileri kaybetmeden başka bir sekmede yeniden giriş yapıp tekrar deneyin.');
             if (!response.ok) {
@@ -182,6 +202,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (destination.pathname.toLowerCase().includes('/qr') || !destination.pathname.toLowerCase().startsWith('/program')) location.assign(destination.href);
             else location.reload();
         } catch (error) {
+            const locationStatus = form.querySelector('[data-location-status]');
+            if (locationStatus) locationStatus.textContent = 'Devam kaydı oluşturulamadı.';
             const feedback = document.createElement('p');
             feedback.className = 'program-feedback';
             feedback.setAttribute('role', 'alert');

@@ -1,0 +1,177 @@
+PASS: Öğrenci numarası yıl, bölüm, öğretim ve sıraya ayrılır
+PASS: 11 kodu ikinci öğretimdir
+PASS: Geçersiz öğrenci numarası reddi: 233302033
+PASS: Geçersiz öğrenci numarası reddi: 233313033
+PASS: Geçersiz öğrenci numarası reddi: 23330103
+PASS: Geçersiz öğrenci numarası reddi: 2333010330
+PASS: Geçersiz öğrenci numarası reddi: 2333x1033
+PASS: Geçersiz öğrenci numarası reddi:  233301033
+PASS: Öğrenci parolası tam altı rakamdır
+PASS: Öğrenci parola biçimi reddi: 12345
+PASS: Öğrenci parola biçimi reddi: 1234567
+PASS: Öğrenci parola biçimi reddi: abcdef
+PASS: Öğrenci parola biçimi reddi: 12345a
+PASS: Personel parolası altı küçük harftir
+PASS: Personel parola biçimi reddi: abcde
+PASS: Personel parola biçimi reddi: abcdefg
+PASS: Personel parola biçimi reddi: 123456
+PASS: Personel parola biçimi reddi: Abcdef
+PASS: Personel parola biçimi reddi: abcdeğ
+PASS: Personel alan adı otomatik tamamlanır
+PASS: Türkçe personel adı normalize edilir
+PASS: Personel kullanıcı adı reddi: dekanlik
+PASS: Personel kullanıcı adı reddi: ahmet.yilmaz
+PASS: Personel kullanıcı adı reddi: ahmet_yilmaz@example.invalid
+PASS: Personel kullanıcı adı reddi: ahmet_yilmaz@selcuk.edu.tr@selcuk.edu.tr
+PASS: .pdf dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .jpg dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .jpeg dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .png dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .docx dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .PDF dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .JPEG dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: .DOCX dosyası içerik okunaklılığına göre otomatik reddedilmez
+PASS: Desteklenmeyen uzantı reddi: .svg
+PASS: Desteklenmeyen uzantı reddi: .exe
+PASS: Desteklenmeyen uzantı reddi: .html
+PASS: Desteklenmeyen uzantı reddi: .zip
+PASS: Desteklenmeyen uzantı reddi: .pdf.svg
+PASS: Desteklenmeyen uzantı reddi:
+PASS: Boş belge reddedilir
+PASS: 10 MB üzeri belge reddedilir
+PASS: Bulut PATCH yalnız hedef kayıt filtresini kullanır
+PASS: Nullable kolonlar boş metne dönüşmeden JSON null taşır
+PASS: Nullable GUID ve Türkçe metin PATCH gövdesinde korunur
+PASS: Nullable tarihler PATCH gövdesinde korunur
+PASS: Atama kaldırma PATCH gövdesi kolonları null yapar
+PASS: Bulut hata yanıtı sahte başarıya dönüşmez
+PASS: Her hafta en az bir gün içeren plan
+PASS: Boş plan reddi
+PASS: Haftada dört gün reddi
+PASS: Çalışmasız uygun hafta reddi
+PASS: Resmi tatil reddi
+PASS: Düzenleme penceresi reddi
+PASS: Ders beyanı zorunluluğu
+PASS: Ders çakışması açıklama zorunluluğu
+PASS: Yarım gün saat hesabı
+PASS: İzin durumları ve sağlık istisnası ayrımı
+PASS: İzin bakiye risk uyarıları
+PASS: Geçerli QR
+PASS: Süresi dolmuş QR
+PASS: Bozuk QR ve kapanan oturum
+PASS: CSV formül enjeksiyonu önleme
+PASS: Parola özeti ve yanlış parola reddi
+PASS: Bozuk parola özeti reddi
+PASS: Mükerrer TC veritabanı reddi
+PASS: Bölüm başkanı hesabının veritabanından doğrulanması
+PASS: Başka bölümün kayıt kapsamı dışında kalması
+PASS: Bölüm başkanı profil işlem yetkisi reddi
+PASS: Öğrenci oturumunun yüklenmesi
+PASS: Öğrenci yalnız kendi katılımını sorgular
+PASS: Doğrudan başka öğrenci profil isteği reddi
+PASS: Öğrenci bina konumu değiştiremez
+PASS: Bölüm başkanı bina konumu değiştiremez
+PASS: Pasif yerleşkede QR reddi
+PASS: Konumsuz QR reddi
+PASS: Bina dışından QR reddi
+PASS: Konum reddinde devam kaydı oluşmaz
+PASS: Giriş olmadan çıkış reddedilir
+PASS: QR ve kampüs konumu giriş kaydı oluşturur
+PASS: Tekrarlanan giriş QR reddi
+PASS: Tekil devam veritabanı kaydı
+PASS: Çıkışsız giriş saat kazandırmaz
+PASS: Çıkışsız kayıt raporda gerçekleşen gün değildir
+PASS: Geçerli çıkış günü tamamlar
+PASS: Tekrarlanan çıkış reddi
+PASS: Gerçek kayıttan saat doğrulaması
+PASS: Yeni dönem eski plan ve devamı korur
+PASS: Danışman ve değerlendirme geçmişi korunur
+PASS: Bildirim kalıcı kaydı
+PASS: Rapor saatlerinin ilişkisel kayıtla eşleşmesi
+PASS: CSV ve ekran raporunun aynı saatleri kullanması
+PASS: Rapor öğrenci filtresi kayıt kapsamını aşamaz
+PASS: Görüntüleme ve dışa aktarma işlem izleri
+PASS: Profil değişimi geçmiş rapor görüntüsünü değiştirmez
+PASS: Danışman başka öğrenciye görev atayamaz
+PASS: Danışman görev atama uç noktası
+PASS: Görev güncellemesi değerlendirme geçmişini korur
+PASS: Danışman bölüme bildirim uç noktası
+PASS: Bölüm başkanı dekanlığa iletim uç noktası
+PASS: Bölüm başkanı başka bölümün atamasını değiştiremez
+PASS: Devam kaydıyla çakışan izin reddi
+PASS: Yarım gün izin başvurusu uç noktası
+PASS: İzin başvurusunda yarım gün ve bekleyen durum
+PASS: Öğrenci izin onaylayamaz
+PASS: Öğrenci var/yok kararı veremez
+PASS: Gerekçesiz var/yok reddi
+PASS: Yetkili günü yok yapabilir
+PASS: Yok kararı saat kazandırmaz
+PASS: Yetkilinin bugünkü yok kararı raporda devamsızlık olur
+PASS: Yetkili günü var yapabilir
+PASS: Var kararı plan saatini yazar ve gerçek çıkışı korur
+PASS: Her var/yok değişikliği önceki durumuyla loglanır
+PASS: 150 metrelik bina alanı reddi
+PASS: Yetkili bina konumu kaydedebilir
+PASS: Bina alanı değişikliği denetim kaydına yazılır
+PASS: Fakülte yetkilisi başka fakültenin bina konumunu değiştiremez
+PASS: Fakülte yetkilisi ortak kampüs sınırını değiştiremez
+PASS: Fakülte yetkilisi yerleşke eşleştirmesini değiştiremez
+PASS: Dekanlık izin onayı uç noktası
+PASS: Onay sonrası bakiye güncellemesi
+PASS: İzin kararı ikinci kez uygulanamaz
+PASS: Kod değiştirmeden izin parametresi güncelleme
+PASS: Fetch kaydı başarı mesajını tüketmeden döner
+PASS: Öğrenci aylık plan kaydı uç noktası
+PASS: Yarım gün plan saatleri ve onay durumu
+PASS: Yetkili plan onayı
+PASS: Karar verilmiş plan tekrar reddedilemez
+PASS: Devam bulunan plan ve kayıtları korunur
+PASS: Bekleyen plan devamsızlık üretmez ve raporda durumu görünür
+PASS: Bekleyen plan reddedilebilir
+PASS: Reddedilen plan yeniden karar için önce düzenlenmelidir
+PASS: Reddedilen plan devamsızlık üretmez
+PASS: Başka öğrencinin planına doğrudan API erişimi reddi
+PASS: Mükerrer öğrenci kayıt uç noktası reddi
+PASS: Hatalı öğrenci profil alanları reddi
+PASS: Boş öğrenci numarası 500 yerine doğrulama formuna döner
+PASS: Kaldırılmış öğrenci hesabının eski oturumu belge işlemi yapamaz
+PASS: Mevcut öğrenci hesabının oturumu çalışmaya devam eder
+PASS: Yetkili ayrı giriş/çıkış aralıklarını birlikte oluşturur
+PASS: Bir grupta iki ayrı giriş/çıkış QR kaydı
+PASS: Çakışan giriş/çıkış aralıkları reddi
+PASS: QR kaydı olmayan geçmiş güne yetkili var yazabilir
+PASS: Yetkili var kararı yarım gün plan saatini korur
+PASS: Yetkili sonradan yok kararına çevirebilir
+PASS: Yetkili yok kararı aynı tekil kaydı günceller
+PASS: Reddedilen ve başarılı QR işlemleri loglanır
+PASS: QR sırları işlem günlüğüne yazılmaz
+PASS: Çakışan uygun katılım planı 500 yerine açıklamalı ret üretir
+PASS: Öğrenci QR saat ayarı değiştiremez
+PASS: Ters saatler sunucuda reddedilir
+PASS: Varsayılan QR saatleri kalıcı kaydedilir
+PASS: Güne özel QR saatleri kalıcı kaydedilir
+PASS: Geçmiş günün saat ayarı değiştirilemez
+PASS: Varsayılan ve günlük ayar ayrı tutulur
+PASS: Basit iki saatten bugünün QR pencereleri üretilir
+PASS: Aynı saatlerde günlük QR tekrar açılınca yeni oturum oluşmaz
+PASS: Güne özel ayar kaldırılıp varsayılana dönülür
+PASS: QR saat değişiklikleri loglanır
+PASS: Yetkili eski afiş bağlantısından devam takibine döner
+PASS: Yetkili QR görseli indiremez
+PASS: Dekan hesabı oluşturulur
+PASS: Fakülte sekreteri ayrı hesapla oluşturulur
+PASS: Ayrı kimlik ve unvan, aynı fakülte yetkisi
+PASS: Öğrenci dekan hesabı oluşturamaz
+PASS: İki personel hesabı ayrı denetim kayıtlarıyla izlenir
+PASS: Yetkili öğrenci listesi veritabanı kayıtlarını gösterir
+PASS: Boş bölüm filtresi listeyi boşaltmaz
+PASS: Bölüm filtresi yalnız eşleşen öğrencileri gösterir
+PASS: Danışman filtresi yalnız atanmış öğrencileri gösterir
+PASS: Öğrenci liste filtresiyle başkasına erişemez
+PASS: Filtre seçenekleri de öğrencinin yetki kapsamıyla sınırlıdır
+PASS: Öğrenci profil ekranı kendi veritabanı kaydını yükler
+PASS: İletişim güncellemesi veritabanında kalıcıdır
+PASS: Geçersiz profil güncellemesi reddedilir
+PASS: Kaydedilmiş aylık plan tekrar açılınca yüklenir
+PASS: Yeni öğrenci ve katılım veritabanına eklenir
+RESULT: 176 kontrol başarılı.

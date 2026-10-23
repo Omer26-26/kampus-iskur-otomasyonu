@@ -1,7 +1,19 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
-@using IskurOtomasyonu.Services
-@{var manager=Model.Role is "SUPER" or "FACULTY";var selectedView=Model.SelectedView;}
-@if(manager){<details class="card p-3 mb-3"><summary>Öğrenci kaydı</summary><form asp-action="Register" method="post" class="row g-2">
-@foreach(var field in new[]{("tcNo","T.C. kimlik no"),("studentNo","Öğrenci no"),("name","Ad soyad"),("faculty","Fakülte"),("department","Bölüm"),("email","E-posta"),("phone","Telefon"),("iban","IBAN")}){<label class="col-md-6">@field.Item2<input name="@field.Item1" required class="form-control" maxlength="200"/></label>}
-<label>Programa başlangıç<input name="start" type="date" required class="form-control"/></label><button class="btn btn-primary">Kaydet</button></form></details>
+@using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Controllers
+@if(Model.Role is "SUPER" or "FACULTY"){
+<details class="product-panel program-register"><summary>Yeni öğrenci kaydı ekle</summary>
+<p class="product-help">Bu form öğrenci kaydını ve ilk katılım dönemini oluşturur. Mevcut hesabı olan öğrenciler için katılım başlangıcını doğrulama alanını kullanınız. Tüm alanlar zorunludur.</p>
+<form asp-action="Register" method="post" class="program-form-grid">
+<label>T.C. kimlik numarası<input name="tcNo" required class="form-control" inputmode="numeric" pattern="[1-9][0-9]{10}" minlength="11" maxlength="11" autocomplete="off"/></label>
+<label>Öğrenci numarası<input name="studentNo" required class="form-control" inputmode="numeric" pattern="[0-9]{4}(01|11)[0-9]{3}" minlength="9" maxlength="9" placeholder="233301033" autocomplete="off"/></label>
+<label>Ad soyad<input name="name" required class="form-control" maxlength="200" autocomplete="name"/></label>
+<label>Fakülte<select name="faculty" required class="form-select"><option value="">Fakülte seçiniz</option>@foreach(var faculty in FacultyConstants.Faculties.Where(f=>Model.Role=="SUPER"||f==LoginController.GetAdminFaculty(Context.Session))){<option selected="@(Model.Role=="FACULTY")">@faculty</option>}</select></label>
+<label>Bölüm<input name="department" required class="form-control" maxlength="150" list="registration-departments"/><datalist id="registration-departments">@foreach(var department in (List<string>)ViewBag.FilterDepartments){<option value="@department"></option>}</datalist></label>
+<label>E-posta<input name="email" type="email" required class="form-control" maxlength="150" autocomplete="email"/></label>
+<label>Telefon<input name="phone" type="tel" required class="form-control" maxlength="30" autocomplete="tel"/></label>
+<label>IBAN<input name="iban" required class="form-control" pattern="TR[0-9]{24}" maxlength="26" placeholder="TR ile başlayan 26 karakter" aria-describedby="registration-iban-help"/><small id="registration-iban-help" class="product-help">Boşluk kullanmadan giriniz.</small></label>
+<label>Programa başlangıç tarihi<input name="start" type="date" required class="form-control"/></label>
+<div class="product-actions"><button class="btn btn-primary">Öğrenci kaydını oluştur</button></div>
+</form></details>
 }

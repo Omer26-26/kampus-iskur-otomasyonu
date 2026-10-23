@@ -1,8 +1,10 @@
+using IskurOtomasyonu.Data;
+using Microsoft.EntityFrameworkCore;
 using IskurOtomasyonu.Models;
 
 namespace IskurOtomasyonu.Services;
 
-public class RegistrationService(MemberService members, ISupabaseService storage)
+public class RegistrationService(MemberService members, ISupabaseService storage, ProgramDbContext? decisions = null)
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
     public async Task<IDisposable> LockAsync(string tcNo)
@@ -36,20 +38,17 @@ public class RegistrationService(MemberService members, ISupabaseService storage
         }
         return required;
     }
-    public static bool Complete(ApplicationEntity app, IEnumerable<ApplicationDocumentEntity> documents)
-        => Required(app.ApplicationType).Keys.All(key => documents.Any(d => d.DocumentCategory == key && d.FileSize > 0));
+    public static bool Complete(ApplicationEntity app, IEnumerable<ApplicationDocumentEntity> documents, IEnumerable<DocumentReview>? reviews = null)
+        => Required(app.ApplicationType).Keys.All(key => documents.Any(d => d.DocumentCategory == key && d.FileSize > 0 && !(reviews ?? []).Any(r => r.DocumentId == d.Id && r.State == "Reddedildi")));
+    public async Task<List<DocumentReview>> ReviewsAsync(Guid id) => decisions == null ? [] : await decisions.DocumentReviews.AsNoTracking().Where(r=>r.ApplicationId==id).ToListAsync();
+    public async Task<bool> CompleteAsync(ApplicationEntity app) => Complete(app, await storage.GetApplicationDocumentsAsync(app.Id), await ReviewsAsync(app.Id));
     public static string? ValidateFile(IFormFile file)
     {
         if (file.Length == 0 || file.Length > 10 * 1024 * 1024) return "Her dosya 10 MB veya daha küçük ve boş olmayan bir dosya olmalıdır.";
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(extension)) return "Yalnızca PDF, JPG ve PNG dosyaları yüklenebilir.";
-        using var stream = file.OpenReadStream();
-        Span<byte> bytes = stackalloc byte[8];
-        var count = stream.Read(bytes);
-        var valid = extension == ".pdf" ? count >= 5 && bytes[..5].SequenceEqual("%PDF-"u8)
-            : extension == ".png" ? count >= 8 && bytes.SequenceEqual(new byte[] {137,80,78,71,13,10,26,10})
-            : count >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255;
-        return valid ? null : "Dosyanın içeriği seçilen dosya türüyle eşleşmiyor.";
+        if (!new[] { ".pdf", ".jpg", ".jpeg", ".png", ".docx" }.Contains(extension)) return "Yalnızca PDF, JPG/JPEG, PNG ve DOCX dosyaları yüklenebilir.";
+        // İçeriğin okunaklılığı ve belge uygunluğu yetkili tarafından değerlendirilir.
+        return null;
     }
     public async Task<MemberViewModel?> FindMemberAsync(string tcNo, string studentNo)
         => (await members.GetAllAsync()).FirstOrDefault(m => m.TcNo == tcNo && m.StudentNo == studentNo);
@@ -58,11 +57,14 @@ public class RegistrationService(MemberService members, ISupabaseService storage
         applications ??= await storage.GetAllApplicationsAsync();
         var app = applications.Where(a => a.TcNo == member.TcNo && a.StudentNo == member.StudentNo && a.Faculty == member.Faculty).OrderByDescending(a => a.CreatedAt).FirstOrDefault();
         var docs = app == null ? new List<ApplicationDocumentEntity>() : await storage.GetApplicationDocumentsAsync(app.Id);
-        var state = !member.IsActive ? "KAPATILDI" : app == null ? "BASLAMADI" : app.Status == "REDDEDILDI" ? "REDDEDILDI"
-            : !Complete(app, docs) || app.Status == "EKSIK_BELGE" ? "EKSIK" : app.Status == "ONAYLANDI" ? "ONAYLANDI" : "INCELEME";
+        var reviews = app == null ? new List<DocumentReview>() : await ReviewsAsync(app.Id);
+        var bypass = decisions == null ? null : await decisions.EnrollmentOverrides.AsNoTracking().SingleOrDefaultAsync(o=>o.MemberId==member.Id);
+        var state = !member.IsActive ? "KAPATILDI" : bypass != null ? "BELGESIZ_BASLADI" : app == null ? "BASLAMADI" : app.Status == "REDDEDILDI" ? "REDDEDILDI"
+            : !Complete(app, docs, reviews) || app.Status == "EKSIK_BELGE" ? "EKSIK" : app.Status == "ONAYLANDI" ? "ONAYLANDI" : "INCELEME";
         return new RegistrationViewModel
         {
-            Member = member, Application = app, Documents = docs, State = state,
+            HasParticipation = decisions != null && await decisions.Participations.AnyAsync(p=>p.Student.TcNo==member.TcNo && p.Student.StudentNo==member.StudentNo),
+            Member = member, Application = app, Documents = docs, Reviews = reviews, Override = bypass, State = state,
             RequiredDocuments = Required(app?.ApplicationType ?? "YURTTA_KALAN"),
             Form = new ApplicationSubmitViewModel { TcNo = member.TcNo, StudentNo = member.StudentNo, FirstName = member.FirstName, LastName = member.LastName,
                 Faculty = member.Faculty, Department = member.Department, Email = member.Email, Phone = member.Phone }

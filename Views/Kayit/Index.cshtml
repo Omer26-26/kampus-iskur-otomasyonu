@@ -8,8 +8,10 @@
     <div class="alert @(Model.State == "ONAYLANDI" ? "alert-success" : "alert-info")"><strong>@Model.StateLabel</strong>
         @if (Model.Member == null) { <p class="mb-0 mt-2">Yetkili tarafından eklenen kazanan öğrenci listesinde kaydınız bulunmuyor. Fakülte yetkilinizle iletişime geçiniz.</p> }
         else if (!Model.Member.IsActive) { <p class="mb-0 mt-2">@Model.Member.ClosureReason</p> }
+        else if(Model.Override != null) { <p class="mb-0 mt-2">Yetkili kararıyla çalışma işlemleriniz açılmıştır. Belge durumu ayrıca takip edilir.</p> }
         else { <p class="mb-0 mt-2">Evrak yüklemesi tek başına kayıt işlemini tamamlamaz. Tüm belgeler tamamlandıktan sonra fakülte yetkilisinin onayı gerekir. Tamamlanmayan kayıt için yetkili başka bir öğrenci seçebilir.</p> }
     </div>
+    @if (Model.Override != null) { <div class="alert alert-success"><strong>Belge beklemeden başlangıç: @Model.Override.Start.ToString("dd.MM.yyyy")</strong><p class="mb-0">Yetkili gerekçesi: @Model.Override.Reason · Karar tarihi: @Model.Override.At.AddHours(3).ToString("dd.MM.yyyy HH:mm")</p><a asp-controller="Program" asp-action="Index" asp-route-view="plan">Çalışma planına git</a></div> }
     @await Html.PartialAsync("_Participation", Model)
     @if (Model.Member != null && Model.Member.IsActive && Model.Application != null)
     {
@@ -22,9 +24,11 @@
         <div class="list-group su-document-list">
         @foreach (var requirement in Model.RequiredDocuments)
         {
-            var uploaded = Model.Documents.Where(d => d.DocumentCategory == requirement.Key && d.FileSize > 0).ToList();
+            var uploaded = Model.Documents.Where(d => d.DocumentCategory == requirement.Key && d.FileSize > 0 && !Model.Reviews.Any(r=>r.DocumentId==d.Id)).ToList();
+            var rejected = Model.Documents.Where(d=>d.DocumentCategory==requirement.Key && Model.Reviews.Any(r=>r.DocumentId==d.Id)).ToList();
             <div class="list-group-item py-3">
                 <div class="d-flex justify-content-between gap-2"><strong>@requirement.Value</strong><span class="badge @(uploaded.Count > 0 ? "bg-success" : "bg-warning text-dark")">@(uploaded.Count > 0 ? "Yüklendi" : "Eksik")</span></div>
+                @foreach (var document in rejected) { var review=Model.Reviews.Single(r=>r.DocumentId==document.Id); <div class="alert alert-danger mt-2 mb-2"><strong>Reddedildi: @document.FileName</strong><p class="mb-0">@review.Reason · @review.At.AddHours(3).ToString("dd.MM.yyyy HH:mm")</p></div> }
                 @foreach (var document in uploaded) { <div class="small text-muted mt-2">@document.FileName · @document.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div> }
                 @if (Model.State != "ONAYLANDI" && Model.State != "REDDEDILDI")
                 {
@@ -32,14 +36,14 @@
                         <input type="hidden" name="ApplicationId" value="@Model.Application.Id" /><input type="hidden" name="DocumentCategory" value="@requirement.Key" />
                         <input type="hidden" name="TrackingCode" value="@Model.Application.TrackingCode" />
                         <label class="visually-hidden" for="upload-@requirement.Key">@requirement.Value dosyası</label>
-                        <input id="upload-@requirement.Key" name="File" type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-control" style="max-width:440px" required />
-                        <button class="btn btn-outline-primary" type="submit">@(uploaded.Count > 0 ? "Yeni Dosya Ekle" : "Evrak Yükle")</button>
+                        <input id="upload-@requirement.Key" name="File" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" class="form-control" style="max-width:440px" required />
+                        <button class="btn btn-outline-primary" type="submit">@(uploaded.Count > 0 ? "Yeni Dosya Ekle" : rejected.Count>0 ? "Belgeyi Yeniden Yükle" : "Evrak Yükle")</button>
                     </form>
                 }
             </div>
         }
         </div>
-        <p class="text-muted small mt-3">PDF, JPG veya PNG · Her dosya en fazla 10 MB. Hane belgelerinde her bireyin belgesini ayrı ayrı ekleyebilirsiniz.</p>
+        <p class="text-muted small mt-3">PDF, JPG/JPEG, PNG veya DOCX · Her dosya en fazla 10 MB. Hane belgelerinde her bireyin belgesini ayrı ayrı ekleyebilirsiniz.</p>
     }
 @if (Model.Member != null && Model.Member.IsActive && Model.Application == null)
 {

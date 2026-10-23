@@ -1,0 +1,26 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using System.Globalization
+@using IskurOtomasyonu.Services
+@if(Model.Role is "SUPER" or "FACULTY"){
+<details class="card p-3 mb-3"><summary>Kampüs ve fakülte/MYO yoklama alanları</summary>
+<p>Ana kampüse bağlı okullarda kampüs sınırı; kampüs dışındaki okullarda yalnız kendi yerleşke alanı kabul edilir. Okulu tanımsız olan öğrenci otomatik olarak ana kampüse kabul edilmez.</p>
+@foreach(var campus in Model.Campuses){
+<article class="border-bottom py-3"><h3 class="h6">@campus.Name · @(CampusLocation.Configured(campus)?"Alan hazır":"Konum tanımı bekleniyor")</h3>
+<p>@string.Join(", ",Model.FacultyCampuses.Where(f=>f.CampusId==campus.Id).Select(f=>f.Faculty))</p>
+@if(Model.Role=="SUPER" || !campus.IsMainCampus){
+<form asp-action="CampusLocationSettings" method="post"><input name="id" type="hidden" value="@campus.Id"/>
+<label>Merkez enlem<input name="latitude" class="form-control" type="number" min="-90" max="90" step="any" value="@campus.Latitude?.ToString(CultureInfo.InvariantCulture)"/></label>
+<label>Merkez boylam<input name="longitude" class="form-control" type="number" min="-180" max="180" step="any" value="@campus.Longitude?.ToString(CultureInfo.InvariantCulture)"/></label>
+<label>Yarıçap (metre; alan sınırı yoksa kullanılır)<input name="radiusMeters" type="number" min="10" max="2000" step="any" required value="@campus.RadiusMeters.ToString(CultureInfo.InvariantCulture)" class="form-control"/></label>
+<details><summary>Harita alan sınırı</summary><label>Enlem–boylam noktaları<textarea name="boundaryJson" maxlength="30000" class="form-control" rows="4">@campus.BoundaryJson</textarea></label><p>Biçim: [[enlem,boylam],[enlem,boylam],…]. Dolu olduğunda merkez/yarıçap yerine bu alan kullanılır.</p></details>
+<label>Durum<select name="active" class="form-select"><option value="true" selected="@campus.Active">Aktif</option><option value="false" selected="@(!campus.Active)">Pasif</option></select></label>
+<label>Değişiklik gerekçesi<input name="reason" required maxlength="2000" class="form-control"/></label><button class="btn btn-outline-primary">Yerleşke alanını kaydet</button></form>
+}else{<p>Ana kampüs sınırını sistem yöneticisi düzenler.</p>}
+<small>Kaynak: @campus.Source · Alan sürümü @campus.Revision</small>
+</article>
+}
+@if(Model.Role=="SUPER"){
+<form asp-action="AssignFacultyCampus" method="post" class="mt-3"><h3 class="h6">Okulun yerleşke eşleştirmesi</h3><label>Fakülte/MYO<input name="faculty" list="campus-faculties" required maxlength="200" class="form-control"/></label><datalist id="campus-faculties">@foreach(var faculty in IskurOtomasyonu.Models.FacultyConstants.Faculties){<option value="@faculty"></option>}</datalist><label>Yerleşke<select name="campusId" class="form-select">@foreach(var campus in Model.Campuses){<option value="@campus.Id">@campus.Name</option>}</select></label><label>Gerekçe<input name="reason" required maxlength="2000" class="form-control"/></label><button class="btn btn-outline-primary">Eşleştirmeyi kaydet</button></form>
+}
+</details>
+}

@@ -135,6 +135,7 @@ namespace IskurOtomasyonu.Controllers
             {
                 Application = app,
                 Documents = docs,
+                Reviews = await _registration.ReviewsAsync(id),
                 AssignedUnit = assignedUnit,
                 AvailableUnits = allUnits.Where(u => u.IsActive).ToList()
             };
@@ -177,7 +178,7 @@ namespace IskurOtomasyonu.Controllers
             var member = await _registration.FindMemberAsync(app.TcNo, app.StudentNo);
             if (member == null || !member.IsActive || member.Faculty != app.Faculty)
             { TempData["ErrorMessage"] = "Öğrencinin aktif kazanan kaydı bulunmuyor."; return RedirectToAction("Detail", new { id = model.Id }); }
-            if (model.Status == "ONAYLANDI" && !RegistrationService.Complete(app, await _supabaseService.GetApplicationDocumentsAsync(app.Id)))
+            if (model.Status == "ONAYLANDI" && !await _registration.CompleteAsync(app))
             { TempData["ErrorMessage"] = "Zorunlu evraklar yüklenmeden kayıt onaylanamaz."; return RedirectToAction("Detail", new { id = model.Id }); }
             var success = await _supabaseService.UpdateApplicationStatusAsync(model.Id, model.Status, model.AdminNotes);
             if (success)

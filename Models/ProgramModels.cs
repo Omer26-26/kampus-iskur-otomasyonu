@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 namespace IskurOtomasyonu.Models;
+public record StudentFilterOption(Guid Id,string Name,string StudentNo);
 
 public class ProgramStudent
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     [Required, MaxLength(11)] public string TcNo { get; set; } = "";
-    [Required, MaxLength(30)] public string StudentNo { get; set; } = "";
+    [Required, MaxLength(30), RegularExpression(AccountConventions.StudentNumberPattern, ErrorMessage=AccountConventions.StudentNumberMessage)] public string StudentNo { get; set; } = "";
     [Required, MaxLength(200)] public string Name { get; set; } = "";
     [Required, MaxLength(200)] public string Faculty { get; set; } = "";
     [Required, MaxLength(150)] public string Department { get; set; } = "";
@@ -92,6 +93,8 @@ public class ProgramLeave
 }
 public class QrWindow
 {
+    public Guid? GroupId { get; set; }
+    [MaxLength(10)] public string Operation { get; set; } = "Entry";
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CreatedBy { get; set; }
     public string Faculty { get; set; } = "";
@@ -101,6 +104,12 @@ public class QrWindow
 }
 public class ProgramAttendance
 {
+    public DateTimeOffset? CheckoutAt { get; set; }
+    public Guid? CheckoutWindowId { get; set; }
+    public QrWindow? CheckoutWindow { get; set; }
+    [MaxLength(20)] public string State { get; set; } = "Legacy";
+    public Guid? CampusId { get; set; }
+    public AttendanceCampus? Campus { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid PlannedDayId { get; set; }
     public PlannedDay PlannedDay { get; set; } = null!;
@@ -147,6 +156,8 @@ public class ProgramNotice
 }
 public class ProgramAudit
 {
+    [MaxLength(200)] public string? Faculty { get; set; }
+    [MaxLength(128)] public string RequestId { get; set; } = "";
     public long Id { get; set; }
     public DateTime At { get; set; } = DateTime.UtcNow;
     public string Actor { get; set; } = "";
@@ -183,11 +194,23 @@ public class ProgramWorkUnit
     [MaxLength(200)] public string Faculty { get; set; } = "";
     [MaxLength(200)] public string Name { get; set; } = "";
     public bool Active { get; set; } = true;
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double RadiusMeters { get; set; } = 50;
 }
 public record StaffOption(Guid Id,string Name,string Role,string Department,string Faculty);
 public record PlanSelection(DateOnly Date, string Slot, bool HasClass);
 public class ProgramDashboard
 {
+    public string StaffTitle { get; set; } = "";
+    public DateOnly QrToday { get; set; }
+    public QrSchedule EffectiveQrSchedule { get; set; } = new();
+    public QrSchedule DefaultQrSchedule { get; set; } = new();
+    public List<QrSchedule> QrDayOverrides { get; set; } = [];
+    public List<AttendanceCampus> Campuses { get; set; } = [];
+    public List<FacultyCampus> FacultyCampuses { get; set; } = [];
+    public List<ProgramAudit> AttendanceAudits { get; set; } = [];
+    public List<ProgramWorkUnit> WorkUnits { get; set; } = [];
     public string SelectedView { get; set; } = "overview";
     public List<AdvisorAssignment> Assignments { get; set; } = [];
     public ProgramStudent? AccountProfile { get; set; }
@@ -204,6 +227,40 @@ public class ProgramDashboard
     public int Year { get; set; }
     public int Month { get; set; }
 }
+
+public class QrSchedule
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    [MaxLength(200)] public string Scope { get; set; } = "ALL";
+    [MaxLength(10)] public string DayKey { get; set; } = "default";
+    public TimeOnly EntryTime { get; set; } = new(9,0);
+    public TimeOnly ExitTime { get; set; } = new(17,0);
+    public int WindowMinutes { get; set; } = 15;
+}
+
+public class AttendanceCampus
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    [MaxLength(200)] public string Name { get; set; } = "";
+    public bool IsMainCampus { get; set; }
+    public bool Active { get; set; } = true;
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double RadiusMeters { get; set; } = 100;
+    public string BoundaryJson { get; set; } = "";
+    [MaxLength(1000)] public string Source { get; set; } = "";
+    public int Revision { get; set; } = 1;
+}
+
+public class FacultyCampus
+{
+    public Guid PosterId { get; set; }
+    [MaxLength(200)] public string Faculty { get; set; } = "";
+    public Guid CampusId { get; set; }
+    public AttendanceCampus Campus { get; set; } = null!;
+}
+
+public record AttendancePosterPage(string Faculty, string Svg, string Payload);
 
 public static class ProgramWorkspace
 {

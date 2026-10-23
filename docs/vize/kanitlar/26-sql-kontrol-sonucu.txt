@@ -1,0 +1,27 @@
+PASS Bölüm başkanı belge atlayamaz
+PASS Danışman belge atlayamaz
+PASS Başka fakülte dekanı belge atlayamaz
+PASS Gerekçesiz başlangıç reddi
+PASS Tarihsiz başlangıç reddi
+PASS DekanFACULTY belge beklemeden başlatır
+PASS Fakülte sekreteriFACULTY belge beklemeden başlatır
+PASS SUPER belge beklemeden başlatır
+PASS Mükerrer katılım engeli
+PASS Öğrenci başlangıç kararını SQL'den yeniden görüntüler
+PASS Belgesiz başlangıç gerçek program katılımı oluşturur
+PASS Üç yetkili için gerekçeli denetim kayıtları
+PASS Başlangıç belgeleri tam
+PASS Danışman belge reddedemez
+PASS Başka fakülte belgesine erişim reddi
+PASS Başka belge kimliği reddi
+PASS Gerekçesiz belge reddi engellenir
+PASS Dekan belgeyi gerekçeyle reddeder
+PASS Reddedilen belge tamamlanmış sayılamaz
+PASS Başvuru durumu SQL'de eksik belgeye döner
+PASS Aynı belge için mükerrer ret engeli
+PASS Öğrenci reddedilen belgeyi yeniden yükler
+PASS Yeni dosya sonrasında belgeler tekrar tamamlanır
+PASS Eski retli dosya silinmeden yeni sürüm eklenir
+PASS Yeni bağlantı akışında ret gerekçesi ve inceleme durumu görüntülenir
+PASS Kayıtlar yeni DbContext ile SQL'den okunur
+RESULT: 26 kayıt/belge SQL kontrolü başarılı.

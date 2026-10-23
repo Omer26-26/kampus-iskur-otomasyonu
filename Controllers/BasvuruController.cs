@@ -250,7 +250,7 @@ namespace IskurOtomasyonu.Controllers
             if (!await _supabaseService.AddAdditionalDocumentAsync(app.Id, doc))
             { TempData["ErrorMessage"] = "Belge kaydedilemedi. Tekrar deneyiniz."; return RedirectToAction("Index", "Kayit"); }
             var docs = await _supabaseService.GetApplicationDocumentsAsync(app.Id);
-            await _supabaseService.UpdateApplicationStatusAsync(app.Id, RegistrationService.Complete(app, docs) ? "BEKLEMEDE" : "EKSIK_BELGE", app.AdminNotes);
+            await _supabaseService.UpdateApplicationStatusAsync(app.Id, RegistrationService.Complete(app, docs, await _registration.ReviewsAsync(app.Id)) ? "BEKLEMEDE" : "EKSIK_BELGE", app.AdminNotes);
 
             TempData["SuccessMessage"] = "Belgeniz kaydedildi. Tüm evraklar tamamlandığında kayıt yetkili incelemesine gönderilir.";
             return RedirectToAction("Index", "Kayit");

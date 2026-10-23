@@ -1,0 +1,18 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using System.Globalization
+@if(Model.Role is "SUPER" or "FACULTY"){
+<details class="card p-3 mb-3"><summary>Çalışma birimlerinin bina konumları</summary>
+<p>Öğrenci yalnızca atandığı çalışma biriminin binasında yoklama verebilir. Her binanın merkezini haritadan doğrulayarak giriniz. Varsayılan sınır 50 metredir; bina büyüklüğüne göre 10–100 metre seçilebilir. Konumu tanımlanmayan birimde yoklama alınmaz.</p>
+@if(!Model.WorkUnits.Any()){<p>Önce Program yönetimi ekranından çalışma birimlerini oluşturunuz.</p>}
+@foreach(var unit in Model.WorkUnits){
+<form asp-action="UnitLocation" method="post" class="border-bottom py-3">
+<input type="hidden" name="id" value="@unit.Id"/>
+<h3 class="h6">@unit.Faculty / @unit.Name @(unit.Active ? "" : "(Pasif)")</h3>
+<label>Binanın enlemi<input class="form-control" type="number" name="latitude" min="-90" max="90" step="any" required value="@unit.Latitude?.ToString(CultureInfo.InvariantCulture)"/></label>
+<label>Binanın boylamı<input class="form-control" type="number" name="longitude" min="-180" max="180" step="any" required value="@unit.Longitude?.ToString(CultureInfo.InvariantCulture)"/></label>
+<label>İzin verilen mesafe (metre)<input class="form-control" type="number" name="radiusMeters" min="10" max="100" required value="@unit.RadiusMeters.ToString(CultureInfo.InvariantCulture)"/></label>
+<button class="btn btn-outline-primary">Bina konumunu kaydet</button>
+</form>
+}
+</details>
+}

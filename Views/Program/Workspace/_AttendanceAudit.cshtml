@@ -1,0 +1,7 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@if(Model.Role is "SUPER" or "FACULTY"){
+<details class="card p-3 mb-3"><summary>Devam işlem geçmişi (son @Model.AttendanceAudits.Count işlem)</summary><p>Başarılı giriş/çıkışlar, reddedilen denemeler, var/yok düzeltmeleri ve yerleşke değişiklikleri.</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Türkiye saati</th><th>İşlem</th><th>Kullanıcı</th><th>Kayıt</th><th>Ayrıntı</th></tr></thead><tbody>
+@foreach(var audit in Model.AttendanceAudits){<tr><td>@DateTime.SpecifyKind(audit.At,DateTimeKind.Utc).AddHours(3).ToString("dd.MM.yyyy HH:mm:ss")</td><td>@audit.Action</td><td>@audit.Actor</td><td>@audit.Record</td><td><details><summary>Göster</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">@audit.Detail</p><small>İstek: @audit.RequestId</small></details></td></tr>}
+</tbody></table></div></details>
+}

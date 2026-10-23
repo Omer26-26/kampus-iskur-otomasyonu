@@ -15,7 +15,7 @@ public static class RelationalTests
         var options=new DbContextOptionsBuilder<LegacyDbContext>().UseSqlServer(connection,o=>o.MigrationsHistoryTable("LegacyMigrationHistory")).Options;
         var factory=new Factory(options);var count=0;
         void Check(bool ok,string name){if(!ok)throw new Exception("FAIL: "+name);Console.WriteLine("PASS: "+name);count++;}
-        var member=new MemberViewModel{Id=Guid.NewGuid(),FirstName="Sentetik",LastName="İlişkisel",TcNo="90000000008",StudentNo="999000008",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Email="999000008@ogr.selcuk.edu.tr",Phone="05000000008",CreatedAt=new(2025,1,1,0,0,0,DateTimeKind.Utc)};
+        var member=new MemberViewModel{Id=Guid.NewGuid(),FirstName="Sentetik",LastName="İlişkisel",TcNo="23330100008",StudentNo="999000008",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Email="999000008@ogr.selcuk.edu.tr",Phone="05000000008",CreatedAt=new(2025,1,1,0,0,0,DateTimeKind.Utc)};
         var day=new DateOnly(2025,10,1);var instant=new DateTime(2025,10,31,12,0,0,DateTimeKind.Utc);
         var snapshot=RelationalAttendanceStore.Copy<MemberViewModel>(member);snapshot.FirstName="Tarihi ad";
         var source=new AttendanceData{Version=2,

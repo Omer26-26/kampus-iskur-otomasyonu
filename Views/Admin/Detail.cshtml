@@ -41,7 +41,7 @@
 
     @{
         var requirements = IskurOtomasyonu.Services.RegistrationService.Required(app.ApplicationType);
-        var missing = requirements.Where(r => !Model.Documents.Any(d => d.DocumentCategory == r.Key && d.FileSize > 0)).ToList();
+        var missing = requirements.Where(r => !Model.Documents.Any(d => d.DocumentCategory == r.Key && d.FileSize > 0 && !Model.Reviews.Any(v=>v.DocumentId==d.Id))).ToList();
     }
     <div class="card card-body mb-4">
         <h2 class="h6">Kayıt İçin Gerekli Evraklar · @(requirements.Count - missing.Count) / @requirements.Count</h2>
@@ -162,9 +162,10 @@
                                 foreach (var doc in Model.Documents)
                                 {
                                     <tr>
-                                        <td>@idx++</td>
+                                        <td>@(idx++)</td>
                                         <td class="fw-semibold text-dark">
                                              @doc.DocumentName
+                                             @if(Model.Reviews.FirstOrDefault(r=>r.DocumentId==doc.Id) is { } review){<div class="text-danger small">Reddedildi · @review.Reason · @review.At.AddHours(3).ToString("dd.MM.yyyy HH:mm")</div>}else{<details class="mt-2"><summary>Belgeyi reddet</summary><form asp-controller="RegistrationDecisions" asp-action="RejectDocument" method="post"><input type="hidden" name="applicationId" value="@app.Id"/><input type="hidden" name="documentId" value="@doc.Id"/><label>Ret gerekçesi<textarea name="reason" required maxlength="2000" class="form-control"></textarea></label><button class="btn btn-sm btn-outline-danger mt-2">Reddet ve yeniden iste</button></form></details>}
                                         </td>
                                         <td class="text-muted text-truncate" style="max-width: 180px;">@doc.FileName</td>
                                         <td>@(doc.FileSize > 0 ? $"{Math.Round((double)doc.FileSize / 1024)} KB" : "-")</td>
@@ -173,7 +174,7 @@
                                                 <a asp-action="DownloadDocument" asp-route-docId="@doc.Id" class="btn btn-primary rounded-pill px-3">
                                                     <i class="bi bi-download me-1"></i> İndir
                                                 </a>
-                                                <a href="@doc.FilePath" target="_blank" class="btn btn-outline-secondary rounded-pill px-2 ms-1" title="Yeni Sekmede Aç">
+                                                <a asp-action="DownloadDocument" asp-route-docId="@doc.Id" target="_blank" class="btn btn-outline-secondary rounded-pill px-2 ms-1" title="Yeni Sekmede Aç">
                                                     <i class="bi bi-box-arrow-up-right"></i>
                                                 </a>
                                             </div>

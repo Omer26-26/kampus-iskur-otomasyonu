@@ -30,11 +30,6 @@ namespace IskurOtomasyonu.Models
             "Turizm Fakültesi",
             "Veteriner Fakültesi",
             "Ziraat Fakültesi",
-            "Adalet Meslek Yüksekokulu",
-            "Sağlık Hizmetleri Meslek Yüksekokulu",
-            "Sosyal Bilimler Meslek Yüksekokulu",
-            "Teknik Bilimler Meslek Yüksekokulu",
-            "Lisansüstü Eğitim Enstitüsü / Diğer"
         };
     }
 }

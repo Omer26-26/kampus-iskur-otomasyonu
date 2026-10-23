@@ -101,6 +101,7 @@ public class SqlApplicationStore(ApplicationDbContext db,IWebHostEnvironment env
     }
     public async Task<StudentEntity?> AuthenticateStudentAsync(string email,string password)
     {
+        if(string.IsNullOrEmpty(password)||!AccountConventions.ValidStudentPassword(password.Trim()))return null;
         var normalized=email.Trim().ToLowerInvariant();var q=db.Students.AsQueryable();var row=Regex.IsMatch(normalized,@"^[0-9]{9}$")?await q.SingleOrDefaultAsync(s=>s.StudentNo==normalized):await q.SingleOrDefaultAsync(s=>s.StudentEmail==normalized);
         if(row==null||!StudentPassword.Verify(row.Password,password.Trim()))return null;
         if(identity!=null)await identity.EnsureAsync(row);
@@ -110,7 +111,7 @@ public class SqlApplicationStore(ApplicationDbContext db,IWebHostEnvironment env
     public async Task<bool> RegisterStudentAsync(StudentEntity student)
     {
         var row=ConvertTo<SqlStudentEntity>(student);row.StudentEmail=row.StudentEmail.Trim().ToLowerInvariant();
-        if(string.IsNullOrWhiteSpace(row.Password)||!Regex.IsMatch(row.TcNo,@"^[1-9][0-9]{10}$")||!Regex.IsMatch(row.StudentNo,@"^[0-9]{9}$")||!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(row.StudentEmail))return false;
+        if(!AccountConventions.ValidStudentPassword(row.Password)||!Regex.IsMatch(row.TcNo,@"^[1-9][0-9]{10}$")||!AccountConventions.TryParseStudentNumber(row.StudentNo,out _)||!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(row.StudentEmail))return false;
         if(await db.Students.AnyAsync(s=>s.TcNo==row.TcNo||s.StudentNo==row.StudentNo||s.StudentEmail==row.StudentEmail))return false;
         if(!StudentPassword.IsHash(row.Password))row.Password=StudentPassword.Hash(row.Password);db.Students.Add(row);
         try{await db.SaveChangesAsync();if(identity!=null)await identity.EnsureAsync(row);student.Id=row.Id;return true;}catch(DbUpdateException){db.ChangeTracker.Clear();return false;}

@@ -8,6 +8,13 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
+if(args.Contains("--registration-decision-tests")){await RegistrationDecisionTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Test SQL gerekli."));return;}
+if(args.Contains("--location-tests")){await LocationTests.Run();return;}
+if(args.Contains("--campus-tests")){CampusTests.Run();return;}
+if(args.Contains("--qr-schedule-tests")){QrScheduleTests.Run();return;}
+if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
+if(args.Contains("--export-static-qr")){StaticQrTests.Export();return;}
+
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");
 if(!string.IsNullOrWhiteSpace(configuredTestSql)&&!new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(configuredTestSql).InitialCatalog.StartsWith("IskurVerification_",StringComparison.Ordinal))
     throw new InvalidOperationException("Testler yalnız IskurVerification_ önekli sentetik SQL veritabanında çalıştırılabilir.");
@@ -74,18 +81,20 @@ if(args.Contains("--seed-web")){
     await using var webAccounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
     Guid advisorId=Guid.Empty;
     foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR"}){
-        var username=role.ToLowerInvariant()+"@example.invalid";
+        var username=role.ToLowerInvariant()+"_test@selcuk.edu.tr";
         var webStaff=await webAccounts.Staff.SingleOrDefaultAsync(s=>s.Username==username);if(webStaff==null){webStaff=new(){Id=Guid.NewGuid(),Username=username};webAccounts.Staff.Add(webStaff);}
         webStaff.FullName="Sentetik "+role;webStaff.Role=role;webStaff.Faculty="Teknoloji Fakültesi";webStaff.Department="Sentetik Bölüm";webStaff.IsActive=true;
-        var salt=System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);webStaff.PasswordSalt=Convert.ToBase64String(salt);webStaff.PasswordHash=Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("Synthetic-Web-Only-2026!",salt,100_000,System.Security.Cryptography.HashAlgorithmName.SHA256,32));if(role=="ADVISOR")advisorId=webStaff.Id;
+        var salt=System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);webStaff.PasswordSalt=Convert.ToBase64String(salt);webStaff.PasswordHash=Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("abcdef",salt,100_000,System.Security.Cryptography.HashAlgorithmName.SHA256,32));if(role=="ADVISOR")advisorId=webStaff.Id;
     }
     await webAccounts.SaveChangesAsync();
-    var student=await webDb.Students.SingleAsync(s=>s.StudentNo=="900000001");student.Faculty="Teknoloji Fakültesi";student.Department="Sentetik Bölüm";
+    var student=await webDb.Students.SingleAsync(s=>s.StudentNo=="233301001"||s.StudentNo=="900000001");student.StudentNo="233301001";student.Faculty="Teknoloji Fakültesi";student.Department="Sentetik Bölüm";
+    var webMember=await webDb.LegacyMembers.SingleOrDefaultAsync(m=>m.TcNo==student.TcNo);if(webMember!=null){webMember.StudentNo=student.StudentNo;webMember.Email="student@example.invalid";}
     foreach(var period in await webDb.Participations.Where(p=>p.StudentId==student.Id).ToListAsync())period.AdvisorId=advisorId;
     await webDb.SaveChangesAsync();
     var root=Path.GetFullPath("Verification/WebRoot");Directory.CreateDirectory(Path.Combine(root,"App_Data"));
-    var account=await webAccounts.Students.SingleAsync(s=>s.StudentNo==student.StudentNo);
-    account.StudentEmail="student@example.invalid";account.Password=StudentPassword.Hash("Synthetic-Web-Only-2026!");account.Faculty=student.Faculty;account.Department=student.Department;
+    var account=await webAccounts.Students.SingleOrDefaultAsync(s=>s.TcNo==student.TcNo);
+    if(account==null){account=new(){Id=Guid.NewGuid(),StudentNo=student.StudentNo,TcNo=student.TcNo,FirstName="Sentetik",LastName="Öğrenci",Phone="05000000000"};webAccounts.Students.Add(account);}
+    account.StudentNo=student.StudentNo;account.StudentEmail="student@example.invalid";account.Password=StudentPassword.Hash("123456");account.Faculty=student.Faculty;account.Department=student.Department;
     await webAccounts.SaveChangesAsync();await new ProgramIdentityService(webDb).EnsureAsync(account);
     Console.WriteLine("Sentetik SQL web hesabı ve izole içerik kökü hazır.");return;
 }
@@ -103,9 +112,11 @@ if(args.Contains("--schema")){
 
 var passed=0;
 void Check(bool condition,string name) { if(!condition) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); passed++; }
+AccountConventionTests.Run(Check);
+DocumentFormatTests.Run(Check);
 await CloudPatchTests.Run(Check);
 var now = new DateTimeOffset(2026,10,20,9,0,0,TimeSpan.FromHours(3));
-var person = new ProgramStudent { TcNo="10000000146", StudentNo="900000001", Name="Sentetik Öğrenci", Faculty="Test Fakültesi", Department="Test Bölümü", Email="student@example.invalid", Phone="05000000000", Iban="TR000000000000000000000000", RegistrationYear=2026 };
+var person = new ProgramStudent { TcNo="10000000146", StudentNo="233301001", Name="Sentetik Öğrenci", Faculty="Test Fakültesi", Department="Test Bölümü", Email="student@example.invalid", Phone="05000000000", Iban="TR000000000000000000000000", RegistrationYear=2026 };
 var p=new Participation { Student=person, Start=new(2026,10,1) };
 var policy=new ProgramPolicy();
 var selected=new[]{1,5,12,19,26}.Select(n=>new PlanSelection(new(2026,10,n),"Tam",false)).ToList();
@@ -142,9 +153,9 @@ if(string.IsNullOrWhiteSpace(sqlTest)){
     await db.Database.ExecuteSqlRawAsync(legacySchema.Database.GenerateCreateScript());
 }
 db.Participations.Add(p); await db.SaveChangesAsync();
-db.Students.Add(new(){TcNo=person.TcNo,StudentNo="900000002",Email="other@example.invalid"});
+db.Students.Add(new(){TcNo=person.TcNo,StudentNo="233301002",Email="other@example.invalid"});
 try{await db.SaveChangesAsync();Check(false,"Mükerrer TC reddi");}catch(DbUpdateException){Check(true,"Mükerrer TC veritabanı reddi");db.ChangeTracker.Clear();}
-var otherPerson=new ProgramStudent { TcNo="10000000214",StudentNo="900000003",Name="Diğer Sentetik",Faculty="Diğer Fakülte",Department="Diğer Bölüm",Email="other@example.invalid",Phone="05000000001",Iban="TR000000000000000000000001" };
+var otherPerson=new ProgramStudent { TcNo="10000000214",StudentNo="233301003",Name="Diğer Sentetik",Faculty="Diğer Fakülte",Department="Diğer Bölüm",Email="other@example.invalid",Phone="05000000001",Iban="TR000000000000000000000001" };
 var other=new Participation{Student=otherPerson,Start=p.Start};db.Participations.Add(other);await db.SaveChangesAsync();
 
 await using var accountConn=new SqliteConnection("Data Source=:memory:");await accountConn.OpenAsync();
@@ -159,7 +170,7 @@ var access=new ProgramAccess(accounts);Check(await access.Load(session),"Bölüm
 Check(await access.Scope(db.Participations).CountAsync()==1,"Başka bölümün kayıt kapsamı dışında kalması");
 var headController=new ProgramController(db,accounts,access,new FrozenClock(now)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};
 Check(await headController.Profile(other.Id,"x@example.invalid","05000000000") is StatusCodeResult { StatusCode:403 },"Bölüm başkanı profil işlem yetkisi reddi");
-var loginAccount=new IskurOtomasyonu.Models.Sql.SqlStudentEntity{Id=Guid.NewGuid(),StudentNo=person.StudentNo,TcNo=person.TcNo,StudentEmail=person.Email,Password=StudentPassword.Hash("Synthetic-Core-Only!"),FirstName="Sentetik",LastName="Öğrenci",Faculty=person.Faculty,Department=person.Department,Phone="05000000000"};
+var loginAccount=new IskurOtomasyonu.Models.Sql.SqlStudentEntity{Id=Guid.NewGuid(),StudentNo=person.StudentNo,TcNo=person.TcNo,StudentEmail=person.Email,Password=StudentPassword.Hash("123456"),FirstName="Sentetik",LastName="Öğrenci",Faculty=person.Faculty,Department=person.Department,Phone="05000000000"};
 var loginMemberId=Guid.NewGuid();db.LegacyMembers.Add(new(){Id=loginMemberId,TcNo=person.TcNo,StudentNo=person.StudentNo,Email=person.Email,FirstName="Sentetik",LastName="Öğrenci",Faculty=person.Faculty,Department=person.Department,Phone="05000000000"});await db.SaveChangesAsync();
 accounts.Students.Add(loginAccount);accounts.AccountLinks.Add(new(){AccountId=loginAccount.Id,ProgramStudentId=person.Id,MemberId=loginMemberId});await accounts.SaveChangesAsync();
 var studentSession=new MemorySession();studentSession.SetString(IskurController.StudentIdKey,loginAccount.Id.ToString()); studentSession.SetString(IskurController.StudentTcNoKey,"bozuk-oturum");studentSession.SetString(IskurController.StudentNoKey,"başkasının-numarası");
@@ -170,9 +181,32 @@ Check(await controller.Profile(other.Id,"x@example.invalid","05000000000") is St
 var plan=new MonthlyPlan{ParticipationId=p.Id,Year=2026,Month=10,State="Onaylandı",ProfileSnapshot=System.Text.Json.JsonSerializer.Serialize(new{person.Name,person.TcNo,person.Iban,person.Department,p.Unit}),Days=[new(){Date=new(2026,10,20),Hours=7.5m}]};db.Plans.Add(plan);await db.SaveChangesAsync();
 window.CreatedBy=staffId;db.Windows.Add(window);await db.SaveChangesAsync();
 controller.TempData=new TempDataDictionary(controller.HttpContext,new MemoryTempData());
-Check(await controller.Scan(token) is RedirectToActionResult,"QR ilişkisel devam kaydı oluşturur");
-Check(await controller.Scan(token) is ConflictObjectResult,"Tekrarlanan QR reddi");
+var testUnit = new ProgramWorkUnit { Faculty = person.Faculty, Name = "Sentetik yoklama binası", Latitude = 38, Longitude = 32, RadiusMeters = 50 };
+db.Units.Add(testUnit); (await db.Participations.FindAsync(p.Id))!.WorkUnit = testUnit; await db.SaveChangesAsync();
+Check(await controller.UnitLocation(testUnit.Id,38,32,50) is StatusCodeResult {StatusCode:403},"Öğrenci bina konumu değiştiremez");
+Check(await headController.UnitLocation(testUnit.Id,38,32,50) is StatusCodeResult {StatusCode:403},"Bölüm başkanı bina konumu değiştiremez");
+db.FacultyCampuses.Add(new(){Faculty=person.Faculty,CampusId=AttendanceCampusSeed.MainId});await db.SaveChangesAsync();
+var testCampusMapping=await db.FacultyCampuses.Include(f=>f.Campus).SingleAsync(f=>f.Faculty==person.Faculty);
+testCampusMapping.Campus.Active=false;await db.SaveChangesAsync();
+Check(await controller.Scan(token,38.02365,32.50537,5,now.ToUnixTimeMilliseconds()) is BadRequestObjectResult,"Pasif yerleşkede QR reddi");
+testCampusMapping.Campus.Active=true;await db.SaveChangesAsync();
+Check(await controller.Scan(token) is BadRequestObjectResult,"Konumsuz QR reddi");
+Check(await controller.Scan(token, 39, 32, 5, now.ToUnixTimeMilliseconds()) is BadRequestObjectResult,"Bina dışından QR reddi");
+Check(await db.Attendance.CountAsync()==0,"Konum reddinde devam kaydı oluşmaz");
+var prematureExit=new QrWindow{CreatedBy=staffId,Faculty="ALL",Operation="Exit",Start=now.AddMinutes(-1),End=now.AddMinutes(5),Secret=window.Secret};db.Windows.Add(prematureExit);await db.SaveChangesAsync();
+Check(await controller.Scan(ProgramRules.Token(prematureExit,now),38.02365,32.50537,5,now.ToUnixTimeMilliseconds()) is ConflictObjectResult,"Giriş olmadan çıkış reddedilir");
+Check(await controller.Scan(token, 38.02365, 32.50537, 5, now.ToUnixTimeMilliseconds()) is RedirectToActionResult,"QR ve kampüs konumu giriş kaydı oluşturur");
+Check(await controller.Scan(token, 38.02365, 32.50537, 5, now.ToUnixTimeMilliseconds()) is ConflictObjectResult,"Tekrarlanan giriş QR reddi");
 Check(await db.Attendance.CountAsync()==1,"Tekil devam veritabanı kaydı");
+Check((await db.Attendance.SingleAsync()).Hours==0,"Çıkışsız giriş saat kazandırmaz");
+var openReport=await controller.Report(2026,10,null,null,null,null) as ViewResult;
+Check(((List<string[]>)openReport!.Model!)[0][7]==""&&((List<string[]>)openReport.Model!)[0][8]=="0","Çıkışsız kayıt raporda gerçekleşen gün değildir");
+var exitTime=now.AddMinutes(10);
+var exitWindow=new QrWindow{CreatedBy=staffId,Faculty="ALL",Operation="Exit",Start=exitTime.AddMinutes(-1),End=exitTime.AddMinutes(5),Secret=window.Secret};db.Windows.Add(exitWindow);await db.SaveChangesAsync();
+var exitController=new ProgramController(db,accounts,studentAccess,new FrozenClock(exitTime)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=studentSession}}};exitController.TempData=new TempDataDictionary(exitController.HttpContext,new MemoryTempData());
+var exitToken=ProgramRules.Token(exitWindow,exitTime);
+Check(await exitController.Scan(exitToken,38.02365,32.50537,5,exitTime.ToUnixTimeMilliseconds()) is RedirectToActionResult,"Geçerli çıkış günü tamamlar");
+Check(await exitController.Scan(exitToken,38.02365,32.50537,5,exitTime.ToUnixTimeMilliseconds()) is ConflictObjectResult,"Tekrarlanan çıkış reddi");
 var entry=await db.Attendance.SingleAsync();Check(entry.Hours==7.5m,"Gerçek kayıttan saat doğrulaması");
 var secondPeriod=new Participation{StudentId=person.Id,Start=new(2027,1,1)};db.Participations.Add(secondPeriod);await db.SaveChangesAsync();
 Check(await db.Plans.CountAsync()==1&&await db.Attendance.CountAsync()==1,"Yeni dönem eski plan ve devamı korur");
@@ -214,6 +248,26 @@ var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));
 Check(await controller.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Öğrenci izin onaylayamaz");
 staff.Role="SUPER";await accounts.SaveChangesAsync();var managerAccess=new ProgramAccess(accounts);await managerAccess.Load(session);
 var managerApi=new ProgramController(db,accounts,managerAccess,new FrozenClock(now)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};managerApi.TempData=new TempDataDictionary(managerApi.HttpContext,new MemoryTempData());
+Check(await controller.MarkAttendance(plan.Days[0].Id,true,"Yetkisiz") is StatusCodeResult{StatusCode:403},"Öğrenci var/yok kararı veremez");
+Check(await managerApi.MarkAttendance(plan.Days[0].Id,true,"") is BadRequestObjectResult,"Gerekçesiz var/yok reddi");
+Check(await managerApi.MarkAttendance(plan.Days[0].Id,false,"Katılım incelemesi: yok") is RedirectToActionResult,"Yetkili günü yok yapabilir");
+Check((await db.Attendance.SingleAsync()).Hours==0,"Yok kararı saat kazandırmaz");
+var absentReport=(ViewResult)await controller.Report(2026,10,null,null,null,null);
+Check(((List<string[]>)absentReport.Model!)[0][10]=="1","Yetkilinin bugünkü yok kararı raporda devamsızlık olur");
+Check(await managerApi.MarkAttendance(plan.Days[0].Id,true,"Geç kalan öğrenci kontrol edildi") is RedirectToActionResult,"Yetkili günü var yapabilir");
+Check((await db.Attendance.SingleAsync()).Hours==7.5m&&(await db.Attendance.SingleAsync()).CheckoutAt==exitTime,"Var kararı plan saatini yazar ve gerçek çıkışı korur");
+Check(await db.Audits.CountAsync(a=>a.Action=="Devam var/yok düzeltmesi")==2,"Her var/yok değişikliği önceki durumuyla loglanır");
+Check(await managerApi.UnitLocation(testUnit.Id,38,32,150) is BadRequestObjectResult,"150 metrelik bina alanı reddi");
+Check(await managerApi.UnitLocation(testUnit.Id,38,32,50) is RedirectToActionResult,"Yetkili bina konumu kaydedebilir");
+Check(await db.Audits.AnyAsync(a=>a.Action=="Birim yoklama alanı"),"Bina alanı değişikliği denetim kaydına yazılır");
+staff.Role="FACULTY"; await accounts.SaveChangesAsync();
+var scopedLocationAccess=new ProgramAccess(accounts);await scopedLocationAccess.Load(session);
+var scopedLocationApi=new ProgramController(db,accounts,scopedLocationAccess,new FrozenClock(now));
+var foreignUnit=new ProgramWorkUnit{Faculty="Başka fakülte",Name="Başka bina"};db.Units.Add(foreignUnit);await db.SaveChangesAsync();
+Check(await scopedLocationApi.UnitLocation(foreignUnit.Id,38,32,50) is StatusCodeResult {StatusCode:403},"Fakülte yetkilisi başka fakültenin bina konumunu değiştiremez");
+Check(await scopedLocationApi.CampusLocationSettings(AttendanceCampusSeed.MainId,null,null,100,AttendanceCampusSeed.MainBoundary,true,"Yetkisiz ortak sınır") is StatusCodeResult{StatusCode:403},"Fakülte yetkilisi ortak kampüs sınırını değiştiremez");
+Check(await scopedLocationApi.AssignFacultyCampus(person.Faculty,AttendanceCampusSeed.MainId,"Yetkisiz eşleştirme") is StatusCodeResult{StatusCode:403},"Fakülte yetkilisi yerleşke eşleştirmesini değiştiremez");
+staff.Role="SUPER"; await accounts.SaveChangesAsync();
 Check(await managerApi.ReviewLeave(requested.Id,true,"Sentetik onay") is RedirectToActionResult,"Dekanlık izin onayı uç noktası");
 Check(ProgramRules.Used(await db.Leaves.ToListAsync())==.5m,"Onay sonrası bakiye güncellemesi");
 Check(await managerApi.ReviewLeave(requested.Id,false,"Tekrar") is ConflictResult,"İzin kararı ikinci kez uygulanamaz");
@@ -238,8 +292,8 @@ Check(await managerApi.ApprovePlan(draftPlan.Id,true,"Tekrar") is ConflictObject
 var rejectedReport=(ViewResult)await controller.Report(2026,9,null,null,null,null);
 Check(((List<string[]>)rejectedReport.Model!).Single()[10]=="0","Reddedilen plan devamsızlık üretmez");
 Check(await controller.Plan(other.Id,2026,11,nextDates,nextDates.Select(_=>"Tam").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is StatusCodeResult {StatusCode:403},"Başka öğrencinin planına doğrudan API erişimi reddi");
-Check(await managerApi.Register(person.TcNo,"900000004","Mükerrer",person.Faculty,person.Department,"duplicate@example.invalid","05000000000",person.Iban,new(2026,11,1)) is BadRequestObjectResult,"Mükerrer öğrenci kayıt uç noktası reddi");
-Check(await managerApi.Register("bozuk","900000005","Geçersiz",person.Faculty,person.Department,"bad","x","TR1",new(2026,11,1)) is BadRequestObjectResult,"Hatalı öğrenci profil alanları reddi");
+Check(await managerApi.Register(person.TcNo,"233301004","Mükerrer",person.Faculty,person.Department,"duplicate@example.invalid","05000000000",person.Iban,new(2026,11,1)) is BadRequestObjectResult,"Mükerrer öğrenci kayıt uç noktası reddi");
+Check(await managerApi.Register("bozuk","233301005","Geçersiz",person.Faculty,person.Department,"bad","x","TR1",new(2026,11,1)) is BadRequestObjectResult,"Hatalı öğrenci profil alanları reddi");
 var invalidMemberApi=new UyelerController(null!,null!,null!){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};
 invalidMemberApi.ModelState.AddModelError("StudentNo","Öğrenci numarası zorunludur.");
 Check(await invalidMemberApi.Edit(new MemberViewModel{StudentNo=null!,Faculty=FacultyConstants.Faculties[0]}) is ViewResult,"Boş öğrenci numarası 500 yerine doğrulama formuna döner");
@@ -253,6 +307,57 @@ var activeHttp=new DefaultHttpContext{Session=studentSession};var activeRoute=ne
 var activeContext=new Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext(new ActionContext(activeHttp,activeRoute,new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()),[],new Dictionary<string,object?>(),new object());var activeExecuted=false;
 await new LegacyRoleFilter(accounts,db).OnActionExecutionAsync(activeContext,()=>{activeExecuted=true;return Task.FromResult(new Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext(activeContext,[],new object()));});
 Check(activeExecuted&&activeContext.Result==null,"Mevcut öğrenci hesabının oturumu çalışmaya devam eder");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T08:45","2026-10-20T09:15","2026-10-20T17:00","2026-10-20T17:30") is RedirectToActionResult,"Yetkili ayrı giriş/çıkış aralıklarını birlikte oluşturur");
+Check(await db.Windows.CountAsync(w=>w.GroupId!=null)==2,"Bir grupta iki ayrı giriş/çıkış QR kaydı");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T09:00","2026-10-20T09:30","2026-10-20T09:15","2026-10-20T10:00") is BadRequestObjectResult,"Çakışan giriş/çıkış aralıkları reddi");
+var missedDay=new PlannedDay{PlanId=plan.Id,Date=new(2026,10,19),Hours=3.75m,Slot="Öğleden önce"};db.Days.Add(missedDay);await db.SaveChangesAsync();
+Check(await managerApi.MarkAttendance(missedDay.Id,true,"QR saatini kaçırdı; katılım yüz yüze doğrulandı") is RedirectToActionResult,"QR kaydı olmayan geçmiş güne yetkili var yazabilir");
+Check((await db.Attendance.SingleAsync(a=>a.PlannedDayId==missedDay.Id)).Hours==3.75m,"Yetkili var kararı yarım gün plan saatini korur");
+Check(await managerApi.MarkAttendance(missedDay.Id,false,"İnceleme sonucu yok") is RedirectToActionResult,"Yetkili sonradan yok kararına çevirebilir");
+Check((await db.Attendance.SingleAsync(a=>a.PlannedDayId==missedDay.Id)).Hours==0,"Yetkili yok kararı aynı tekil kaydı günceller");
+Check(await db.Audits.AnyAsync(a=>a.Action=="QR reddi")&&await db.Audits.AnyAsync(a=>a.Action=="QR giriş")&&await db.Audits.AnyAsync(a=>a.Action=="QR çıkış"),"Reddedilen ve başarılı QR işlemleri loglanır");
+Check(!await db.Audits.AnyAsync(a=>a.Detail.Contains(token)),"QR sırları işlem günlüğüne yazılmaz");
+var overlapPeriod=new Participation{StudentId=person.Id,Start=p.Start};
+var overlapPlan=new MonthlyPlan{Participation=overlapPeriod,Year=2026,Month=10,State="Onaylandı",Days=[new(){Date=new(2026,10,20),Hours=7.5m}]};db.Plans.Add(overlapPlan);await db.SaveChangesAsync();
+Check(await controller.Scan(token,38.02365,32.50537,5,now.ToUnixTimeMilliseconds()) is BadRequestObjectResult { Value:string overlapMessage } && overlapMessage.Contains("birden fazla"),"Çakışan uygun katılım planı 500 yerine açıklamalı ret üretir");
+Check(await controller.SaveQrSchedule(new(9,0),new(17,0),15) is StatusCodeResult{StatusCode:403},"Öğrenci QR saat ayarı değiştiremez");
+Check(await managerApi.SaveQrSchedule(new(17,0),new(9,0),15) is BadRequestObjectResult,"Ters saatler sunucuda reddedilir");
+Check(await managerApi.SaveQrSchedule(new(9,0),new(17,0),20) is RedirectToActionResult,"Varsayılan QR saatleri kalıcı kaydedilir");
+Check(await managerApi.SaveQrSchedule(new(10,0),new(18,0),30,new(2026,10,21)) is RedirectToActionResult,"Güne özel QR saatleri kalıcı kaydedilir");
+Check(await managerApi.SaveQrSchedule(new(10,0),new(18,0),30,new(2026,10,19)) is BadRequestObjectResult,"Geçmiş günün saat ayarı değiştirilemez");
+Check(await db.QrSchedules.CountAsync()==2,"Varsayılan ve günlük ayar ayrı tutulur");
+Check(await managerApi.StartDailyQr(new(9,0),new(17,0)) is RedirectToActionResult,"Basit iki saatten bugünün QR pencereleri üretilir");
+var dailyWindows=await db.Windows.CountAsync();
+Check(await managerApi.StartDailyQr(new(9,0),new(17,0)) is RedirectToActionResult&&await db.Windows.CountAsync()==dailyWindows,"Aynı saatlerde günlük QR tekrar açılınca yeni oturum oluşmaz");
+Check(await managerApi.DeleteQrDayOverride(new(2026,10,21)) is RedirectToActionResult&&await db.QrSchedules.CountAsync()==1,"Güne özel ayar kaldırılıp varsayılana dönülür");
+Check(await db.Audits.AnyAsync(a=>a.Action=="QR saat ayarı"),"QR saat değişiklikleri loglanır");
+var facultyName=FacultyConstants.Faculties.First();
+Check(managerApi.StaticPoster(Guid.NewGuid()) is RedirectToActionResult{ActionName:"Index"},"Yetkili eski afiş bağlantısından devam takibine döner");
+Check(managerApi.StaticPosterSvg(Guid.NewGuid()) is StatusCodeResult{StatusCode:403},"Yetkili QR görseli indiremez");
+Check(await managerApi.SaveStaff("test_dekan@selcuk.edu.tr","Test Dekan","DEAN",facultyName,null,"abcdef") is RedirectToActionResult,"Dekan hesabı oluşturulur");
+Check(await managerApi.SaveStaff("test_sekreter@selcuk.edu.tr","Test Sekreter","SECRETARY",facultyName,null,"abcdef") is RedirectToActionResult,"Fakülte sekreteri ayrı hesapla oluşturulur");
+var deanAccount=await accounts.Staff.SingleAsync(s=>s.Username=="test_dekan@selcuk.edu.tr");
+var secretaryAccount=await accounts.Staff.SingleAsync(s=>s.Username=="test_sekreter@selcuk.edu.tr");
+Check(deanAccount.Id!=secretaryAccount.Id&&deanAccount.Title=="Dekan"&&secretaryAccount.Title=="Fakülte sekreteri"&&deanAccount.Role=="FACULTY"&&secretaryAccount.Role==deanAccount.Role&&secretaryAccount.Faculty==deanAccount.Faculty,"Ayrı kimlik ve unvan, aynı fakülte yetkisi");
+Check(await controller.SaveStaff("unauthorized@example.invalid","Yetkisiz","DEAN",facultyName,null,"abcdef") is StatusCodeResult{StatusCode:403},"Öğrenci dekan hesabı oluşturamaz");
+Check(await db.Audits.AnyAsync(a=>a.Action=="Personel yetkisi güncelleme"&&a.Record==deanAccount.Id.ToString())&&await db.Audits.AnyAsync(a=>a.Action=="Personel yetkisi güncelleme"&&a.Record==secretaryAccount.Id.ToString()),"İki personel hesabı ayrı denetim kayıtlarıyla izlenir");
+async Task<ProgramDashboard> Dashboard(ProgramController api,string? department=null,Guid? advisorFilter=null,Guid? studentFilter=null) => (ProgramDashboard)((ViewResult)await api.Index(2026,10,studentFilter,department,advisorFilter,null,null,null,null,null,null)).Model!;
+var allDashboard=await Dashboard(managerApi);
+Check(allDashboard.Students.Any(s=>s.Id==p.Id)&&allDashboard.Students.Any(s=>s.Id==other.Id),"Yetkili öğrenci listesi veritabanı kayıtlarını gösterir");
+var blankDepartmentDashboard=await Dashboard(managerApi,"   ");
+Check(blankDepartmentDashboard.Students.Count==allDashboard.Students.Count,"Boş bölüm filtresi listeyi boşaltmaz");
+var departmentDashboard=await Dashboard(managerApi,person.Department);
+Check(departmentDashboard.Students.Any(s=>s.Id==p.Id)&&departmentDashboard.Students.All(s=>s.Student.Department==person.Department),"Bölüm filtresi yalnız eşleşen öğrencileri gösterir");
+var filterPeriod=await db.Participations.SingleAsync(x=>x.Id==p.Id);filterPeriod.AdvisorId=advisor;await db.SaveChangesAsync();
+var advisorDashboard=await Dashboard(managerApi,null,advisor);
+Check(advisorDashboard.Students.Any(s=>s.Id==p.Id)&&advisorDashboard.Students.All(s=>s.AdvisorId==advisor),"Danışman filtresi yalnız atanmış öğrencileri gösterir");
+Check(!(await Dashboard(controller,null,null,otherPerson.Id)).Students.Any(),"Öğrenci liste filtresiyle başkasına erişemez");
+Check(((List<StudentFilterOption>)controller.ViewBag.FilterStudents).All(s=>s.Id==person.Id),"Filtre seçenekleri de öğrencinin yetki kapsamıyla sınırlıdır");
+Check((await Dashboard(controller)).AccountProfile?.Id==person.Id,"Öğrenci profil ekranı kendi veritabanı kaydını yükler");
+Check(await controller.Profile(p.Id,"updated@example.invalid","05000000009") is RedirectToActionResult&&await db.Students.AsNoTracking().AnyAsync(s=>s.Id==person.Id&&s.Email=="updated@example.invalid"&&s.Phone=="05000000009"),"İletişim güncellemesi veritabanında kalıcıdır");
+Check(await controller.Profile(p.Id,"gecersiz","05000000009") is BadRequestResult,"Geçersiz profil güncellemesi reddedilir");
+Check((await Dashboard(controller)).Plans.Any(x=>x.Id==plan.Id&&x.Days.Count>0),"Kaydedilmiş aylık plan tekrar açılınca yüklenir");
+Check(await managerApi.Register("10000000999","233301099","Yeni Sentetik Öğrenci",facultyName,"Test Bölümü","new-case@example.invalid","05000000099","TR000000000000000000000099",new(2026,10,1)) is RedirectToActionResult&&await db.Participations.AnyAsync(x=>x.Student.StudentNo=="233301099"),"Yeni öğrenci ve katılım veritabanına eklenir");
 Console.WriteLine($"RESULT: {passed} kontrol başarılı.");
 
 sealed class FrozenClock(DateTimeOffset now):TimeProvider {public override DateTimeOffset GetUtcNow()=>now;}

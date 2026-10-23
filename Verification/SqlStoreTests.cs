@@ -18,11 +18,11 @@ public static class SqlStoreTests
         var root=Path.GetFullPath(Path.Combine("Verification","StoreFixtures",Guid.NewGuid().ToString("N")));Directory.CreateDirectory(root);
         await using var db=new ApplicationDbContext(options);var store=new SqlApplicationStore(db,new StoreEnvironment(root));var count=0;
         void Check(bool ok,string name){if(!ok)throw new Exception("FAIL: "+name);Console.WriteLine("PASS: "+name);count++;}
-        var unique=Guid.NewGuid().ToString("N");var no=Random.Shared.Next(800000000,899999999).ToString();
-        var student=new StudentEntity{Id=Guid.NewGuid(),StudentNo=no,TcNo="90000000002",FirstName="Sentetik",LastName="SQL Test",StudentEmail=unique+"@example.invalid",Password="Synthetic-Sql-Test-2026!",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Phone="05000000000"};
+        var unique=Guid.NewGuid().ToString("N");var no="243301"+Random.Shared.Next(100,999).ToString();
+        var student=new StudentEntity{Id=Guid.NewGuid(),StudentNo=no,TcNo="23330100002",FirstName="Sentetik",LastName="SQL Test",StudentEmail=unique+"@example.invalid",Password="123456",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Phone="05000000000"};
         Check(await store.TestConnectionAsync(),"SQL veri deposu bağlantısı");
         Check(await store.RegisterStudentAsync(student),"SQL öğrenci kayıt işlemi");
-        Check((await store.AuthenticateStudentAsync(no,"Synthetic-Sql-Test-2026!"))?.Id==student.Id,"SQL öğrenci numarasıyla giriş");
+        Check((await store.AuthenticateStudentAsync(no,"123456"))?.Id==student.Id,"SQL öğrenci numarasıyla giriş");
         Check(await store.AuthenticateStudentAsync(no,"yanlis")==null,"SQL yanlış parola reddi");
         Check(StudentPassword.IsHash((await db.Students.SingleAsync(s=>s.Id==student.Id)).Password),"SQL parolanın özet saklanması");
         var duplicate=SqlApplicationStore.ConvertTo<StudentEntity>(student);duplicate.Id=Guid.NewGuid();Check(!await store.RegisterStudentAsync(duplicate),"SQL mükerrer öğrenci reddi");
@@ -41,7 +41,7 @@ public static class SqlStoreTests
         Check(!await store.AssignStudentToUnitAsync(second.Id,unit.Id,null,null),"SQL dolu kontenjan reddi");
         await store.DeleteUnitAsync(unit.Id);Check((await store.GetUnitByIdAsync(unit.Id))!.IsActive==false&&(await store.GetApplicationByIdAsync(app.Id))!.AssignedUnitId==unit.Id,"Birim pasifleştirme geçmiş atamayı korur");
         await using(var reopened=new ApplicationDbContext(options)){var persisted=new SqlApplicationStore(reopened,new StoreEnvironment(root));Check((await persisted.GetStudentByEmailAsync(student.StudentEmail))?.Id==student.Id&&await reopened.ApplicationDocuments.AnyAsync(d=>d.Id==document.Id),"Yeni bağlantıda kayıt ve belge kalıcılığı");}
-        var source=Path.Combine(root,"import");Directory.CreateDirectory(source);var imported=new StudentEntity{Id=Guid.NewGuid(),StudentNo=Random.Shared.Next(900000000,999999999).ToString(),TcNo="90000000010",FirstName="Sentetik",LastName="Aktarım",StudentEmail="import-"+unique+"@example.invalid",Password="Synthetic-Import-2026!",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Phone="05000000000"};
+        var source=Path.Combine(root,"import");Directory.CreateDirectory(source);var imported=new StudentEntity{Id=Guid.NewGuid(),StudentNo=Random.Shared.Next(233301000,999999999).ToString(),TcNo="23330100010",FirstName="Sentetik",LastName="Aktarım",StudentEmail="import-"+unique+"@example.invalid",Password="123456",Faculty="Teknoloji Fakültesi",Department="Sentetik Bölüm",Phone="05000000000"};
         await File.WriteAllTextAsync(Path.Combine(source,"students.json"),JsonSerializer.Serialize(new[]{imported}));
         var importer=new LegacySqlImporter(db);var preview=await importer.ImportAsync(source,false);Check(preview.StudentsAdded==1&&!await db.Students.AnyAsync(s=>s.Id==imported.Id),"Aktarım önizlemesi veri yazmaz");
         var result=await importer.ImportAsync(source,true);Check(result.StudentsAdded==1&&(await db.Students.FindAsync(imported.Id))!.StudentNo==imported.StudentNo,"Aktarım kimliği ve öğrenci numarasını korur");

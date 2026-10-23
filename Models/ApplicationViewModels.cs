@@ -90,6 +90,7 @@ namespace IskurOtomasyonu.Models
 
     public class ApplicationDetailViewModel
     {
+        public List<DocumentReview> Reviews { get; set; } = new();
         public ApplicationEntity Application { get; set; } = new();
         public List<ApplicationDocumentEntity> Documents { get; set; } = new();
         public UnitEntity? AssignedUnit { get; set; }
@@ -209,9 +210,9 @@ namespace IskurOtomasyonu.Models
 
     public class StudentLoginViewModel
     {
-        [Required(ErrorMessage = "Okul e-posta adresi zorunludur.")]
-        [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
-        [Display(Name = "Kurumsal E-Posta")]
+        [Required(ErrorMessage = "Öğrenci numarası zorunludur.")]
+        [RegularExpression(AccountConventions.StudentNumberPattern, ErrorMessage=AccountConventions.StudentNumberMessage)]
+        [Display(Name = "Öğrenci numarası")]
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Şifre zorunludur.")]
@@ -239,6 +240,7 @@ namespace IskurOtomasyonu.Models
         public string LastName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Öğrenci Numarası zorunludur.")]
+        [RegularExpression(AccountConventions.StudentNumberPattern, ErrorMessage=AccountConventions.StudentNumberMessage)]
         [Display(Name = "Öğrenci No")]
         public string StudentNo { get; set; } = string.Empty;
 
@@ -248,7 +250,7 @@ namespace IskurOtomasyonu.Models
         public string StudentEmail { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Şifre zorunludur.")]
-        [StringLength(100, MinimumLength = 6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+        [RegularExpression(AccountConventions.StudentPasswordPattern, ErrorMessage = "Öğrenci şifresi tam 6 rakamdan oluşmalıdır.")]
         [DataType(DataType.Password)]
         [Display(Name = "Şifre")]
         public string Password { get; set; } = string.Empty;

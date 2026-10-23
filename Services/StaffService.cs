@@ -11,8 +11,8 @@ public class StaffService(ApplicationDbContext database, ILogger<StaffService> l
     public async Task<SqlStaffEntity?> AuthenticateAsync(string? username, string? password)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) return null;
-        var normalized = username.Trim().ToLowerInvariant();
-        if (!normalized.Contains('@')) normalized += "@selcuk.edu.tr";
+        var normalized = AccountConventions.NormalizeStaffUsername(username);
+        if(normalized==null||!AccountConventions.ValidStaffPassword(password))return null;
         var staff = await database.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Username == normalized && s.IsActive);
         if (staff == null) return null;
         if (staff.Role != "SUPER" && (!new[] { "FACULTY", "HEAD", "ADVISOR" }.Contains(staff.Role) || !FacultyConstants.Faculties.Contains(staff.Faculty))) return null;

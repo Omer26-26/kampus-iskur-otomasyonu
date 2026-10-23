@@ -1,0 +1,6 @@
+StudentNo Start Reason ActorId ParticipationId
+--------- ----- ------ ------- ---------------
+233301705 2026-10-23 Arayüzden SQL kaydı ve yeniden görüntüleme gösterimi F95EFC1E-1088-48C2-BB62-839F2C46C8F9 D29C2CA7-A801-4DF8-9221-CD7EE77BA43E
+RejectedDocumentCount
+---------------------
+2

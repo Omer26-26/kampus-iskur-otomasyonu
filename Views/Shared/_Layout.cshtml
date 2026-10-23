@@ -42,7 +42,7 @@
                     <div class="su-brand-divider-vertical d-none d-sm-block"></div>
                     <div class="su-navbar-brand-labels d-none d-sm-flex flex-column">
                         <span class="su-brand-title-main">İŞKUR GENÇLİK PROGRAMI</span>
-                        <span class="su-brand-subtitle-sub">TEKNOLOJİ FAKÜLTESİ · ÖĞRENCİ ÇALIŞMA VE TAKİP SİSTEMİ</span>
+                        <span class="su-brand-subtitle-sub">ÖĞRENCİ ÇALIŞMA VE TAKİP SİSTEMİ</span>
                     </div>
                 </a>
 
@@ -180,19 +180,19 @@
                                 }
                                 
                                 <div class="su-field-group mb-3">
-                                    <label for="studentLoginEmail" class="su-field-label">Kullanıcı Adı</label>
+                                    <label for="studentLoginEmail" class="su-field-label">Öğrenci numarası</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
-                                        <input type="text" name="LoginModel.Email" id="studentLoginEmail" value="@ViewBag.StudentLoginEmail" class="su-input-field" inputmode="numeric" maxlength="9" pattern="[0-9]{9}" autocomplete="username" required />
+                                        <input type="text" name="LoginModel.Email" id="studentLoginEmail" value="@ViewBag.StudentLoginEmail" class="su-input-field" inputmode="numeric" maxlength="9" pattern="[0-9]{4}(01|11)[0-9]{3}" aria-describedby="student-login-help" autocomplete="username" required />
                                         <span class="su-domain-badge su-domain-badge--blue">@@ogr.selcuk.edu.tr</span>
                                     </div>
                                 </div>
 
                                 <div class="su-field-group mb-3">
-                                    <label for="studentLoginPass" class="su-field-label">Parola</label>
+                                    <p id="student-login-help" class="small text-muted">Örnek: 233301033 = 23 giriş yılı · 33 bölüm · 01 normal / 11 ikinci öğretim · 033 sıra. Parolanız 6 rakamdır.</p><label for="studentLoginPass" class="su-field-label">Parola</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-lock"></i></div>
-                                        <input type="password" name="LoginModel.Password" id="studentLoginPass" autocomplete="current-password" class="su-input-field" placeholder="Parolanız" required />
+                                        <input type="password" name="LoginModel.Password" id="studentLoginPass" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="current-password" class="su-input-field" placeholder="Parolanız" required />
                                         <button type="button" class="su-addon-action" aria-label="Parolayı göster" aria-pressed="false" onclick="togglePassVisibility('studentLoginPass', this)">
                                             <i class="fa-solid fa-eye text-muted"></i>
                                         </button>
@@ -249,7 +249,7 @@
                                     <label for="adminLoginUsername" class="su-field-label">Kullanıcı Adı</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
-                                        <input type="text" name="username" id="adminLoginUsername" value="@TempData["StaffLoginUsername"]" class="su-input-field" placeholder="Kullanıcı adınız" autocomplete="username" required />
+                                        <input type="text" name="username" id="adminLoginUsername" value="@TempData["StaffLoginUsername"]" class="su-input-field" placeholder="isim_soyisim" autocomplete="username" required />
                                         <span class="su-domain-badge su-domain-badge--teal">@@selcuk.edu.tr</span>
                                     </div>
                                 </div>
@@ -258,7 +258,7 @@
                                     <label for="adminLoginPass" class="su-field-label">Parola</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-lock"></i></div>
-                                        <input type="password" name="password" id="adminLoginPass" class="su-input-field" placeholder="Parolanız" autocomplete="current-password" required />
+                                        <input type="password" name="password" id="adminLoginPass" minlength="6" maxlength="6" pattern="[a-z]{6}" class="su-input-field" placeholder="Parolanız" autocomplete="current-password" required />
                                         <button type="button" class="su-addon-action" aria-label="Parolayı göster" aria-pressed="false" onclick="togglePassVisibility('adminLoginPass', this)">
                                             <i class="fa-solid fa-eye text-muted"></i>
                                         </button>
@@ -269,7 +269,7 @@
 
                                 <div class="d-flex align-items-center justify-content-between mb-3 su-opt-row">
                                     <a href="https://eposta.selcuk.edu.tr" target="_blank" class="su-form-link su-form-link--dark">
-                                        Parolamı Unuttum
+                                        Personel e-posta hizmeti
                                     </a>
                                 </div>
 

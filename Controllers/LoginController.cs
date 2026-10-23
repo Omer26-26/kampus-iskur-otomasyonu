@@ -42,7 +42,7 @@ namespace IskurOtomasyonu.Controllers
                 logger.LogError(ex, "Personel girişinde veritabanına erişilemedi.");
                 TempData["StaffLoginError"] = "Personel veritabanına erişilemiyor. Lütfen daha sonra tekrar deneyiniz.";
             }
-            TempData["StaffLoginUsername"] = username;
+            TempData["StaffLoginUsername"] = username?.Split('@')[0];
             return RedirectToAction("Index", "Iskur", new { login = "staff", staffReturnUrl = returnUrl });
         }
 

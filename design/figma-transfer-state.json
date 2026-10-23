@@ -1,0 +1,14 @@
+{
+  "fileUrl": "https://www.figma.com/design/pkYORwWq2AFU7YbtytI7HM",
+  "checkedAt": "2026-10-23",
+  "status": "blocked_no_edit_access",
+  "reason": "Figma create_session ve get_metadata çağrıları düzenleme erişimi olmadığını bildirdi. Mevcut ekran kimlikleri okunamadı; Figma'da değişiklik yapılmadı.",
+  "pendingScreens": [
+    {"screen":"Öğrenci ve personel girişi","source":"Views/Shared/_Layout.cshtml","changes":"Öğrenci numarası ve altı karakterli parola kuralları; isim_soyisim personel adresi."},
+    {"screen":"Öğrenci kayıt ve belgeleri","source":"Views/Kayit/Index.cshtml","changes":"Belge ret gerekçesi, yeniden yükleme, DOCX desteği ve belge beklemeden başlangıç durumu."},
+    {"screen":"Başvuru inceleme","source":"Views/Admin/Detail.cshtml","changes":"Belge bazında gerekçeli ret ve dosya geçmişi."},
+    {"screen":"Kazanan öğrenci listesi","source":"Views/Uyeler/Index.cshtml","changes":"Tarih ve gerekçeyle belge beklemeden başlatma ve yeni durum filtresi."},
+    {"screen":"Devam takibi ve yönetim ayarları","source":"Views/Program/Workspace","changes":"Sabit fakülte QR okuyucusu, giriş/çıkış saatleri, gün istisnaları ve yerleşke ayarları."}
+  ],
+  "nextStep": "Erişim sağlandığında mevcut çerçeveleri belirleyip yerlerinde düzenlenebilir katmanlarla güncelle; başarılı eşitleme doğrulanmadan tamamlandı işaretleme."
+}

@@ -14,7 +14,7 @@ public class MemberViewModel
     [Required, RegularExpression(@"^[1-9][0-9]{10}$", ErrorMessage = "T.C. kimlik numarası 11 haneli olmalıdır.")]
     [Display(Name = "T.C. Kimlik No")]
     public string TcNo { get; set; } = "";
-    [Required(ErrorMessage = "Öğrenci numarası zorunludur."), RegularExpression(@"^[0-9]{9}$", ErrorMessage = "Öğrenci numarası 9 haneli olmalıdır.")]
+    [Required(ErrorMessage = "Öğrenci numarası zorunludur."), RegularExpression(AccountConventions.StudentNumberPattern, ErrorMessage = AccountConventions.StudentNumberMessage)]
     [Display(Name = "Öğrenci Numarası")]
     public string StudentNo { get; set; } = "";
     [Required, StringLength(200)]

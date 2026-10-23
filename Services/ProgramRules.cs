@@ -33,7 +33,7 @@ public static class ProgramRules
     {
         var bucket = now.ToUnixTimeSeconds() / 30;
         var data = $"{window.Id:N}.{bucket}";
-        return data + "." + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(window.Secret), Encoding.UTF8.GetBytes(data)));
+        return data + "." + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(window.Secret), Encoding.UTF8.GetBytes(data + "." + window.Operation)));
     }
     public static bool ValidToken(QrWindow window, string token, DateTimeOffset now)
     {
