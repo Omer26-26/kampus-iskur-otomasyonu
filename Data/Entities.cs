@@ -58,6 +58,26 @@ public sealed class ProgramParticipation
     public ICollection<MonthlyWorkPlan> MonthlyPlans { get; set; } = new List<MonthlyWorkPlan>();
     public ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
     public ICollection<LeaveBalanceMovement> LeaveMovements { get; set; } = new List<LeaveBalanceMovement>();
+    public ICollection<StudentTask> Tasks { get; set; } = new List<StudentTask>();
+}
+
+public sealed class StudentTask
+{
+    public Guid Id { get; set; }
+    public Guid ProgramParticipationId { get; set; }
+    public ProgramParticipation ProgramParticipation { get; set; } = null!;
+    public Guid AssignedByUserId { get; set; }
+    public AppUser AssignedByUser { get; set; } = null!;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateOnly DueDate { get; set; }
+    public string Priority { get; set; } = "Normal";
+    public string Status { get; set; } = "Assigned";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public byte[] RowVersion { get; set; } = [];
 }
 
 public sealed class AdvisorAssignment

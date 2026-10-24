@@ -24,9 +24,13 @@ Selçuk Üniversitesi Kampüs İŞKUR öğrencilerinin devam/devamsızlık, gün
 - Yönetici başvuru listesi, yetkili belge indirme, ön inceleme onayı veya gerekçeli düzeltme/ret
 - Öğrenci ödeme tahmini: ay içindeki planlı günler, günlük İŞKUR tutarı, saatlik net asgari ücret karşılaştırması ve duyurulan ödeme tarihi alanı
 
-Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Vize kapsamındaki öğrenci profili, öğrenci listesi ve aylık çalışma planı EF Core üzerinden SQL Server veritabanına bağlanmıştır. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
+Proje hâlâ kurgusal verilerle çalışan bir prototiptir. Ana sayfa, üniversite sitesinden Kampüs İŞKUR portalına geçişi canlandırır; gerçek Selçuk Üniversitesi sitesinde bir bağlantı yayımlanmış değildir. Geliştirme ortamında öğrenci ve beş personel hesabıyla çerez tabanlı rol ayrımı çalışır. Gerçek okul hesabı, SSO ve SÜMOB henüz bağlı değildir. Öğrenci profili, öğrenci listesi, aylık çalışma planı, izin ve görev kayıtları EF Core üzerinden SQL Server veritabanına bağlanmıştır. Diğer demo ekranları gerçek operasyon verisi gibi sunulmamalıdır.
 
 Bölüm başkanı, kendi bölümündeki aktif öğrencinin detay ekranından aktif bir danışman atayabilir. Önceki atama silinmez; bitiş tarihiyle geçmişte saklanır. Bu işlem gerçek personel sistemi entegrasyonu değil, kurgusal hesaplarla çalışan prototip akışıdır.
+
+Görev Yönetimi ekranında danışman yalnızca güncel danışmanlığındaki, bölüm başkanı yalnızca kendi bölümündeki, fakülte düzeyindeki personel ise tüm aktif öğrencilere görev atayabilir. Görev başlığı, açıklama, son tarih ve öncelik SQL Server'da tutulur; öğrenci Görevlerim ekranında başladı/tamamladı durumunu günceller. Yetkili personel açık görevi iptal edebilir. İşlemler denetim kaydına yazılır; görev tamamlandı işareti çalışma saati, puantaj veya ödeme kaydı oluşturmaz.
+
+Personel panelindeki **Çalışma Sorgusu**, varsayılan olarak bugünün planlı vardiyalarını gösterir; tarih, öğrenci adı/numarası, bölüm, çalışma birimi ve plan durumu birlikte filtrelenebilir. Danışman yalnızca atandığı, bölüm başkanı yalnızca kendi bölümündeki öğrencileri görür. Öğrenciler listesine de çalışma birimi ve aylık plan durumu filtreleri eklendi. Bu sorgu fiilî katılımı değil, SQL Server'daki planları gösterir; taslak ve incelemedeki günler ayrıca etiketlenir.
 
 ## Dokümana göre geliştirme
 
@@ -42,16 +46,18 @@ Bölüm başkanı, kendi bölümündeki aktif öğrencinin detay ekranından akt
 ## Yeni portal akışı
 
 - Ana sayfadan öğrenci veya yönetici girişi
-- Öğrenci için SÜMOB benzeri örnek ders programı ve haftalık ders/çalışma takvimi
-- Vardiya ekleme ve kaldırma; ders çakışması, günlük 7,5 saat ve haftalık 3 gün / 22,5 saat denetimi
+- Öğrenci için SÜMOB benzeri örnek ders programını ve SQL kayıtlı İŞKUR günlerini birleştiren aylık/haftalık takvim
+- Takvimde gün seçerek saatlik planı açma; uygun ders boşluğuna önerilen tam/yarım gün vardiyası ekleme, güncelleme ve kaldırma
+- Ders çakışması, kapalı gün, günlük 7,5 saat ve haftalık 3 gün / 22,5 saat denetimi (kurumca netleştirilene kadar değiştirilebilir demo varsayımı)
+- Başvuruda belge bazında onay/ret gerekçesi, öğrenci yeniden yüklemesi ve önceki sürümlerin yetkili inceleme geçmişi
 - Kaynak bağlantılarıyla program kuralları
-- Geliştirme ortamı için örnek hesaplar: `elif.yilmaz@ogr.selcuk.edu.tr` / `Deneme2026!` ve `yonetici@selcuk.edu.tr` / `Deneme2026!`
+- Geliştirme ortamında giriş ekranındaki **Demo hesaplarını göster** bölümünde öğrenci ve beş personel hesabı tek tıkla açılır; bu kısayol üretim ortamında kapalıdır. Elle giriş için örnek hesaplar: `elif.yilmaz@ogr.selcuk.edu.tr` / `Deneme2026!` ve `yonetici@selcuk.edu.tr` / `Deneme2026!`
 
 Gerçek okul şifreleri bu demoya girilmemelidir. Planlanan çalışma günleri veritabanında tutulur; SÜMOB dersleri örnek veridir. İŞKUR Gençlik Programı sınırları için [İŞKUR](https://engelsiz.iskur.gov.tr/faaliyetlerimiz/iskur-genclik-programi/) ve [Selçuk Üniversitesi](https://selcuk.edu.tr/birim/icerik/3762/iskur-genclik-programi-basvurulari-basladi-52622?culture=en-US&ui-culture=en-US) açıklamaları esas alınmıştır.
 
 `Ödemelerim` ekranı bordro değildir: planlanan gün × İŞKUR'un yayımladığı günlük 1.375 TL ile tahmini program tutarını hesaplar. Ayrıca karşılaştırma için [2026 net asgari ücretini](https://www.csgb.gov.tr/poco-pages/asgari-ucret/) (28.075,50 TL/ay) 225 saate bölüp planlanan saatlerle çarpar; bu ikinci tutar İŞKUR ödeme formülü değildir. Her iki oran `appsettings.json` içindeki `Payments` bölümünden güncellenebilir. Kesin ödeme günü yayımlanmadığı için tarih boş gösterilir; resmî duyuru gelirse ilgili ay için `Payments:AnnouncedPaymentDates` altında `"2026-10": "YYYY-MM-DD"` biçiminde girilebilir. Fiilî katılım, onaylı puantaj, gerçek ödeme ve banka entegrasyonu henüz yoktur.
 
-Başvuru ekranı da yalnızca demodur; resmî başvuru veya kabul işlemi yapmaz. Belge kontrol listesi geçmiş Selçuk Üniversitesi duyurularından örneklenmiştir ve her dönem değişebilir. Gerçek kişisel belgeler yüklenmemelidir. Demo dosyaları `App_Data/DemoApplications` altında, web kökünün dışında tutulur; bu klasör `.gitignore` kapsamındadır. Yükleme 5 MB ile ve PDF/PNG/JPG imza kontrolüyle sınırlıdır. Gerçek kullanım öncesinde kurum SSO'su, veritabanı, virüs taraması, erişim/audit kayıtları, KVKK saklama-imha politikası ve güncel belge kuralları gereklidir. Palet resmî site renklerinden esinlenir; resmî kurumsal kimlik veya logo kopyalanmaz.
+Başvuru ekranı da yalnızca demodur; resmî başvuru veya kabul işlemi yapmaz. Belge kontrol listesi geçmiş Selçuk Üniversitesi duyurularından örneklenmiştir ve her dönem değişebilir. Gerçek kişisel belgeler yüklenmemelidir. Demo dosyaları ve yeniden yükleme geçmişi `App_Data/DemoApplications` altında, web kökünün dışında tutulur; bu klasör `.gitignore` kapsamındadır. Yükleme 5 MB ile ve PDF/PNG/JPG imza kontrolüyle sınırlıdır. Gerçek kullanım öncesinde kurum SSO'su, veritabanı, virüs taraması, erişim/audit kayıtları, KVKK saklama-imha politikası ve güncel belge kuralları gereklidir. Palet resmî site renklerinden esinlenir; resmî kurumsal kimlik veya logo kopyalanmaz.
 
 ## Çalıştırma
 

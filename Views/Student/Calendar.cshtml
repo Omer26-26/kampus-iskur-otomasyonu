@@ -1,0 +1,127 @@
+@model CalendarScheduleViewModel
+@using IskurOtomasyonu.Models
+@{
+    ViewData["Title"] = "Ders ve Çalışma Takvimim";
+    ViewData["Subtitle"] = "Derslerini ve İŞKUR günlerini tek takvimde planla";
+    ViewData["AppSection"] = "Student";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var isMonth = Model.ViewMode == "month";
+    var previous = isMonth ? Model.MonthStart.AddMonths(-1) : Model.SelectedDate.AddDays(-7);
+    var next = isMonth ? Model.MonthStart.AddMonths(1) : Model.SelectedDate.AddDays(7);
+    var periodTitle = isMonth ? Model.MonthStart.ToString("MMMM yyyy", tr) : $"{Model.RangeStart.ToString("d MMMM", tr)} – {Model.RangeEnd.ToString("d MMMM yyyy", tr)}";
+    var monthPlan = ViewData["MonthPlan"] as MonthlyPlanOverview;
+    var canEditMonth = Model.Policy.IsMonthEditable(Model.SelectedDate, today);
+    var dayShift = Model.SelectedDayShifts.FirstOrDefault();
+    var canEditDayShift = dayShift is not null && canEditMonth && MonthlyPlanStatus.CanEdit(dayShift.PlanStatus);
+    var dateError = Model.Policy.ValidateDate(Model.SelectedDate, today);
+    var suggested = dayShift is null ? Model.SuggestedShift() : null;
+    var dayNames = new[] { "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" };
+}
+
+<section class="calendar-intro">
+    <div><span class="section-kicker">DERS + İŞKUR · TEK TAKVİM</span><h2>Ayını bir bakışta gör.</h2><p>Bir güne dokun; derslerini saat saat incele ve uygun çalışma saatlerini o günün içinden seç.</p></div>
+    <a asp-controller="Home" asp-action="Rules" class="btn btn-light">Program kuralları ↗</a>
+</section>
+
+<div class="source-banner" role="note"><span class="source-banner-mark">SÜ</span><div><strong>SÜMOB örnek ders verisi</strong><p>Resmî SÜMOB bağlantısı henüz kurulmadı. Mavi dersler şimdilik örnek veridir; yeşil İŞKUR günleri veritabanından gelir.</p></div><span class="source-banner-status">DEMO</span></div>
+
+@if (TempData["ScheduleError"] is string scheduleError) { <div class="alert alert-danger mt-3" role="alert">@scheduleError</div> }
+
+<section class="calendar-overview" aria-label="Çalışma özeti">
+    <div><span>Seçili hafta</span><strong>@((Model.WeekMinutes / 60m).ToString("0.##", tr)) <small>/ @((Model.Policy.MaxMinutesPerWeek / 60m).ToString("0.##", tr)) saat</small></strong></div>
+    <div><span>Çalışma günü</span><strong>@Model.WeekDayCount <small>/ @Model.Policy.MaxDaysPerWeek gün</small></strong></div>
+    <div><span>Bu ay</span><strong>@Model.MonthShifts.Count <small>planlanan gün</small></strong></div>
+    <div><span>Plan durumu</span><strong>@(monthPlan is null ? "Henüz oluşturulmadı" : MonthlyPlanStatus.Label(monthPlan.Status))</strong></div>
+</section>
+
+<section class="app-card calendar-board" aria-label="Ders ve çalışma takvimi">
+    <header class="calendar-toolbar">
+        <div class="calendar-navigation">
+            <a asp-action="Schedule" asp-route-date="@today.ToString("yyyy-MM-dd")" asp-route-view="@Model.ViewMode" class="calendar-today">Bugün</a>
+            <a asp-action="Schedule" asp-route-date="@previous.ToString("yyyy-MM-dd")" asp-route-view="@Model.ViewMode" class="calendar-nav-arrow" aria-label="Önceki @(isMonth ? "ay" : "hafta")">‹</a>
+            <a asp-action="Schedule" asp-route-date="@next.ToString("yyyy-MM-dd")" asp-route-view="@Model.ViewMode" class="calendar-nav-arrow" aria-label="Sonraki @(isMonth ? "ay" : "hafta")">›</a>
+            <h2>@periodTitle</h2>
+        </div>
+        <div class="calendar-view-switch" role="group" aria-label="Takvim görünümü">
+            <a asp-action="Schedule" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" asp-route-view="month" class="@(isMonth ? "is-active" : "")" aria-current="@(isMonth ? "page" : null)">Ay</a>
+            <a asp-action="Schedule" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" asp-route-view="week" class="@(!isMonth ? "is-active" : "")" aria-current="@(!isMonth ? "page" : null)">Hafta</a>
+        </div>
+    </header>
+    <div class="calendar-legend"><span><i class="legend-course"></i> Ders · SÜMOB örneği</span><span><i class="legend-work"></i> İŞKUR çalışması</span><small>Bir günü seçerek saatlik görünümü aç</small></div>
+    <div class="calendar-scroll"><div class="calendar-grid @(isMonth ? "is-month" : "is-week")">
+        @foreach (var name in dayNames) { <div class="calendar-weekday">@name</div> }
+        @foreach (var day in Model.Days)
+        {
+            var outside = day.Date.Month != Model.SelectedDate.Month;
+            var dayUnavailable = Model.Policy.ValidateDate(day.Date, today) is not null;
+            <a asp-action="Schedule" asp-route-date="@day.Date.ToString("yyyy-MM-dd")" asp-route-view="@Model.ViewMode" asp-fragment="day-detail"
+               class="calendar-day @(outside && isMonth ? "is-outside" : "") @(day.Date == today ? "is-today" : "") @(day.Date == Model.SelectedDate ? "is-selected" : "") @(dayUnavailable ? "is-unavailable" : "")"
+               aria-label="@day.Date.ToString("d MMMM dddd", tr), @day.Events.Count etkinlik" aria-current="@(day.Date == today ? "date" : null)">
+                <span class="calendar-day-number">@day.Date.Day <small>@(outside && isMonth ? day.Date.ToString("MMM", tr) : "")</small></span>
+                <span class="calendar-day-events">
+                    @foreach (var item in day.Events.Take(isMonth ? 3 : 8))
+                    {
+                        <span class="calendar-chip @item.Kind" title="@item.Title · @item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm")">
+                            <time>@item.Start.ToString("HH:mm")</time><span>@(item.Kind == "work" ? $"İŞKUR · {item.Detail}" : item.Title)</span>
+                        </span>
+                    }
+                    @if (day.Events.Count > (isMonth ? 3 : 8)) { <span class="calendar-more">+@(day.Events.Count - (isMonth ? 3 : 8)) etkinlik</span> }
+                </span>
+                @if (day.Events.Count == 0 && !outside) { <span class="calendar-day-empty">@(dayUnavailable ? "Çalışmaya kapalı" : "Plan eklemek için seç")</span> }
+            </a>
+        }
+    </div></div>
+</section>
+
+<section class="calendar-day-detail" id="day-detail" aria-labelledby="selected-day-title">
+    <div class="calendar-detail-heading"><div><span class="section-kicker">SEÇİLİ GÜN · SAAT SAAT</span><h2 id="selected-day-title">@Model.SelectedDate.ToString("d MMMM dddd", tr)</h2><p>@(Model.SelectedDay.Events.Count == 0 ? "Henüz ders veya çalışma kaydı yok." : $"{Model.SelectedDay.Events.Count} etkinlik · mavi ders, yeşil çalışma")</p></div><a asp-action="Schedule" asp-route-date="@today.ToString("yyyy-MM-dd")" asp-route-view="@Model.ViewMode" class="btn btn-light btn-sm">Bugüne dön</a></div>
+    <div class="calendar-detail-layout">
+        <div class="app-card calendar-hour-card">
+            <div class="calendar-hour-grid">
+                @for (var hour = 8; hour <= 20; hour++) { <span class="calendar-hour-label" style="top:@((hour - 8) * 100 / 12)%">@hour.ToString("00").00</span> }
+                <div class="calendar-hour-track">
+                    @foreach (var item in Model.SelectedDay.Events)
+                    {
+                        <div class="calendar-hour-event @item.Kind" style="top:@(item.TopPercent)%;height:@(item.HeightPercent)%">
+                            <strong>@item.Title</strong><span>@item.Start.ToString("HH:mm")–@item.End.ToString("HH:mm") · @item.Detail</span>
+                        </div>
+                    }
+                    @if (Model.SelectedDay.Events.Count == 0) { <div class="calendar-hour-empty">@(dateError is null ? "Bu gün boş görünüyor. Derslerinle çakışmayan bir İŞKUR çalışma saati ekleyebilirsin." : "Bu günün saatlik planı boş. Çalışma seçimi mevcut program kuralına göre kapalı.")</div> }
+                </div>
+            </div>
+        </div>
+        <aside class="app-card calendar-planner">
+            <span class="section-kicker">BU GÜNÜ PLANLA</span><h3>İŞKUR çalışma saati</h3>
+            @if (dayShift is not null) { <div class="calendar-existing-shift"><strong>@dayShift.Start.ToString("HH:mm")–@dayShift.End.ToString("HH:mm")</strong><small>@dayShift.Unit · @(dayShift.DayPart == "Half" ? "Yarım gün" : "Tam gün") · @MonthlyPlanStatus.Label(dayShift.PlanStatus)</small></div> }
+            @if (!canEditMonth) { <p class="calendar-plan-note">Bu ayın düzenleme aralığı kapalı. Görünüm ve geçmiş kayıtlar açık kalır.</p> }
+            else if (dayShift is not null && !canEditDayShift) { <p class="calendar-plan-note">İncelemedeki veya onaylanmış çalışma günü değiştirilemez.</p> }
+            else if (dateError is not null) { <p class="calendar-plan-note">@dateError</p> }
+            else if (dayShift is null && Model.WeekDayCount >= Model.Policy.MaxDaysPerWeek) { <p class="calendar-plan-note">Bu haftanın çalışma günü sınırı dolu. Önce başka bir günü kaldırın.</p> }
+            else if (dayShift is null && suggested is null) { <p class="calendar-plan-note">Derslerle çakışmayan tam veya yarım gün çalışma aralığı bulunamadı.</p> }
+            else
+            {
+                <form asp-action="@(dayShift is null ? "AddShift" : "UpdateShift")" method="post" class="calendar-plan-form">
+                    @if (dayShift is null) { <input type="hidden" name="date" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" /> }
+                    else { <input type="hidden" name="id" value="@dayShift.Id" /><input type="hidden" name="returnDate" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" /> }
+                    <input type="hidden" name="calendarView" value="@Model.ViewMode" />
+                    <label>Gün türü<select name="dayPart" class="form-select"><option value="Full" selected="@((dayShift?.DayPart ?? suggested?.DayPart) != "Half")">Tam gün · @(Model.Policy.FullDayMinutes / 60) sa @(Model.Policy.FullDayMinutes % 60) dk</option><option value="Half" selected="@((dayShift?.DayPart ?? suggested?.DayPart) == "Half")">Yarım gün · @(Model.Policy.HalfDayMinutes / 60) sa @(Model.Policy.HalfDayMinutes % 60) dk</option></select></label>
+                    <div class="calendar-time-inputs"><label>Başlangıç<input name="start" type="time" class="form-control" value="@(dayShift?.Start.ToString("HH:mm") ?? suggested?.Start.ToString("HH:mm"))" required /></label><label>Bitiş<input name="end" type="time" class="form-control" value="@(dayShift?.End.ToString("HH:mm") ?? suggested?.End.ToString("HH:mm"))" required /></label></div>
+                    <button type="submit" class="btn btn-primary w-100">@(dayShift is null ? "Bu güne çalışma ekle" : "Çalışma saatini güncelle")</button>
+                    @if (dayShift is null) { <small>Ders programına göre önerilen uygun saatler seçildi; istersen değiştirebilirsin.</small> }
+                    <small>Ders çakışması ve haftalık sınırlar kaydetmeden önce kontrol edilir.</small>
+                </form>
+            }
+            @if (canEditDayShift) { <form asp-action="RemoveShift" method="post" class="calendar-remove-form"><input type="hidden" name="id" value="@dayShift!.Id" /><input type="hidden" name="returnDate" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="calendarView" value="@Model.ViewMode" /><button type="submit" class="btn btn-outline-danger w-100">Bu günün çalışmasını kaldır</button></form> }
+            <div class="calendar-rule-summary"><span>Seçili haftada <strong>@Model.WeekDayCount / @Model.Policy.MaxDaysPerWeek gün</strong></span><span><strong>@((Model.WeekMinutes / 60m).ToString("0.##", tr)) saat</strong> planlandı</span></div>
+        </aside>
+    </div>
+</section>
+
+<section class="app-card calendar-month-status" aria-label="Aylık plan durumu"><div><span class="section-kicker">AYLIK PLAN · KALICI KAYIT</span><h2>@Model.MonthStart.ToString("MMMM yyyy", tr)</h2><p>@Model.MonthShifts.Count çalışma günü · @((Model.MonthShifts.Sum(shift => shift.Minutes) / 60m).ToString("0.##", tr)) saat · @(monthPlan is null ? "Taslak oluşturulmadı" : MonthlyPlanStatus.Label(monthPlan.Status))</p></div>
+    @if (canEditMonth && monthPlan is not null && MonthlyPlanStatus.CanSubmit(monthPlan.Status, monthPlan.DayCount))
+    {
+        <form asp-action="SubmitPlan" method="post"><input type="hidden" name="year" value="@Model.SelectedDate.Year" /><input type="hidden" name="month" value="@Model.SelectedDate.Month" /><input type="hidden" name="returnDate" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" /><input type="hidden" name="calendarView" value="@Model.ViewMode" /><button class="btn btn-primary" type="submit">Planı incelemeye gönder</button></form>
+    }
+    @if (monthPlan?.Status == MonthlyPlanStatus.NeedsRevision && !string.IsNullOrWhiteSpace(monthPlan.ReviewNote)) { <p class="calendar-review-note"><strong>Düzeltme gerekçesi:</strong> @monthPlan.ReviewNote</p> }
+</section>

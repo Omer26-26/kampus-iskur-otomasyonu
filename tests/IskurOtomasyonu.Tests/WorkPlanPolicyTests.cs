@@ -31,6 +31,13 @@ public sealed class WorkPlanPolicyTests
             .ValidateShift(new DateOnly(2026, 10, 23), new(9, 0), new(16, 30), "Full", Today));
 
     [Fact]
+    public void DateAvailabilityCanBeCheckedBeforeShowingWorkForm()
+    {
+        Assert.Null(policy.ValidateDate(new DateOnly(2026, 10, 23), Today));
+        Assert.NotNull(policy.ValidateDate(new DateOnly(2026, 10, 24), Today));
+    }
+
+    [Fact]
     public void FourthDayIsRejectedEvenWhenHoursRemain() =>
         Assert.NotNull(policy.ValidateWeek(new (DateOnly, int)[]
         {

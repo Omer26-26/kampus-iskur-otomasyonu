@@ -50,6 +50,41 @@ public sealed class DemoScheduleService(IskurDbContext db, ICourseScheduleProvid
         return new WeeklyScheduleViewModel { WeekStart = monday, Days = days, Shifts = shifts, Policy = policy };
     }
 
+    public async Task<CalendarScheduleViewModel> GetCalendarAsync(string studentEmail, DateOnly selectedDate, string? viewMode)
+    {
+        var mode = viewMode == "week" ? "week" : "month";
+        var monthStart = new DateOnly(selectedDate.Year, selectedDate.Month, 1);
+        var from = mode == "week" ? StartOfWeek(selectedDate) : StartOfWeek(monthStart);
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        var through = mode == "week" ? from.AddDays(6) : StartOfWeek(monthEnd).AddDays(6);
+        // Haftalık görünümde de aylık toplamı gösterebilmek için ayın tüm vardiyalarını al.
+        var shifts = await GetPlannedShiftsAsync(studentEmail,
+            from < monthStart ? from : monthStart,
+            through > monthEnd ? through : monthEnd);
+        var policy = await policies.GetAsync(selectedDate);
+        var meetingsByWeek = new Dictionary<DateOnly, IReadOnlyList<CourseMeeting>>();
+        var dayNames = new[] { "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" };
+        var days = new List<ScheduleDay>();
+        for (var date = from; date <= through; date = date.AddDays(1))
+        {
+            var week = StartOfWeek(date);
+            if (!meetingsByWeek.TryGetValue(week, out var meetings))
+                meetingsByWeek[week] = meetings = courses.GetCourses(studentEmail, week);
+            var courseEvents = meetings.Where(meeting => meeting.Day == date.DayOfWeek)
+                .Select(meeting => new ScheduleEvent(meeting.Title, meeting.Location, meeting.Start, meeting.End, "course"));
+            var shiftEvents = shifts.Where(shift => shift.Date == date)
+                .Select(shift => new ScheduleEvent("İŞKUR çalışması", shift.Unit, shift.Start, shift.End, "work", shift.Id));
+            days.Add(new ScheduleDay(date, dayNames[((int)date.DayOfWeek + 6) % 7],
+                courseEvents.Concat(shiftEvents).OrderBy(item => item.Start).ToArray()));
+        }
+
+        return new CalendarScheduleViewModel
+        {
+            SelectedDate = selectedDate, ViewMode = mode, RangeStart = from, RangeEnd = through,
+            Days = days, Shifts = shifts, Policy = policy
+        };
+    }
+
     public async Task<IReadOnlyList<WorkShift>> GetMonthAsync(string studentEmail, int year, int month)
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12) return [];

@@ -452,6 +452,70 @@ namespace IskurOtomasyonu.Data.Migrations
                     b.ToTable("StudentProfiles");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Data.StudentTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssignedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid>("ProgramParticipationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("ProgramParticipationId", "DueDate");
+
+                    b.HasIndex("Status", "DueDate");
+
+                    b.ToTable("StudentTasks");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Data.WorkUnit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -627,6 +691,25 @@ namespace IskurOtomasyonu.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Data.StudentTask", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Data.AppUser", "AssignedByUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IskurOtomasyonu.Data.ProgramParticipation", "ProgramParticipation")
+                        .WithMany("Tasks")
+                        .HasForeignKey("ProgramParticipationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AssignedByUser");
+
+                    b.Navigation("ProgramParticipation");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Data.Department", b =>
                 {
                     b.Navigation("Students");
@@ -648,6 +731,8 @@ namespace IskurOtomasyonu.Data.Migrations
                     b.Navigation("LeaveRequests");
 
                     b.Navigation("MonthlyPlans");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.StudentProfile", b =>

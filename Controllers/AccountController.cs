@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
 using IskurOtomasyonu.Security;
 using IskurOtomasyonu.Services;
@@ -38,6 +39,23 @@ public class AccountController(IWebHostEnvironment environment, VizeStudentServi
             return View(model);
         }
 
+        return await SignInDemoUserAsync(user, model.ReturnUrl, model.RememberMe);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuickDemoLogin(string? email, string? returnUrl)
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+        var account = DemoAccountCatalog.Find(email);
+        if (account is null) return BadRequest();
+        var user = await students.FindDemoUserAsync(account.Email);
+        if (user is null || user.Role != account.Role) return NotFound();
+        return await SignInDemoUserAsync(user, returnUrl, false);
+    }
+
+    private async Task<IActionResult> SignInDemoUserAsync(AppUser user, string? returnUrl, bool rememberMe)
+    {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -47,9 +65,10 @@ public class AccountController(IWebHostEnvironment environment, VizeStudentServi
         };
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
-            new AuthenticationProperties { IsPersistent = model.RememberMe });
+            new AuthenticationProperties { IsPersistent = rememberMe });
 
-        if (Url.IsLocalUrl(model.ReturnUrl)) return LocalRedirect(model.ReturnUrl);
+        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
+        var isStudent = user.Role == RoleNames.Student;
         return isStudent ? RedirectToAction("Dashboard", "Student") :
             user.Role is RoleNames.Advisor or RoleNames.DepartmentHead
                 ? RedirectToAction("Students", "Coordinator")

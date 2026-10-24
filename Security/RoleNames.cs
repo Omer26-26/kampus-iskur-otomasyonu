@@ -18,4 +18,5 @@ public static class PolicyNames
     public const string FacultyManagement = "FacultyManagement";
     public const string DepartmentManagement = "DepartmentManagement";
     public const string AdvisorWork = "AdvisorWork";
+    public const string TaskAssignment = "TaskAssignment";
 }

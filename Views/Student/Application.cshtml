@@ -42,20 +42,22 @@
             {
                 var required = ApplicationDocuments.IsRequired(requirement, Model.ResidenceType);
                 var document = Model.Documents.FirstOrDefault(x => x.Kind == requirement.Key);
-                <article class="application-doc @(document is not null ? "is-ready" : "")">
-                    <span class="application-doc-icon" aria-hidden="true">@(document is not null ? "✓" : "↑")</span>
+                var rejected = document?.ReviewStatus == "Rejected";
+                <article class="application-doc @(rejected ? "is-rejected" : document is not null ? "is-ready" : "")">
+                    <span class="application-doc-icon" aria-hidden="true">@(rejected ? "!" : document?.ReviewStatus == "Accepted" ? "✓" : document is not null ? "•" : "↑")</span>
                     <div class="application-doc-copy"><strong>@requirement.Title</strong><small>@(required ? requirement.Hint : "Yurtta kalan öğrenciler için bu örnekte zorunlu değil")</small>
                         @if (document is not null)
                         {
                             <a asp-action="DownloadApplicationDocument" asp-route-kind="@requirement.Key" class="application-file-link">@document.OriginalName · @(Math.Ceiling(document.Size / 1024.0)) KB</a>
                         }
+                        @if (rejected) { <small class="application-document-reason"><strong>Düzeltme gerekçesi:</strong> @document!.ReviewNote</small> }
                     </div>
-                    <span class="application-doc-status">@(document is not null ? "Yüklendi" : required ? "Eksik" : "İsteğe bağlı")</span>
+                    <span class="application-doc-status">@(rejected ? "Düzeltme istendi" : document?.ReviewStatus == "Accepted" ? "Uygun" : document is not null ? "İnceleme bekliyor" : required ? "Eksik" : "İsteğe bağlı")</span>
                     @if (editable)
                     {
                         <form asp-action="UploadApplicationDocument" method="post" enctype="multipart/form-data" class="application-upload-form">
                             <input type="hidden" name="kind" value="@requirement.Key" />
-                            <label class="application-file-picker">@(document is not null ? "Değiştir" : "Dosya seç")<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
+                            <label class="application-file-picker">@(rejected ? "Yeniden yükle" : document is not null ? "Değiştir" : "Dosya seç")<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
                             <button type="submit" class="application-upload-submit" title="Belgeyi yükle" aria-label="@requirement.Title belgesini yükle">Yükle</button>
                         </form>
                     }
@@ -86,7 +88,7 @@
 
         @if (Model.Status == "Rejected")
         {
-            <section class="app-card application-decision-card is-rejected"><span class="application-kicker">YÖNETİCİ NOTU</span><h3>Düzeltme istendi</h3><p>@Model.DecisionNote</p><small>Belgeyi değiştirip yeniden gönderebilirsin.</small></section>
+            <section class="app-card application-decision-card is-rejected"><span class="application-kicker">YÖNETİCİ NOTU</span><h3>Düzeltme istendi</h3><p>@Model.DecisionNote</p><small>@(Model.Documents.Any(x => x.ReviewStatus == "Rejected") ? "Yukarıda işaretli belgeyi yeniden yükleyip başvurunu tekrar incelemeye gönderebilirsin." : "Gerekli düzeltmeleri yaptıktan sonra başvurunu tekrar incelemeye gönderebilirsin.")</small></section>
         }
         else if (Model.Status == "Approved")
         {

@@ -19,15 +19,20 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(RoleNames.DepartmentHead));
     options.AddPolicy(PolicyNames.AdvisorWork, policy =>
         policy.RequireRole(RoleNames.Advisor));
+    options.AddPolicy(PolicyNames.TaskAssignment, policy =>
+        policy.RequireRole(RoleNames.Advisor, RoleNames.DepartmentHead, RoleNames.FacultySecretary,
+            RoleNames.DeanOffice, RoleNames.FacultyAdministration, RoleNames.Coordinator));
 });
 builder.Services.AddSingleton<ICourseScheduleProvider, DemoSumobCourseScheduleProvider>();
 builder.Services.AddScoped<DemoScheduleService>();
 builder.Services.AddScoped<WorkPlanPolicyProvider>();
 builder.Services.AddScoped<MonthlyPlanWorkflow>();
 builder.Services.AddScoped<LeaveService>();
+builder.Services.AddScoped<StudentTaskService>();
 builder.Services.Configure<IskurOtomasyonu.Models.PaymentSettings>(builder.Configuration.GetSection("Payments"));
 builder.Services.AddScoped<PaymentEstimateService>();
 builder.Services.AddScoped<VizeStudentService>();
+builder.Services.AddScoped<StaffWorkQueryService>();
 builder.Services.AddSingleton<ApplicationService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

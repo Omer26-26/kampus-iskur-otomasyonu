@@ -35,6 +35,10 @@ public class UploadedApplicationDocument
     public string ContentType { get; set; } = "";
     public long Size { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
+    public string ReviewStatus { get; set; } = "Pending";
+    public string? ReviewNote { get; set; }
+    public string? ReviewedBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
 }
 
 public class StudentApplication
@@ -49,9 +53,10 @@ public class StudentApplication
     public DateTimeOffset? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
     public List<UploadedApplicationDocument> Documents { get; set; } = [];
+    public List<UploadedApplicationDocument> DocumentHistory { get; set; } = [];
 
     public int RequiredCount => ApplicationDocuments.Requirements.Count(item => ApplicationDocuments.IsRequired(item, ResidenceType));
     public int UploadedCount => ApplicationDocuments.Requirements.Count(item =>
-        ApplicationDocuments.IsRequired(item, ResidenceType) && Documents.Any(document => document.Kind == item.Key));
+        ApplicationDocuments.IsRequired(item, ResidenceType) && Documents.Any(document => document.Kind == item.Key && document.ReviewStatus != "Rejected"));
     public bool IsComplete => UploadedCount == RequiredCount;
 }

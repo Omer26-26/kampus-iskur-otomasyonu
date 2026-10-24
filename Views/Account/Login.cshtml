@@ -1,4 +1,5 @@
 @model LoginViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHostEnvironment
 @{
     Layout = "_AuthLayout";
     ViewData["Title"] = "Kampüs İŞKUR Girişi";
@@ -21,7 +22,8 @@
     </section>
 
     <section class="auth-form-panel">
-        <form class="auth-form" asp-controller="Account" asp-action="Login" method="post">
+        <div class="auth-form">
+        <form class="auth-primary-form" asp-controller="Account" asp-action="Login" method="post">
             <a asp-controller="Home" asp-action="Index" class="auth-back">← Ana sayfaya dön</a>
             <div class="auth-form-heading">
                 <span class="auth-form-eyebrow">KAMPÜS İŞKUR</span>
@@ -62,18 +64,26 @@
             </div>
 
             <button type="submit" class="btn btn-primary auth-submit">Giriş yap <svg class="icon"><use href="#i-arrow"></use></svg></button>
+        </form>
 
+        @if (WebHostEnvironment.EnvironmentName == "Development")
+        {
             <details class="demo-accounts">
                 <summary>Demo hesaplarını göster</summary>
-                <div><strong>Öğrenci</strong><span>elif.yilmaz@ogr.selcuk.edu.tr</span></div>
-                <div><strong>Yönetici</strong><span>yonetici@selcuk.edu.tr</span></div>
-                <div><strong>Danışman</strong><span>danisman@selcuk.edu.tr</span></div>
-                <div><strong>Bölüm başkanı</strong><span>bolumbaskani@selcuk.edu.tr</span></div>
-                <div><strong>Fakülte sekreterliği</strong><span>sekreterlik@selcuk.edu.tr</span></div>
-                <div><strong>Dekanlık</strong><span>dekanlik@selcuk.edu.tr</span></div>
-                <div><strong>Ortak şifre</strong><span>Deneme2026!</span></div>
-                <p class="small text-secondary mt-2 mb-0">Personel hesapları için Yönetici seçeneğini kullanın.</p>
+                <p class="demo-accounts-hint">Bir hesaba dokunarak doğrudan giriş yapın.</p>
+                @foreach (var account in IskurOtomasyonu.Security.DemoAccountCatalog.Accounts)
+                {
+                    <form asp-controller="Account" asp-action="QuickDemoLogin" method="post" class="demo-account-form">
+                        <input type="hidden" name="email" value="@account.Email" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="demo-account-button" aria-label="@account.Label demo hesabıyla giriş yap">
+                            <strong>@account.Label</strong><span>@account.Email</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                        </button>
+                    </form>
+                }
+                <p class="small text-secondary mt-2 mb-0">Elle giriş için ortak demo şifresi: <strong>Deneme2026!</strong></p>
             </details>
-        </form>
+        }
+        </div>
     </section>
 </main>

@@ -7,8 +7,11 @@ public sealed class VizeStudentListViewModel
     public IReadOnlyList<VizeStudentRow> Students { get; init; } = [];
     public IReadOnlyList<FilterOption> Departments { get; init; } = [];
     public IReadOnlyList<FilterOption> Advisors { get; init; } = [];
+    public IReadOnlyList<FilterOption> WorkUnits { get; init; } = [];
     public Guid? DepartmentId { get; init; }
     public Guid? AdvisorId { get; init; }
+    public Guid? WorkUnitId { get; init; }
+    public string? PlanStatus { get; init; }
     public int Year { get; init; }
     public int Month { get; init; }
     public string? Search { get; init; }

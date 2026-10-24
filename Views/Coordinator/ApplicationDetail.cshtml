@@ -20,7 +20,32 @@
             {
                 var document = Model.Documents.FirstOrDefault(x => x.Kind == requirement.Key);
                 var required = ApplicationDocuments.IsRequired(requirement, Model.ResidenceType);
-                <article class="application-doc @(document is not null ? "is-ready" : "")"><span class="application-doc-icon" aria-hidden="true">@(document is not null ? "✓" : "–")</span><div class="application-doc-copy"><strong>@requirement.Title</strong><small>@(required ? requirement.Hint : "İsteğe bağlı")</small>@if (document is not null) { <span class="application-file-link">@document.OriginalName · @(Math.Ceiling(document.Size / 1024.0)) KB</span> }</div><span class="application-doc-status">@(document is not null ? "Yüklendi" : required ? "Eksik" : "İsteğe bağlı")</span>@if (document is not null) { <a class="btn btn-light btn-sm" asp-action="DownloadApplicationDocument" asp-route-id="@Model.Id" asp-route-kind="@requirement.Key">İndir</a> }</article>
+                var history = Model.DocumentHistory.Where(x => x.Kind == requirement.Key).OrderByDescending(x => x.UploadedAt).ToArray();
+                <article class="application-doc application-review-document @(document?.ReviewStatus == "Rejected" ? "is-rejected" : document is not null ? "is-ready" : "")">
+                    <span class="application-doc-icon" aria-hidden="true">@(document?.ReviewStatus == "Rejected" ? "!" : document?.ReviewStatus == "Accepted" ? "✓" : document is not null ? "•" : "–")</span>
+                    <div class="application-doc-copy"><strong>@requirement.Title</strong><small>@(required ? requirement.Hint : "İsteğe bağlı")</small>
+                        @if (document is not null)
+                        {
+                            <span class="application-file-link">@document.OriginalName · @(Math.Ceiling(document.Size / 1024.0)) KB</span>
+                            @if (document.ReviewStatus == "Rejected") { <small class="application-document-reason"><strong>Düzeltme gerekçesi:</strong> @document.ReviewNote</small> }
+                        }
+                        @if (history.Length > 0)
+                        {
+                            <details class="application-document-history"><summary>Önceki sürümler (@history.Length)</summary>
+                                @foreach (var old in history) { <a asp-action="DownloadApplicationDocumentVersion" asp-route-id="@Model.Id" asp-route-storedName="@old.StoredName">@old.OriginalName · @old.UploadedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</a> }
+                            </details>
+                        }
+                    </div>
+                    <span class="application-doc-status">@(document?.ReviewStatus == "Accepted" ? "Uygun" : document?.ReviewStatus == "Rejected" ? "Düzeltme istendi" : document is not null ? "İnceleme bekliyor" : required ? "Eksik" : "İsteğe bağlı")</span>
+                    @if (document is not null) { <a class="btn btn-light btn-sm" asp-action="DownloadApplicationDocument" asp-route-id="@Model.Id" asp-route-kind="@requirement.Key">İndir</a> }
+                    @if (Model.Status == "Pending" && document?.ReviewStatus == "Pending")
+                    {
+                        <div class="application-document-review-actions">
+                            <form asp-action="ReviewApplicationDocument" method="post"><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="kind" value="@requirement.Key" /><input type="hidden" name="decision" value="Accepted" /><button type="submit" class="btn btn-outline-success btn-sm">Belge uygun</button></form>
+                            <form asp-action="ReviewApplicationDocument" method="post"><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="kind" value="@requirement.Key" /><input type="hidden" name="decision" value="Rejected" /><label for="note-@requirement.Key">Düzeltme gerekçesi</label><textarea id="note-@requirement.Key" name="note" rows="2" maxlength="500" required placeholder="Örn. Tarih okunmuyor."></textarea><button type="submit" class="btn btn-outline-danger btn-sm">Bu belgeyi iade et</button></form>
+                        </div>
+                    }
+                </article>
             }
         </div>
     </section>

@@ -1,0 +1,48 @@
+@model StudentTaskPageViewModel
+@{
+    ViewData["Title"] = "Görevlerim";
+    ViewData["Subtitle"] = "Sana verilen işleri ve son tarihlerini takip et";
+    ViewData["AppSection"] = "Student";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var openCount = Model.Tasks.Count(t => t.Status is StudentTaskStatus.Assigned or StudentTaskStatus.InProgress);
+    var doneCount = Model.Tasks.Count(t => t.Status == StudentTaskStatus.Completed);
+}
+
+@if (TempData["TaskError"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<section class="task-hero app-card">
+    <div><span class="section-kicker">GÖREVLERİM</span><h2>Yapılacak işler</h2><p>Görev ayrıntılarını oku, işe başladığında ve bitirdiğinde durumunu güncelle. Bu kayıt çalışma saati veya puantaj yerine geçmez.</p></div>
+    <div class="task-hero-metrics"><span><strong>@openCount</strong>Açık görev</span><span><strong>@doneCount</strong>Tamamlanan</span></div>
+</section>
+
+@if (Model.Tasks.Count == 0)
+{
+    <section class="app-card task-empty-page"><span class="task-empty-icon"><svg class="icon"><use href="#i-check-square"></use></svg></span><h2>Henüz görev atanmadı</h2><p>Yetkili personel görev atadığında burada son tarihi ve açıklamasıyla görünecek.</p></section>
+}
+else
+{
+    <section class="task-student-grid" aria-label="Atanmış görevler">
+        @foreach (var task in Model.Tasks)
+        {
+            <article class="app-card task-student-card @(task.Status == StudentTaskStatus.Completed ? "is-complete" : "")">
+                <div class="task-item-top"><span class="task-priority @(task.Priority == "High" ? "high" : "")">@(task.Priority == "High" ? "Öncelikli" : "Normal")</span><span class="status-badge @(task.Status == StudentTaskStatus.Completed ? "success" : task.Status == StudentTaskStatus.Cancelled ? "danger" : task.Status == StudentTaskStatus.InProgress ? "info" : "warning")">@StudentTaskStatus.Label(task.Status)</span></div>
+                <h2>@task.Title</h2><p>@task.Description</p>
+                <div class="task-meta"><span><strong>Son tarih</strong> @task.DueDate.ToString("d MMMM yyyy", tr)</span><span><strong>Atayan</strong> @task.AssignedBy</span><span><strong>Birim</strong> @task.WorkUnit</span></div>
+                @if (task.Status is StudentTaskStatus.Assigned or StudentTaskStatus.InProgress)
+                {
+                    <div class="task-student-actions">
+                        @if (task.Status == StudentTaskStatus.Assigned)
+                        {
+                            <form asp-action="UpdateTaskStatus" method="post"><input type="hidden" name="id" value="@task.Id" /><input type="hidden" name="status" value="@StudentTaskStatus.InProgress" /><button class="btn btn-light" type="submit">Başladım</button></form>
+                        }
+                        <form asp-action="UpdateTaskStatus" method="post"><input type="hidden" name="id" value="@task.Id" /><input type="hidden" name="status" value="@StudentTaskStatus.Completed" /><button class="btn btn-primary" type="submit">Tamamladım</button></form>
+                    </div>
+                }
+                else if (task.Status == StudentTaskStatus.Completed && task.CompletedAt.HasValue)
+                {
+                    <div class="task-complete-note">@task.CompletedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm", tr) tarihinde tamamlandı.</div>
+                }
+            </article>
+        }
+    </section>
+}

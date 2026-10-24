@@ -16,6 +16,7 @@ public sealed class IskurDbContext(DbContextOptions<IskurDbContext> options) : D
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<LeaveBalanceMovement> LeaveBalanceMovements => Set<LeaveBalanceMovement>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<StudentTask> StudentTasks => Set<StudentTask>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -146,6 +147,21 @@ public sealed class IskurDbContext(DbContextOptions<IskurDbContext> options) : D
             entity.HasIndex(x => x.OccurredAt);
             entity.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StudentTask>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1500).IsRequired();
+            entity.Property(x => x.Priority).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.RowVersion).IsRowVersion();
+            entity.HasIndex(x => new { x.ProgramParticipationId, x.DueDate });
+            entity.HasIndex(x => new { x.Status, x.DueDate });
+            entity.HasOne(x => x.ProgramParticipation).WithMany(x => x.Tasks)
+                .HasForeignKey(x => x.ProgramParticipationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.AssignedByUser).WithMany()
+                .HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

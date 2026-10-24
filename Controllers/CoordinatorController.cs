@@ -9,7 +9,7 @@ namespace IskurOtomasyonu.Controllers;
 
 [Authorize(Roles = "Advisor,DepartmentHead,FacultySecretary,DeanOffice,FacultyAdministration,Coordinator")]
 public class CoordinatorController(ApplicationService applicationService, VizeStudentService students,
-    MonthlyPlanWorkflow plans, LeaveService leaves) : Controller
+    MonthlyPlanWorkflow plans, LeaveService leaves, StaffWorkQueryService workQuery) : Controller
 {
     [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> Dashboard()
@@ -35,9 +35,20 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
         return RedirectToAction(nameof(Leaves));
     }
 
-    public async Task<IActionResult> Students(Guid? departmentId, Guid? advisorId, int? year, int? month, string? search)
+    public async Task<IActionResult> Students(Guid? departmentId, Guid? advisorId, int? year, int? month,
+        string? search, Guid? workUnitId, string? planStatus)
     {
-        return View(await students.ListAsync(Email, Role, departmentId, advisorId, year, month, search));
+        return View(await students.ListAsync(Email, Role, departmentId, advisorId, year, month,
+            search, workUnitId, planStatus));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> WorkQuery(DateOnly? date, Guid? departmentId, Guid? workUnitId,
+        string? planStatus, string? search)
+    {
+        var selectedDate = date is { Year: >= 2000 and <= 2100 } value
+            ? value : DateOnly.FromDateTime(DateTime.Today);
+        return View(await workQuery.GetAsync(Email, selectedDate, departmentId, workUnitId, planStatus, search));
     }
 
     public async Task<IActionResult> StudentDetail(Guid id)
@@ -152,8 +163,18 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
     [Authorize(Policy = PolicyNames.FacultyManagement)]
     public async Task<IActionResult> DecideApplication(Guid id, string decision, string? note)
     {
-        var error = await applicationService.DecideAsync(id, decision, note);
+        var error = await applicationService.DecideAsync(id, decision, note, Email);
         TempData[error is null ? "SuccessMessage" : "ApplicationError"] = error ?? (decision == "Approved" ? "Demo ön incelemesi onaylandı." : "Başvuru gerekçesiyle iade edildi.");
+        return RedirectToAction(nameof(ApplicationDetail), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
+    public async Task<IActionResult> ReviewApplicationDocument(Guid id, string kind, string decision, string? note)
+    {
+        var error = await applicationService.ReviewDocumentAsync(id, kind, decision, note, Email);
+        TempData[error is null ? "SuccessMessage" : "ApplicationError"] = error ?? (decision == "Accepted" ? "Belge uygun olarak işaretlendi." : "Belge gerekçesiyle düzeltmeye gönderildi.");
         return RedirectToAction(nameof(ApplicationDetail), new { id });
     }
 
@@ -163,6 +184,20 @@ public class CoordinatorController(ApplicationService applicationService, VizeSt
     {
         var app = await applicationService.FindAsync(id);
         var document = app?.Documents.FirstOrDefault(x => x.Kind == kind);
+        if (document is null) return NotFound();
+        var path = applicationService.ResolveFile(document);
+        if (path is null) return NotFound();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "no-store";
+        return PhysicalFile(path, document.ContentType, document.OriginalName);
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PolicyNames.FacultyManagement)]
+    public async Task<IActionResult> DownloadApplicationDocumentVersion(Guid id, string storedName)
+    {
+        var app = await applicationService.FindAsync(id);
+        var document = app?.DocumentHistory.FirstOrDefault(x => x.StoredName == storedName);
         if (document is null) return NotFound();
         var path = applicationService.ResolveFile(document);
         if (path is null) return NotFound();

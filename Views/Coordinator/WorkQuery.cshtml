@@ -1,0 +1,66 @@
+@model StaffWorkQueryViewModel
+@{
+    ViewData["Title"] = "Çalışma Sorgusu";
+    ViewData["Subtitle"] = "Seçilen günün planlı vardiyalarını yetki alanınızda sorgulayın";
+    ViewData["AppSection"] = "Coordinator";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var dateText = Model.Date.ToString("yyyy-MM-dd");
+}
+
+<section class="app-card work-query-hero">
+    <div>
+        <span class="section-kicker">GÜNLÜK PLAN</span>
+        <h2>@Model.Date.ToString("d MMMM yyyy, dddd", tr)</h2>
+        <p>Kimlerin hangi saatlerde çalışması planlanıyor? Listelenen vardiyalar fiilî giriş/çıkış veya puantaj kaydı değildir.</p>
+    </div>
+    <div class="work-query-date-actions">
+        <a class="btn btn-light btn-sm" asp-action="WorkQuery" asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")">← Önceki gün</a>
+        <a class="btn btn-light btn-sm" asp-action="WorkQuery" asp-route-date="@today.ToString("yyyy-MM-dd")">Bugün</a>
+        <a class="btn btn-light btn-sm" asp-action="WorkQuery" asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")">Sonraki gün →</a>
+    </div>
+</section>
+
+<section class="work-query-stats" aria-label="Sorgu özeti">
+    <div class="app-card"><span>Planlı öğrenci</span><strong>@Model.StudentCount</strong></div>
+    <div class="app-card"><span>Toplam planlı saat</span><strong>@Model.TotalHours.ToString("0.#", tr)</strong></div>
+    <div class="app-card"><span>Çalışma birimi</span><strong>@Model.UnitCount</strong></div>
+</section>
+
+<section class="app-card work-query-card">
+    <div class="work-query-head"><div><span class="section-kicker">SORGULA VE KATEGORİLE</span><h2>Planlı vardiyalar</h2></div><span>@Model.Shifts.Count vardiya</span></div>
+    <form asp-action="WorkQuery" method="get" class="work-query-filters">
+        <label>Tarih<input type="date" name="date" value="@dateText" class="form-control" min="2000-01-01" max="2100-12-31" /></label>
+        <label>Öğrenci<input type="search" name="search" value="@Model.Search" class="form-control" placeholder="Ad veya numara" maxlength="100" /></label>
+        <label>Bölüm<select name="departmentId" class="form-select"><option value="">Tüm bölümler</option>@foreach (var option in Model.Departments) { <option value="@option.Id" selected="@(Model.DepartmentId == option.Id)">@option.Name</option> }</select></label>
+        <label>Çalışma birimi<select name="workUnitId" class="form-select"><option value="">Tüm birimler</option>@foreach (var option in Model.WorkUnits) { <option value="@option.Id" selected="@(Model.WorkUnitId == option.Id)">@option.Name</option> }</select></label>
+        <label>Plan durumu<select name="planStatus" class="form-select"><option value="">Tüm durumlar</option><option value="Approved" selected="@(Model.PlanStatus == MonthlyPlanStatus.Approved)">Onaylandı</option><option value="Submitted" selected="@(Model.PlanStatus == MonthlyPlanStatus.Submitted)">İncelemede</option><option value="Draft" selected="@(Model.PlanStatus == MonthlyPlanStatus.Draft)">Taslak</option><option value="NeedsRevision" selected="@(Model.PlanStatus == MonthlyPlanStatus.NeedsRevision)">Düzeltme istendi</option></select></label>
+        <button class="btn btn-primary" type="submit">Sorgula</button>
+    </form>
+    <div class="work-query-categories" aria-label="Hızlı plan kategorileri">
+        <a class="@(Model.PlanStatus is null ? "selected" : "")" asp-action="WorkQuery" asp-route-date="@dateText" asp-route-departmentId="@Model.DepartmentId" asp-route-workUnitId="@Model.WorkUnitId" asp-route-search="@Model.Search">Tümü</a>
+        <a class="@(Model.PlanStatus == MonthlyPlanStatus.Approved ? "selected" : "")" asp-action="WorkQuery" asp-route-date="@dateText" asp-route-departmentId="@Model.DepartmentId" asp-route-workUnitId="@Model.WorkUnitId" asp-route-search="@Model.Search" asp-route-planStatus="Approved">Onaylanan</a>
+        <a class="@(Model.PlanStatus == MonthlyPlanStatus.Submitted ? "selected" : "")" asp-action="WorkQuery" asp-route-date="@dateText" asp-route-departmentId="@Model.DepartmentId" asp-route-workUnitId="@Model.WorkUnitId" asp-route-search="@Model.Search" asp-route-planStatus="Submitted">İncelemede</a>
+        <a class="@(Model.PlanStatus == MonthlyPlanStatus.Draft ? "selected" : "")" asp-action="WorkQuery" asp-route-date="@dateText" asp-route-departmentId="@Model.DepartmentId" asp-route-workUnitId="@Model.WorkUnitId" asp-route-search="@Model.Search" asp-route-planStatus="Draft">Taslak</a>
+        <a class="@(Model.PlanStatus == MonthlyPlanStatus.NeedsRevision ? "selected" : "")" asp-action="WorkQuery" asp-route-date="@dateText" asp-route-departmentId="@Model.DepartmentId" asp-route-workUnitId="@Model.WorkUnitId" asp-route-search="@Model.Search" asp-route-planStatus="NeedsRevision">Düzeltme</a>
+    </div>
+    <div class="table-responsive">
+        <table class="app-table">
+            <thead><tr><th>Öğrenci</th><th>Çalışma birimi</th><th>Bölüm</th><th>Danışman</th><th>Saat</th><th>Plan durumu</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var shift in Model.Shifts)
+            {
+                <tr>
+                    <td><strong>@shift.StudentName</strong><small class="d-block text-secondary">@shift.StudentNumber</small></td>
+                    <td>@shift.WorkUnit</td><td>@shift.Department</td><td>@shift.Advisor</td>
+                    <td class="text-nowrap">@shift.StartTime.ToString("HH:mm")–@shift.EndTime.ToString("HH:mm")</td>
+                    <td><span class="status-badge @(shift.PlanStatus == MonthlyPlanStatus.Approved ? "success" : shift.PlanStatus == MonthlyPlanStatus.Submitted ? "info" : "warning")">@MonthlyPlanStatus.Label(shift.PlanStatus)</span></td>
+                    <td><a asp-action="StudentDetail" asp-route-id="@shift.StudentId" class="link-arrow">Detay ↗</a></td>
+                </tr>
+            }
+            @if (Model.Shifts.Count == 0) { <tr><td colspan="7" class="text-center p-4">Bu gün ve filtreler için planlı vardiya bulunamadı.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <p class="work-query-footnote">Kaynak: SQL Server'daki öğrenci çalışma planları. Taslak ve incelemedeki günler kesinleşmiş çalışma olarak yorumlanmamalıdır.</p>
+</section>

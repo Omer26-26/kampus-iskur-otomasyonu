@@ -42,14 +42,18 @@ public sealed class VizeStudentService(IskurDbContext db)
     }
 
     public async Task<VizeStudentListViewModel> ListAsync(string actorEmail, string role,
-        Guid? departmentId, Guid? advisorId, int? year, int? month, string? search)
+        Guid? departmentId, Guid? advisorId, int? year, int? month, string? search,
+        Guid? workUnitId = null, string? planStatus = null)
     {
         var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Email == actorEmail && x.IsActive);
         if (actor is null) return new VizeStudentListViewModel();
         var selectedYear = year is >= 2000 and <= 2100 ? year.Value : DateTime.Today.Year;
         var selectedMonth = month is >= 1 and <= 12 ? month.Value : DateTime.Today.Month;
-        var hasPeriodFilter = year.HasValue || month.HasValue;
-        var query = ScopedProfiles(actor, role);
+        var selectedStatus = planStatus is MonthlyPlanStatus.Draft or MonthlyPlanStatus.Submitted
+            or MonthlyPlanStatus.Approved or MonthlyPlanStatus.NeedsRevision ? planStatus : null;
+        var hasPeriodFilter = year.HasValue || month.HasValue || selectedStatus is not null;
+        var scope = ScopedProfiles(actor, role);
+        var query = scope;
         if (departmentId.HasValue) query = query.Where(x => x.DepartmentId == departmentId.Value);
         if (advisorId.HasValue) query = query.Where(x => x.Participations.Any(p =>
             p.AdvisorAssignments.Any(a => a.AdvisorUserId == advisorId.Value && a.EndDate == null)));
@@ -60,22 +64,34 @@ public sealed class VizeStudentService(IskurDbContext db)
         }
         // İlk açılışta tüm öğrencileri göster; ay/yıl seçilerek filtre uygulandığında
         // yalnızca o dönemde planlı çalışma günü bulunan kayıtları listele.
-        if (hasPeriodFilter)
-            query = StudentPeriodFilter.WithPlannedDays(query, selectedYear, selectedMonth);
+        if (hasPeriodFilter || workUnitId.HasValue)
+            query = query.Where(x => x.Participations.Any(p =>
+                (!workUnitId.HasValue || p.WorkUnitId == workUnitId.Value) &&
+                (!hasPeriodFilter || p.MonthlyPlans.Any(plan =>
+                    plan.Year == selectedYear && plan.Month == selectedMonth && plan.Days.Any() &&
+                    (selectedStatus == null || plan.Status == selectedStatus)))));
 
         var profiles = await query.Include(x => x.User).Include(x => x.Department)
             .Include(x => x.Participations).ThenInclude(x => x.WorkUnit)
             .Include(x => x.Participations).ThenInclude(x => x.AdvisorAssignments).ThenInclude(x => x.AdvisorUser)
             .Include(x => x.Participations).ThenInclude(x => x.MonthlyPlans).ThenInclude(x => x.Days)
             .AsNoTracking().AsSplitQuery().ToListAsync();
-        var departments = await db.Departments.AsNoTracking().OrderBy(x => x.Name)
-            .Select(x => new FilterOption(x.Id, x.Name)).ToListAsync();
-        var advisors = await db.Users.AsNoTracking().Where(x => x.Role == RoleNames.Advisor)
-            .OrderBy(x => x.DisplayName).Select(x => new FilterOption(x.Id, x.DisplayName)).ToListAsync();
+        var departments = await scope.Select(x => new { Id = x.DepartmentId, Name = x.Department.Name })
+            .Distinct().OrderBy(x => x.Name).AsNoTracking().ToListAsync();
+        var advisors = await scope.SelectMany(x => x.Participations)
+            .SelectMany(p => p.AdvisorAssignments).Where(a => a.EndDate == null)
+            .Select(a => new { Id = a.AdvisorUserId, Name = a.AdvisorUser.DisplayName })
+            .Distinct().OrderBy(x => x.Name).AsNoTracking().ToListAsync();
+        var workUnits = await scope.SelectMany(x => x.Participations).Where(p => p.WorkUnitId != null)
+            .Select(p => new { Id = p.WorkUnitId!.Value, Name = p.WorkUnit!.Name })
+            .Distinct().OrderBy(x => x.Name).AsNoTracking().ToListAsync();
         var rows = profiles.Select(p =>
         {
-            var participation = StudentPeriodFilter.SelectParticipation(
-                p, selectedYear, selectedMonth, hasPeriodFilter);
+            var participation = p.Participations.OrderByDescending(x => x.StartDate).FirstOrDefault(part =>
+                (!workUnitId.HasValue || part.WorkUnitId == workUnitId.Value) &&
+                (!hasPeriodFilter || part.MonthlyPlans.Any(plan =>
+                    plan.Year == selectedYear && plan.Month == selectedMonth && plan.Days.Any() &&
+                    (selectedStatus is null || plan.Status == selectedStatus))));
             var plan = participation?.MonthlyPlans.FirstOrDefault(x => x.Year == selectedYear && x.Month == selectedMonth);
             return new VizeStudentRow(p.Id, p.StudentNumber, p.User.DisplayName, p.User.Email,
                 p.Department.Name,
@@ -84,8 +100,12 @@ public sealed class VizeStudentService(IskurDbContext db)
         }).OrderBy(x => x.Name).ToList();
         return new VizeStudentListViewModel
         {
-            Students = rows, Departments = departments, Advisors = advisors,
+            Students = rows,
+            Departments = departments.Select(x => new FilterOption(x.Id, x.Name)).ToArray(),
+            Advisors = advisors.Select(x => new FilterOption(x.Id, x.Name)).ToArray(),
+            WorkUnits = workUnits.Select(x => new FilterOption(x.Id, x.Name)).ToArray(),
             DepartmentId = departmentId, AdvisorId = advisorId, Year = selectedYear,
+            WorkUnitId = workUnitId, PlanStatus = selectedStatus,
             Month = selectedMonth, Search = search,
             CanEdit = CanManage(role)
         };

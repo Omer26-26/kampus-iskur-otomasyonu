@@ -1,0 +1,73 @@
+@model StaffTaskPageViewModel
+@{
+    ViewData["Title"] = "Görev Yönetimi";
+    ViewData["Subtitle"] = "Aktif öğrencilere görev ata ve ilerlemelerini izle";
+    ViewData["AppSection"] = "Coordinator";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var openCount = Model.Tasks.Count(t => t.Status is StudentTaskStatus.Assigned or StudentTaskStatus.InProgress);
+    var doneCount = Model.Tasks.Count(t => t.Status == StudentTaskStatus.Completed);
+}
+
+@if (TempData["TaskError"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<section class="task-hero app-card">
+    <div><span class="section-kicker">GÖREV AKIŞI</span><h2>Öğrenciye net bir iş verin</h2><p>Görev ataması ve ilerleme bu panelde izlenir. Tamamlandı işareti puantaj veya ödeme kaydı oluşturmaz.</p></div>
+    <div class="task-hero-metrics"><span><strong>@openCount</strong>Açık görev</span><span><strong>@doneCount</strong>Tamamlanan</span></div>
+</section>
+
+<div class="task-workspace">
+    <section class="app-card task-compose">
+        <span class="section-kicker">YENİ GÖREV</span><h2>Görev ata</h2>
+        @if (Model.Students.Count == 0)
+        {
+            <p class="task-empty">Yetki alanınızda aktif öğrenci bulunmuyor.</p>
+        }
+        else
+        {
+            <form asp-action="Create" method="post" class="task-form">
+                <label for="taskStudent">Öğrenci</label>
+                <select id="taskStudent" name="StudentProfileId" class="form-select" required>
+                    <option value="">Öğrenci seçin</option>
+                    @foreach (var student in Model.Students)
+                    {
+                        <option value="@student.Id" selected="@(Model.NewTask.StudentProfileId == student.Id)">@student.Name · @student.Number · @student.WorkUnit</option>
+                    }
+                </select>
+                <label for="taskTitle">Başlık</label>
+                <input id="taskTitle" name="Title" class="form-control" minlength="5" maxlength="120" required placeholder="Örn. Laboratuvar envanterini güncelle" />
+                <label for="taskDescription">Açıklama</label>
+                <textarea id="taskDescription" name="Description" class="form-control" minlength="10" maxlength="1500" rows="5" required placeholder="Beklenen işi ve teslim ölçütünü açıkça yazın."></textarea>
+                <div class="task-form-split"><div><label for="taskDate">Son tarih</label><input id="taskDate" name="DueDate" type="date" class="form-control" value="@Model.NewTask.DueDate.ToString("yyyy-MM-dd")" min="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")" required /></div><div><label for="taskPriority">Öncelik</label><select id="taskPriority" name="Priority" class="form-select"><option value="Normal">Normal</option><option value="High">Öncelikli</option></select></div></div>
+                <p>Yalnızca yetkili olduğunuz aktif katılımcılar listelenir. Hassas kişisel bilgi yazmayın.</p>
+                <button type="submit" class="btn btn-primary">Görevi ata ↗</button>
+            </form>
+        }
+    </section>
+
+    <section class="app-card task-list-card">
+        <div class="task-list-heading"><div><span class="section-kicker">TAKİP</span><h2>Atanan görevler</h2></div><span>@Model.Tasks.Count kayıt</span></div>
+        @if (Model.Tasks.Count == 0)
+        {
+            <div class="task-empty">Henüz görüntüleyebileceğiniz görev yok. Soldaki formdan ilk görevi oluşturabilirsiniz.</div>
+        }
+        else
+        {
+            <div class="task-list">
+                @foreach (var task in Model.Tasks)
+                {
+                    <article class="task-item">
+                        <div class="task-item-top"><span class="task-priority @(task.Priority == "High" ? "high" : "")">@(task.Priority == "High" ? "Öncelikli" : "Normal")</span><span class="status-badge @(task.Status == StudentTaskStatus.Completed ? "success" : task.Status == StudentTaskStatus.Cancelled ? "danger" : task.Status == StudentTaskStatus.InProgress ? "info" : "warning")">@StudentTaskStatus.Label(task.Status)</span></div>
+                        <h3>@task.Title</h3><p>@task.Description</p>
+                        <div class="task-meta"><span><strong>@task.StudentName</strong> · @task.StudentNumber</span><span>Son tarih: @task.DueDate.ToString("d MMM yyyy", tr)</span></div>
+                        <div class="task-foot"><small>@task.WorkUnit · Atayan: @task.AssignedBy</small>
+                            @if (task.Status is StudentTaskStatus.Assigned or StudentTaskStatus.InProgress)
+                            {
+                                <form asp-action="Cancel" method="post"><input type="hidden" name="id" value="@task.Id" /><input type="hidden" name="studentId" value="@Model.NewTask.StudentProfileId" /><button class="btn btn-light btn-sm" type="submit">İptal et</button></form>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>

@@ -8,7 +8,7 @@ namespace IskurOtomasyonu.Controllers;
 [Authorize(Roles = "Student")]
 public class StudentController(DemoScheduleService scheduleService, ApplicationService applicationService,
     PaymentEstimateService paymentService, VizeStudentService students, MonthlyPlanWorkflow plans,
-    LeaveService leaves) : Controller
+    LeaveService leaves, StudentTaskService tasks) : Controller
 {
     public async Task<IActionResult> Dashboard()
     {
@@ -32,6 +32,19 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
     [HttpGet]
     public async Task<IActionResult> Leaves() => View(await leaves.GetOwnAsync(StudentEmail));
 
+    [HttpGet]
+    public async Task<IActionResult> Tasks() => View(await tasks.GetOwnPageAsync(StudentEmail));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateTaskStatus(Guid id, string status)
+    {
+        var error = await tasks.SetOwnStatusAsync(StudentEmail, id, status);
+        TempData[error is null ? "SuccessMessage" : "TaskError"] =
+            error ?? (status == StudentTaskStatus.Completed ? "Görev tamamlandı." : "Göreve başlandı.");
+        return RedirectToAction(nameof(Tasks));
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RequestLeave(DateOnly date, string? reason)
@@ -42,55 +55,54 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
     }
 
     [HttpGet]
-    public async Task<IActionResult> Schedule(DateOnly? week = null)
+    public async Task<IActionResult> Schedule(DateOnly? date = null, DateOnly? week = null, string? view = null)
     {
-        var selected = week ?? DateOnly.FromDateTime(DateTime.Today);
-        ViewData["MonthShifts"] = await scheduleService.GetMonthAsync(StudentEmail, selected.Year, selected.Month);
-        ViewData["MonthDate"] = new DateOnly(selected.Year, selected.Month, 1);
+        var selected = date ?? week ?? DateOnly.FromDateTime(DateTime.Today);
+        if (selected.Year is < 2000 or > 2099) return BadRequest();
         ViewData["MonthPlan"] = await plans.GetOwnMonthAsync(StudentEmail, selected.Year, selected.Month);
-        return View(await scheduleService.GetWeekAsync(StudentEmail, selected));
+        return View("Calendar", await scheduleService.GetCalendarAsync(StudentEmail, selected, view));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SubmitPlan(int year, int month)
+    public async Task<IActionResult> SubmitPlan(int year, int month, DateOnly? returnDate = null, string? calendarView = null)
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12) return BadRequest();
         var error = await plans.SubmitAsync(StudentEmail, year, month);
         TempData[error is null ? "SuccessMessage" : "ScheduleError"] = error ?? "Aylık plan incelemeye gönderildi.";
-        return RedirectToAction(nameof(Schedule), new { week = new DateOnly(year, month, 1).ToString("yyyy-MM-dd") });
+        return CalendarRedirect(returnDate ?? new DateOnly(year, month, 1), calendarView);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddShift(DateOnly date, TimeOnly start, TimeOnly end, string dayPart = "Full")
+    public async Task<IActionResult> AddShift(DateOnly date, TimeOnly start, TimeOnly end, string dayPart = "Full", string? calendarView = null)
     {
         var error = await scheduleService.TryAddShiftAsync(StudentEmail, date, start, end, dayPart);
         if (error is not null)
             TempData["ScheduleError"] = error;
         else
             TempData["SuccessMessage"] = "Çalışma günü veritabanına kaydedildi.";
-        return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(date).ToString("yyyy-MM-dd") });
+        return CalendarRedirect(date, calendarView);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateShift(DateOnly week, Guid id, TimeOnly start, TimeOnly end, string dayPart = "Full")
+    public async Task<IActionResult> UpdateShift(Guid id, TimeOnly start, TimeOnly end, string dayPart = "Full", DateOnly? returnDate = null, DateOnly? week = null, string? calendarView = null)
     {
         var error = await scheduleService.UpdateShiftAsync(StudentEmail, id, start, end, dayPart);
         TempData[error is null ? "SuccessMessage" : "ScheduleError"] = error ?? "Çalışma saatleri veritabanında güncellendi.";
-        return RedirectToAction(nameof(Schedule), new { week = week.ToString("yyyy-MM-dd") });
+        return CalendarRedirect(returnDate ?? week ?? DateOnly.FromDateTime(DateTime.Today), calendarView);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RemoveShift(DateOnly week, Guid id)
+    public async Task<IActionResult> RemoveShift(Guid id, DateOnly? returnDate = null, DateOnly? week = null, string? calendarView = null)
     {
         if (await scheduleService.RemoveShiftAsync(StudentEmail, id))
             TempData["SuccessMessage"] = "Çalışma günü veritabanından kaldırıldı.";
         else
             TempData["ScheduleError"] = "Bu planın durumu veya düzenleme aralığı değişikliğe izin vermiyor.";
-        return RedirectToAction(nameof(Schedule), new { week = DemoScheduleService.StartOfWeek(week).ToString("yyyy-MM-dd") });
+        return CalendarRedirect(returnDate ?? week ?? DateOnly.FromDateTime(DateTime.Today), calendarView);
     }
 
     [HttpGet]
@@ -169,6 +181,11 @@ public class StudentController(DemoScheduleService scheduleService, ApplicationS
     }
 
     private string StudentEmail => User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? string.Empty;
+
+    private IActionResult CalendarRedirect(DateOnly date, string? view) => RedirectToAction(nameof(Schedule), new
+    {
+        date = date.ToString("yyyy-MM-dd"), view = view == "week" ? "week" : "month"
+    })!;
 
     private Task<WeeklyScheduleViewModel> CurrentWeekAsync() => scheduleService.GetWeekAsync(StudentEmail, DateOnly.FromDateTime(DateTime.Today));
 }

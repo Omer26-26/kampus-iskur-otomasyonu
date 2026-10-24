@@ -12,7 +12,7 @@
 {
     <div class="alert alert-danger" role="alert">@studentError</div>
 }
-<div class="page-actions"><a asp-action="Students" class="btn btn-light">← Listeye dön</a>@if (Model.CanEdit) { <a asp-action="EditStudent" asp-route-id="@Model.Id" class="btn btn-primary">Kaydı düzenle</a> }</div>
+<div class="page-actions"><a asp-action="Students" class="btn btn-light">← Listeye dön</a><a asp-controller="Tasks" asp-action="Index" asp-route-studentId="@Model.Id" class="btn btn-light">Görev ata ↗</a>@if (Model.CanEdit) { <a asp-action="EditStudent" asp-route-id="@Model.Id" class="btn btn-primary">Kaydı düzenle</a> }</div>
 <section class="app-card profile-header mb-3"><span class="profile-avatar">@string.Concat(Model.FullName.Split(' ').Select(x => x[0]))</span><div class="profile-heading"><h2>@Model.FullName</h2><p>@Model.StudentNumber · @Model.DepartmentName</p></div><span class="status-badge success">@(Model.Status == "Active" ? "Aktif" : Model.Status)</span></section>
 <div class="dashboard-grid align-items-start mt-0">
     <section class="app-card"><header class="card-header-clean"><div><h2>Öğrenci bilgileri</h2><p>Kalıcı öğrenci ve kullanıcı kaydı</p></div></header><div class="card-body-clean detail-list">

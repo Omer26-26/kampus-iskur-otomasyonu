@@ -45,6 +45,12 @@
                     <a class="nav-link @(action is "Students" or "StudentDetail" or "CreateStudent" or "EditStudent" ? "active" : string.Empty)" asp-controller="Coordinator" asp-action="Students">
                         <svg class="icon"><use href="#i-users"></use></svg><span>Öğrenciler</span>
                     </a>
+                    <a class="nav-link @Active("Coordinator", "WorkQuery")" asp-controller="Coordinator" asp-action="WorkQuery">
+                        <svg class="icon"><use href="#i-calendar"></use></svg><span>Çalışma Sorgusu</span>
+                    </a>
+                    <a class="nav-link @Active("Tasks", "Index")" asp-controller="Tasks" asp-action="Index">
+                        <svg class="icon"><use href="#i-check-square"></use></svg><span>Görevler</span>
+                    </a>
                     @if (User.IsInRole("Coordinator") || User.IsInRole("FacultySecretary") || User.IsInRole("DeanOffice") || User.IsInRole("FacultyAdministration")) {
                     <a class="nav-link" asp-controller="Coordinator" asp-action="Dashboard" asp-fragment="attendance-monitor">
                         <svg class="icon"><use href="#i-clock"></use></svg><span>Devam İzleme</span><span class="nav-count warning">6</span>
@@ -80,6 +86,9 @@
                     <a class="nav-link @Active("Student", "Schedule")" asp-controller="Student" asp-action="Schedule"><svg class="icon"><use href="#i-calendar"></use></svg><span>Ders ve Çalışma Planım</span></a>
                     <a class="nav-link @Active("Student", "WorkLog")" asp-controller="Student" asp-action="WorkLog">
                         <svg class="icon"><use href="#i-edit"></use></svg><span>Çalışma Kaydı</span>
+                    </a>
+                    <a class="nav-link @Active("Student", "Tasks")" asp-controller="Student" asp-action="Tasks">
+                        <svg class="icon"><use href="#i-check-square"></use></svg><span>Görevlerim</span>
                     </a>
                     <a class="nav-link @Active("Student", "Payments")" asp-controller="Student" asp-action="Payments">
                         <svg class="icon"><use href="#i-chart"></use></svg><span>Ödemelerim</span>
@@ -140,7 +149,7 @@
                 {
                     <div class="source-banner mb-3" role="note">
                         <span class="source-banner-mark">DE</span>
-                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci, aylık plan ve izin kayıtları veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
+                        <div><strong>Vize demosu · kurgusal kayıtlar</strong><p>Öğrenci, aylık plan, izin ve görev kayıtları veritabanından okunur; diğer istatistikler ve başvuru akışı örnektir.</p></div>
                         <span class="source-banner-status">DEMO</span>
                     </div>
                 }

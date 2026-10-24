@@ -18,7 +18,7 @@ public sealed record WorkPlanPolicy(
         return target >= month && target <= month.AddMonths(FutureMonths);
     }
 
-    public string? ValidateShift(DateOnly date, TimeOnly start, TimeOnly end, string dayPart, DateOnly today)
+    public string? ValidateDate(DateOnly date, DateOnly today)
     {
         if (!IsMonthEditable(date, today)) return "Yalnızca içinde bulunulan ay ve izin verilen gelecek aylar düzenlenebilir.";
         if (!WeekendsAllowed && date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
@@ -26,6 +26,13 @@ public sealed record WorkPlanPolicy(
         if (BlockedDates.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Any(value => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var blocked) && blocked == date))
             return "Bu tarih demo ayarlarında çalışmaya kapalı.";
+        return null;
+    }
+
+    public string? ValidateShift(DateOnly date, TimeOnly start, TimeOnly end, string dayPart, DateOnly today)
+    {
+        var dateError = ValidateDate(date, today);
+        if (dateError is not null) return dateError;
         var minutes = dayPart switch { "Full" => FullDayMinutes, "Half" => HalfDayMinutes, _ => -1 };
         if (minutes < 0) return "Tam veya yarım gün seçin.";
         if ((end - start).TotalMinutes != minutes)

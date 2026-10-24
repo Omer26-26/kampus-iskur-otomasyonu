@@ -84,7 +84,11 @@ public class ApplicationService(IWebHostEnvironment environment)
                     await file.CopyToAsync(stream);
 
                 var previous = app.Documents.FirstOrDefault(x => x.Kind == kind);
-                if (previous != null) app.Documents.Remove(previous);
+                if (previous != null)
+                {
+                    app.Documents.Remove(previous);
+                    app.DocumentHistory.Add(previous);
+                }
                 app.Documents.Add(new UploadedApplicationDocument
                 {
                     Kind = kind,
@@ -96,14 +100,6 @@ public class ApplicationService(IWebHostEnvironment environment)
                 });
                 ResetRejected(app);
                 await SaveAllAsync(all);
-                if (previous != null)
-                {
-                    try { System.IO.File.Delete(Path.Combine(FilesPath, previous.StoredName)); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // Yeni belge kaydı geçerlidir; eski dosya yalnızca yerel demoda kalır.
-                    }
-                }
                 return null;
             }
             catch
@@ -126,7 +122,7 @@ public class ApplicationService(IWebHostEnvironment environment)
         return null;
     });
 
-    public async Task<string?> DecideAsync(Guid id, string decision, string? note)
+    public async Task<string?> DecideAsync(Guid id, string decision, string? note, string? reviewer = null)
     {
         await _gate.WaitAsync();
         try
@@ -136,11 +132,50 @@ public class ApplicationService(IWebHostEnvironment environment)
             if (app is null) return "Başvuru bulunamadı.";
             if (app.Status != "Pending") return "Yalnızca bekleyen başvurular değerlendirilebilir.";
             if (decision is not ("Approved" or "Rejected")) return "Geçersiz karar.";
-            if (decision == "Approved" && !app.IsComplete) return "Eksik belgeli başvuru onaylanamaz.";
+            if (decision == "Approved" && !app.IsComplete) return "Eksik veya düzeltme bekleyen belgeli başvuru onaylanamaz.";
             if (decision == "Rejected" && string.IsNullOrWhiteSpace(note)) return "Ret gerekçesi yazın.";
             app.Status = decision;
+            if (decision == "Approved")
+            {
+                foreach (var document in app.Documents.Where(document => document.ReviewStatus == "Pending"))
+                {
+                    document.ReviewStatus = "Accepted";
+                    document.ReviewedAt = DateTimeOffset.UtcNow;
+                    document.ReviewedBy = reviewer;
+                }
+            }
             app.DecisionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 500)];
             app.DecidedAt = DateTimeOffset.UtcNow;
+            await SaveAllAsync(all);
+            return null;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<string?> ReviewDocumentAsync(Guid id, string kind, string decision, string? note, string reviewer)
+    {
+        if (ApplicationDocuments.Find(kind) is null || decision is not ("Accepted" or "Rejected")) return "Geçersiz belge kararı.";
+        if (decision == "Rejected" && string.IsNullOrWhiteSpace(note)) return "Belge için düzeltme gerekçesi yazın.";
+        await _gate.WaitAsync();
+        try
+        {
+            var all = await ReadAllAsync();
+            var app = all.FirstOrDefault(x => x.Id == id);
+            if (app is null) return "Başvuru bulunamadı.";
+            if (app.Status != "Pending") return "Yalnızca incelemedeki belgeler değerlendirilebilir.";
+            var document = app.Documents.FirstOrDefault(x => x.Kind == kind);
+            if (document is null) return "Belge bulunamadı.";
+            if (document.ReviewStatus != "Pending") return "Bu belge için karar zaten kaydedildi.";
+            document.ReviewStatus = decision;
+            document.ReviewNote = decision == "Rejected" ? note!.Trim()[..Math.Min(note.Trim().Length, 500)] : null;
+            document.ReviewedBy = reviewer;
+            document.ReviewedAt = DateTimeOffset.UtcNow;
+            if (decision == "Rejected")
+            {
+                app.Status = "Rejected";
+                app.DecisionNote = $"{ApplicationDocuments.Find(kind)!.Title}: {document.ReviewNote}";
+                app.DecidedAt = DateTimeOffset.UtcNow;
+            }
             await SaveAllAsync(all);
             return null;
         }
