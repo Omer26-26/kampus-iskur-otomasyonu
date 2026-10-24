@@ -72,6 +72,8 @@ public class PlannedDay
     public string Slot { get; set; } = "Tam";
     public decimal Hours { get; set; }
     public bool HasClass { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? EndTime { get; set; }
 }
 public class ProgramLeave
 {
@@ -270,6 +272,7 @@ public static class ProgramWorkspace
             ["overview"] = ("Genel bakış", "Döneminizi görün, bekleyen işlemlerinize tek yerden ulaşın."),
             ["registration"] = ("Öğrenci kaydı", "Profil, belge ve katılım başlangıcını ayrı ayrı takip edin."),
             ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
+            ["calendar"] = ("Takvimim", "Onaylı çalışma günlerinizi, ders ve sınav beyanlarınızı tek takvimde görün."),
             ["assignment"] = ("Danışman ataması", "Güncel danışmanları ve tarihli atama geçmişini inceleyin."),
             ["leave"] = ("İzin işlemleri", "İzin taleplerini, belgeleri ve değerlendirme durumlarını takip edin."),
             ["attendance"] = ("Devam takibi", "Onaylı çalışma planına bağlı devam kayıtlarını ve QR işlemlerini yönetin."),

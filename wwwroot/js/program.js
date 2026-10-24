@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const viewNames = {
         overview: root.dataset.userRole === 'STUDENT' ? 'Katılımım ve işlemlerim' : 'Öğrenci kayıtları',
         registration: 'Öğrenci kaydı', assignment: 'Danışman ataması', reports: 'Dönem raporları', management: 'Program yönetimi',
-        plan: 'Çalışma planı', leave: 'İzin işlemleri', attendance: 'Devam takibi', tasks: 'Görevler'
+        plan: 'Çalışma planı', calendar: 'Takvimim', leave: 'İzin işlemleri', attendance: 'Devam takibi', tasks: 'Görevler'
     };
     const definitions = root.dataset.workspaceScreens ? JSON.parse(root.dataset.workspaceScreens) : null;
     if (definitions) Object.entries(definitions).forEach(([key, screen]) => viewNames[key] = screen.Title);
@@ -73,6 +73,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function navigate(name, scroll = true) {
         const url = new URL(location.href);
         url.searchParams.set('view', name);
+        if (name !== 'calendar') {
+            url.searchParams.delete('calendarMode');
+            url.searchParams.delete('day');
+        }
         url.hash = '';
         history.pushState(null, '', url);
         activateNavigation(name, scroll);
@@ -137,6 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (exam.checked) pick.checked = false;
     }));
     root.querySelectorAll('.program-plan').forEach(form => {
+        form.querySelectorAll('.day-slot').forEach(select => select.addEventListener('change', () => {
+            const day = select.closest('.col');
+            const defaults = select.value === 'Tam' ? ['09:00', '17:00'] : ['09:00', '12:45'];
+            day.querySelector('.day-start').value = defaults[0];
+            day.querySelector('.day-end').value = defaults[1];
+        }));
         function updateSummary() {
             const boxes=[...form.querySelectorAll('.pick-day:checked')];
             const fullDay=Number(form.dataset.fullDayHours || 7.5);
@@ -155,9 +165,25 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.dataset.busy) return;
         if (form.classList.contains('program-plan')) {
             form.querySelectorAll('.generated').forEach(input => input.remove());
+            const selectedDays = [...form.querySelectorAll('.pick-day:checked')];
+            for (const box of selectedDays) {
+                const day = box.closest('.col');
+                const start = day.querySelector('.day-start').value;
+                const end = day.querySelector('.day-end').value;
+                const slot = day.querySelector('.day-slot').value;
+                const hours = slot === 'Tam' ? Number(form.dataset.fullDayHours || 7.5) : Number(form.dataset.fullDayHours || 7.5) / 2;
+                if (!start || !end || start < '08:00' || end > '20:00' || end <= start || (Number(end.slice(0,2))*60+Number(end.slice(3)) - Number(start.slice(0,2))*60-Number(start.slice(3))) < hours*60) {
+                    day.querySelector('.day-start').focus();
+                    window.alert(`${box.dataset.date} için 08.00–20.00 arasında, ${hours.toLocaleString('tr-TR')} saati karşılayan başlangıç ve bitiş saatleri girin.`);
+                    return;
+                }
+            }
             form.querySelectorAll('.pick-day:checked').forEach(box => {
                 const day = box.closest('.col');
-                const values = {dates:box.dataset.date, slots:day.querySelector('.day-slot').value, classes:day.querySelector('.day-class').checked ? 'true' : 'false'};
+                const start = day.querySelector('.day-start').value;
+                const selectedSlot = day.querySelector('.day-slot').value;
+                const slot = selectedSlot === 'Tam' ? 'Tam' : start < '12:00' ? 'Öğleden önce' : 'Öğleden sonra';
+                const values = {dates:box.dataset.date, slots:slot, classes:day.querySelector('.day-class').checked ? 'true' : 'false', startTimes:start, endTimes:day.querySelector('.day-end').value};
                 Object.entries(values).forEach(([name, value]) => {
                     const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;input.className='generated';form.append(input);
                 });

@@ -871,6 +871,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time");
+
                     b.Property<bool>("HasClass")
                         .HasColumnType("bit");
 
@@ -884,6 +887,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.Property<string>("Slot")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time");
 
                     b.HasKey("Id");
 

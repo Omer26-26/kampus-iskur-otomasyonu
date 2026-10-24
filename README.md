@@ -12,6 +12,10 @@ ASP.NET Core MVC, .NET 9 ve SQL Server tabanlı öğrenci başvuru, program, pla
 
 Varsayılan veri kaynağı SQL Server'dır. İsteğe bağlı Supabase yapılandırması için `.env.example` ve `docs/yerel-gelistirme.md` dosyalarına bakın. .NET `.env` dosyasını otomatik yüklemez. Dağıtım kopyasında bulut URL ve anahtarı boş bırakılmıştır.
 
+Yerel gösterimde tek tık demo girişini kullanmak için ayrı bir test veritabanı kurup `ASPNETCORE_ENVIRONMENT=Development` ve `DemoLogin__Enabled=true` ortam değişkenlerini ayarlayın. Giriş penceresindeki **Demo hesaplarını göster** bölümünde temel öğrenci, yönetici, danışman, bölüm başkanı, fakülte sekreterliği ve dekanlık bulunur. Hesaplar yalnız tıklandıklarında test veritabanında oluşturulur; gerçek üniversite kimlik doğrulaması veya gerçek başvuru/katılım verisi oluşturulmaz. Bu ayar üretimde kapalıdır ve gerçek veritabanına karşı kullanılmamalıdır.
+
+Ekim 2026 ekranlarını dolu görmek için ayrı `KampusIskurAtaPreview...` veritabanında önce temel öğrenci, yönetici, danışman ve fakülte sekreterliği demo hesaplarına birer kez tıklayın; ardından `./tools/Seed-PreviewData.ps1 -Server '.\SQLEXPRESS' -Database 'KampusIskurAtaPreview20261024'` çalıştırın. Araç sekiz ek kurgusal öğrenci, farklı durumlarda dokuz başvuru, birimler, katılım dönemleri, planlar, görevler, izinler ve takvimde görülebilen örnek sınav/tatil tarihleri ekler. Çalışan, başlangıç bekleyen, eksik belgeli ve reddedilmiş dört öğrenci profili daha tek tık giriş listesinde görünür. Diğer kurgusal hesapların parolaları bilinmez ve elle girişe açık değildir. Araç yalnız bu öneke sahip önizleme veritabanlarında çalışır ve ikinci çalıştırmada kayıtları çoğaltmaz.
+
 ## SQL dosyaları
 
 - `Data/local-application-schema.sql` ve `Data/local-staff-schema.sql`: temel tablolar.
@@ -28,6 +32,8 @@ Varsayılan veri kaynağı SQL Server'dır. İsteğe bağlı Supabase yapıland�
 dotnet run --project Verification/Verification.csproj
 node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs
 ```
+
+Öğrenci **Takvimim** ekranı, plan düzenleyicisinden ayrı ve salt okunurdur. Ay/hafta görünümü, ay ve hafta gezinmesi ile güne tıklanınca açılan ayrıntı penceresi içerir. Çalışma olayları yalnız onaylı aylık plandan gelir; ders ve sınav tarihleri son planın öğrenci beyanından, tatiller program tatil kataloğundan alınır. Mevcut veritabanı ders/sınav adı ve saati tutmadığı için bu ayrıntılar takvimde üretilmez; SÜMOB bağlantısı yapılmış gibi gösterilmez.
 
 Yerel veritabanı, yedekler, yüklenen kişisel belgeler, hesap bilgileri, çalışma günlükleri ve derleme çıktıları bu kopyaya dahil edilmemiştir. `docs` içindeki tarihli incelemeler geliştirme geçmişidir; bu kopyanın çalıştırma sonuçları olarak değerlendirilmemelidir.
 

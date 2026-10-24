@@ -1,6 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Models
-@{var selectedView=Model.SelectedView; var query=Context.Request.Query; var filtered=query.Any(p=>p.Key!="view"&&!string.IsNullOrWhiteSpace(p.Value));}
+@{var selectedView=Model.SelectedView; var query=Context.Request.Query; var filtered=query.Any(p=>p.Key!="view"&&(selectedView!="calendar"||p.Key is not ("calendarMode" or "day" or "year" or "month"))&&!string.IsNullOrWhiteSpace(p.Value));}
 <div class="program-tools"><details class="program-filter" id="program-filters" open="@filtered"><summary>Dönem ve öğrenci filtreleri</summary>
 <form method="get" class="program-filter-grid"><input type="hidden" name="view" value="@selectedView"/>
 <label>Yıl<input name="year" type="number" min="2000" max="2100" value="@Model.Year" class="form-control" required/></label>

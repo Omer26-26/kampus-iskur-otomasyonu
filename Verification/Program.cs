@@ -118,6 +118,22 @@ await CloudPatchTests.Run(Check);
 var now = new DateTimeOffset(2026,10,20,9,0,0,TimeSpan.FromHours(3));
 var person = new ProgramStudent { TcNo="10000000146", StudentNo="233301001", Name="Sentetik Öğrenci", Faculty="Test Fakültesi", Department="Test Bölümü", Email="student@example.invalid", Phone="05000000000", Iban="TR000000000000000000000000", RegistrationYear=2026 };
 var p=new Participation { Student=person, Start=new(2026,10,1) };
+var calendarOther = new Participation { Student = new ProgramStudent { Name = "Başka Öğrenci" }, Start = new(2026,10,1) };
+var calendarDashboard = new ProgramDashboard
+{
+    Role = "STUDENT", Year = 2026, Month = 10, Students = [p, calendarOther],
+    Plans =
+    [
+        new MonthlyPlan { ParticipationId = p.Id, Year = 2026, Month = 10, State = "Onaylandı", Days = [new PlannedDay { Date = new(2026,10,5), Slot = "Tam", Hours = 7.5m, HasClass = true, StartTime = new(9,0), EndTime = new(17,0) }], Exclusions = [new PlanExcludedDay { Date = new(2026,10,14), Reason = "Sınav günü beyanı" }] },
+        new MonthlyPlan { ParticipationId = calendarOther.Id, Year = 2026, Month = 10, State = "Bekliyor", Days = [new PlannedDay { Date = new(2026,10,6), Slot = "Tam", Hours = 7.5m, HasClass = true }] }
+    ],
+    Holidays = [new ProgramHoliday { Date = new(2026,10,29), Name = "Cumhuriyet Bayramı" }]
+};
+var calendarEvents = ProgramCalendarService.Events(calendarDashboard);
+Check(calendarEvents.Any(e => e.Kind == "work" && e.Date == new DateOnly(2026,10,5)) && !calendarEvents.Any(e => e.Kind == "work" && e.Date == new DateOnly(2026,10,6)), "Takvim yalnız onaylı çalışma günlerini gösterir");
+Check(calendarEvents.Single(e => e.Kind == "work").StartTime == new TimeOnly(9,0) && calendarEvents.Single(e => e.Kind == "work").EndTime == new TimeOnly(17,0), "Gün detayı onaylı çalışmanın gerçek saatlerini korur");
+Check(calendarEvents.Where(e => e.Kind == "class").All(e => e.StartTime == null), "Saat bilgisi olmayan ders beyanına saat uydurulmaz");
+Check(calendarEvents.Any(e => e.Kind == "class" && e.Date == new DateOnly(2026,10,6)) && calendarEvents.Any(e => e.Kind == "exam" && e.Date == new DateOnly(2026,10,14)) && calendarEvents.Any(e => e.Kind == "holiday" && e.Date == new DateOnly(2026,10,29)), "Takvim ders, sınav ve tatil tarihlerini ayrı gösterir");
 var policy=new ProgramPolicy();
 var selected=new[]{1,5,12,19,26}.Select(n=>new PlanSelection(new(2026,10,n),"Tam",false)).ToList();
 string? Validate(List<PlanSelection> days, bool manager=false, bool declaration=true, string? note=null, List<ProgramHoliday>? holidays=null, ProgramPolicy? config=null)=>ProgramRules.ValidatePlan(p,2026,10,days,holidays??[],config??policy,now,manager,declaration,note);
@@ -131,6 +147,12 @@ Check(Validate(selected,declaration:false)!=null,"Ders beyanı zorunluluğu");
 var classes=selected.Select(s=>s with { HasClass=true }).ToList();
 Check(Validate(classes)!=null&&Validate(classes,note:"Boş gün yok") == null,"Ders çakışması açıklama zorunluluğu");
 Check(ProgramRules.Hours("Öğleden önce",7.5m)==3.75m&&ProgramRules.Hours("Tam",7.5m)==7.5m,"Yarım gün saat hesabı");
+Check(ProgramRules.ValidateWorkTime(new(9,0),new(17,0),7.5m)==null && ProgramRules.ValidateWorkTime(new(13,0),new(16,45),3.75m)==null,"Saatli tam ve yarım gün aralıkları geçerli");
+Check(ProgramRules.ValidateWorkTime(new(15,0),new(14,0),3.75m)!=null && ProgramRules.ValidateWorkTime(new(9,0),new(11,0),3.75m)!=null && ProgramRules.ValidateWorkTime(new(7,0),new(15,0),7.5m)!=null,"Ters, yetersiz ve aralık dışı çalışma saatleri reddedilir");
+Check(ProgramRules.ValidateWorkTime(new(13,0),new(16,45),3.75m,"Öğleden önce")!=null,"Yarım gün dilimi ve saat uyuşmazlığı reddedilir");
+var timedDay = new PlannedDay { Slot="Öğleden sonra", StartTime=new(13,0), EndTime=new(16,45) };
+Check(!ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,12,59,0,TimeSpan.FromHours(3))) && ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,13,0,0,TimeSpan.FromHours(3))) && !ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,16,45,0,TimeSpan.FromHours(3))),"QR girişi saatli planın başlangıç/bitiş aralığıyla sınırlandırılır");
+Check(ProgramRules.WithinPlannedEntryTime(new PlannedDay{Slot="Öğleden önce"},new(2026,10,21,11,30,0,TimeSpan.FromHours(3))),"Eski saatsiz planın yarım gün kuralı korunur");
 Check(ProgramRules.Used([new(){State="Bekliyor",Days=2},new(){State="Onaylandı",Days=1},new(){State="Reddedildi",Days=3},new(){State="Onaylandı",Type="Sağlık raporu",Days=4}])==1,"İzin durumları ve sağlık istisnası ayrımı");
 Check(ProgramRules.Warning(9,2,policy,0).Contains("aşım")&&ProgramRules.Warning(8,0,policy,0).Contains("yaklaşıyor"),"İzin bakiye risk uyarıları");
 var window=new QrWindow{Faculty="ALL",Start=now.AddMinutes(-1),End=now.AddHours(1),Secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))};
@@ -276,9 +298,10 @@ managerApi.Request.Headers["X-Requested-With"]="XMLHttpRequest";
 Check(await managerApi.Settings(12,7.5m,2,3,1,31) is JsonResult && managerApi.TempData.ContainsKey("ProgramMessage"),"Fetch kaydı başarı mesajını tüketmeden döner");
 managerApi.Request.Headers.Remove("X-Requested-With");
 var nextDates=new[]{2,9,16,23,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
-Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is RedirectToActionResult,"Öğrenci aylık plan kaydı uç noktası");
+Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is BadRequestObjectResult,"Saat belirtilmeyen yeni plan reddedilir");
+Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null,startTimes:nextDates.Select(_=>"09:00").ToArray(),endTimes:nextDates.Select(_=>"12:45").ToArray()) is RedirectToActionResult,"Öğrenci saatli aylık plan kaydı uç noktası");
 var nextPlan=await db.Plans.Include(p=>p.Days).SingleAsync(x=>x.Year==2026&&x.Month==11);
-Check(nextPlan.Days.Sum(d=>d.Hours)==18.75m&&nextPlan.State=="Bekliyor","Yarım gün plan saatleri ve onay durumu");
+Check(nextPlan.Days.Sum(d=>d.Hours)==18.75m&&nextPlan.Days.All(d=>d.StartTime==new TimeOnly(9,0)&&d.EndTime==new TimeOnly(12,45))&&nextPlan.State=="Bekliyor","Yarım gün plan saatleri ve onay durumu");
 Check(await managerApi.ApprovePlan(nextPlan.Id,true,"Sentetik plan onayı") is RedirectToActionResult,"Yetkili plan onayı");
 Check(await managerApi.ApprovePlan(nextPlan.Id,false,"Tekrar karar") is ConflictObjectResult && nextPlan.State=="Onaylandı","Karar verilmiş plan tekrar reddedilemez");
 Check(await managerApi.ApprovePlan(plan.Id,false,"Devamlı plan") is ConflictObjectResult && await db.Attendance.CountAsync()==1,"Devam bulunan plan ve kayıtları korunur");

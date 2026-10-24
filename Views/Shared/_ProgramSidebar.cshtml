@@ -8,13 +8,13 @@
     var dashboard=controller=="Program"&&(action=="Index"||action=="Report");
     var current=Context.Request.Query["view"].ToString();
     current=action=="Report"?"reports":ProgramWorkspace.Normalize(current);
-    var routes=dashboard?Context.Request.Query.Where(q=>q.Key!="view").ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
+    var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
 }
 <aside class="program-sidebar" aria-label="Program menüsü">
     <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
     <span class="sidebar-label">ÇALIŞMA ALANI</span>
     <nav aria-label="Program işlemleri">
-    @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("registration","Öğrenci kaydı","person-vcard"),("plan","Çalışma planı","calendar3"),("assignment","Danışman ataması","person-badge"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
+    @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("registration","Öğrenci kaydı","person-vcard"),("calendar","Takvimim","calendar-week"),("plan","Çalışma planı","calendar3"),("assignment","Danışman ataması","person-badge"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
         var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
         <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @item.Item2</a>
     }

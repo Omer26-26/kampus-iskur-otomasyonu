@@ -3,7 +3,8 @@ using IskurOtomasyonu.Services;
 
 namespace IskurOtomasyonu.Controllers
 {
-    public class LoginController(StaffService staffService, ILogger<LoginController> logger) : Controller
+    public class LoginController(StaffService staffService, DemoLoginService demoLogin,
+        IWebHostEnvironment environment, IConfiguration configuration, ILogger<LoginController> logger) : Controller
     {
         public const string AdminSessionKey = "IsAdminLoggedIn";
         public const string AdminRoleKey = "AdminRole";
@@ -25,12 +26,7 @@ namespace IskurOtomasyonu.Controllers
                 var staff = await staffService.AuthenticateAsync(username, password);
                 if (staff != null)
                 {
-                    IskurController.ClearStudentSession(HttpContext.Session);
-                    HttpContext.Session.SetString(AdminSessionKey, "true");
-                    HttpContext.Session.SetString(AdminRoleKey, staff.Role);
-                    HttpContext.Session.SetString(AdminFacultyKey, staff.Role == "SUPER" ? "ALL" : staff.Faculty);
-                    HttpContext.Session.SetString("StaffId", staff.Id.ToString());
-                    HttpContext.Session.SetString("StaffFullName", staff.FullName);
+                    SetStaffSession(HttpContext.Session, staff);
                     if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
                     if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
                     return RedirectToAction("Index", "Admin");
@@ -44,6 +40,50 @@ namespace IskurOtomasyonu.Controllers
             }
             TempData["StaffLoginUsername"] = username?.Split('@')[0];
             return RedirectToAction("Index", "Iskur", new { login = "staff", staffReturnUrl = returnUrl });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
+        public async Task<IActionResult> QuickDemoLogin(string? key, string? returnUrl = null)
+        {
+            if (!environment.IsDevelopment() || !configuration.GetValue<bool>("DemoLogin:Enabled"))
+                return NotFound();
+            var account = DemoLoginCatalog.Find(key);
+            if (account == null) return BadRequest();
+            try
+            {
+                if (account.Role == "STUDENT")
+                {
+                    var student = await demoLogin.GetStudentAsync(account);
+                    if (student == null) return Conflict("Demo öğrenci hesabı başka bir kayıtla çakışıyor.");
+                    IskurController.SetStudentSession(HttpContext.Session, student);
+                    if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
+                    return RedirectToAction("Index", "Program");
+                }
+
+                var staff = await demoLogin.GetStaffAsync(account);
+                if (staff == null) return Conflict("Demo personel hesabı başka bir kayıtla çakışıyor.");
+                SetStaffSession(HttpContext.Session, staff);
+                if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
+                if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
+                return RedirectToAction("Index", "Admin");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Demo hesabı hazırlanamadı: {DemoKey}", account.Key);
+                TempData["StaffLoginError"] = "Demo hesabı hazırlanamadı. Veritabanı bağlantısını kontrol edin.";
+                return RedirectToAction("Index", "Iskur", new { login = "staff" });
+            }
+        }
+
+        private static void SetStaffSession(ISession session, IskurOtomasyonu.Models.Sql.SqlStaffEntity staff)
+        {
+            IskurController.ClearStudentSession(session);
+            session.SetString(AdminSessionKey, "true");
+            session.SetString(AdminRoleKey, staff.Role);
+            session.SetString(AdminFacultyKey, staff.Role == "SUPER" ? "ALL" : staff.Faculty);
+            session.SetString("StaffId", staff.Id.ToString());
+            session.SetString("StaffFullName", staff.FullName);
         }
 
         [HttpGet]

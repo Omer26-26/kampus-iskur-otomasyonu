@@ -250,7 +250,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates, string[] slots, bool[] classes, bool declaration, string? explanation,DateOnly[]? exams=null)
+    public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates, string[] slots, bool[] classes, bool declaration, string? explanation,DateOnly[]? exams=null, string[]? startTimes=null, string[]? endTimes=null)
     {
         if (access.Role != "STUDENT" && !access.Manager) return StatusCode(403);
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active) return StatusCode(403);
@@ -258,6 +258,18 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var selections = dates.Select((d,i) => new PlanSelection(d, slots[i], classes[i])).ToList(); var policy = await Policy();
         var error = ProgramRules.ValidatePlan(p,year,month,selections,await db.Holidays.ToListAsync(),policy,clock.GetUtcNow(),access.Manager,declaration,explanation,exams);
         if (error != null) return BadRequest(error);
+        if (startTimes?.Length != dates.Length || endTimes?.Length != dates.Length)
+            return BadRequest("Seçilen her çalışma günü için başlangıç ve bitiş saati giriniz.");
+        var times = new List<(TimeOnly Start, TimeOnly End)>();
+        for (var i = 0; i < dates.Length; i++)
+        {
+            if (!TimeOnly.TryParseExact(startTimes[i], "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var start)
+                || !TimeOnly.TryParseExact(endTimes[i], "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var end))
+                return BadRequest($"{dates[i]:dd.MM.yyyy} için saat biçimi geçersiz.");
+            var timeError = ProgramRules.ValidateWorkTime(start, end, ProgramRules.Hours(slots[i], policy.DailyHours), slots[i]);
+            if (timeError != null) return BadRequest($"{dates[i]:dd.MM.yyyy}: {timeError}");
+            times.Add((start, end));
+        }
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var plan = await db.Plans.Include(x => x.Days).Include(x=>x.Exclusions).SingleOrDefaultAsync(x => x.ParticipationId == id && x.Year == year && x.Month == month);
         if (plan != null && await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == plan.Id)) return BadRequest("Devam kaydı bulunan plan değiştirilemez.");
@@ -265,9 +277,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var other = await db.Days.Where(d => d.Plan.ParticipationId == id && (d.Plan.Year != year || d.Plan.Month != month)).Select(d => d.Date).ToListAsync();
         if (other.Concat(dates).GroupBy(AttendanceService.Monday).Any(g => g.Count() > 3)) return BadRequest("Komşu ay dahil haftada en fazla üç gün olabilir.");
         if (plan == null) { plan = new() { ParticipationId = id, Year = year, Month = month }; db.Plans.Add(plan); }
-        else { Audit("Önceki plan", plan.Id, JsonSerializer.Serialize(plan.Days.Select(d => new { d.Date,d.Slot,d.Hours }))); db.Days.RemoveRange(plan.Days);db.Exclusions.RemoveRange(plan.Exclusions); }
+        else { Audit("Önceki plan", plan.Id, JsonSerializer.Serialize(plan.Days.Select(d => new { d.Date,d.Slot,d.Hours,d.StartTime,d.EndTime }))); db.Days.RemoveRange(plan.Days);db.Exclusions.RemoveRange(plan.Exclusions); }
         plan.Exclusions=(exams??[]).Distinct().Select(d=>new PlanExcludedDay{Date=d}).ToList();
-        plan.Days = selections.Select(d => new PlannedDay { Date = d.Date, Slot = d.Slot, HasClass = d.HasClass, Hours = ProgramRules.Hours(d.Slot,policy.DailyHours) }).ToList();
+        plan.Days = selections.Select((d, i) => new PlannedDay { Date = d.Date, Slot = d.Slot, HasClass = d.HasClass, Hours = ProgramRules.Hours(d.Slot,policy.DailyHours), StartTime = times[i].Start, EndTime = times[i].End }).ToList();
         plan.State = "Bekliyor"; plan.ApprovedBy = null; plan.Explanation = explanation ?? ""; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
         plan.ProfileSnapshot = JsonSerializer.Serialize(new { p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId });
         Audit("Aylık plan kaydı",plan.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Aylık plan onay için kaydedildi.");
@@ -473,8 +485,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var campus=mapping.Campus;
         var locationError=CampusLocation.Validate(campus,latitude,longitude,accuracy,capturedAt,now);
         if(locationError!=null)return await Reject(locationError);
-        var hour = now.ToOffset(TimeSpan.FromHours(3)).Hour;
-        if (w.Operation=="Entry" && (day.Slot == "Öğleden önce" && hour >= 12 || day.Slot == "Öğleden sonra" && hour < 12)) return await Reject("Çalışma dilimi dışında.");
+        if (w.Operation=="Entry" && !ProgramRules.WithinPlannedEntryTime(day, now)) return await Reject("Planlanan çalışma saati dışında.");
         if (await db.Leaves.AnyAsync(l => l.ParticipationId == day.Plan.ParticipationId && l.State == "Onaylandı" && l.Start <= today && l.End >= today)) return await Reject("Onaylı izin var.",true);
         var row=await db.Attendance.SingleOrDefaultAsync(a=>a.PlannedDayId==day.Id);
         if(w.Operation=="Entry") {

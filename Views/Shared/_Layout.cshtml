@@ -1,4 +1,6 @@
 @using IskurOtomasyonu.Controllers
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHostEnvironment
+@inject Microsoft.Extensions.Configuration.IConfiguration AppConfiguration
 @{
     var staffSignedIn = LoginController.IsAdminLoggedIn(Context.Session);
     var studentSignedIn = IskurController.IsStudentLoggedIn(Context.Session);
@@ -297,6 +299,29 @@
                                 </div>
                             </form>
                         </div>
+
+                        @if (WebHostEnvironment.IsDevelopment() && AppConfiguration.GetValue<bool>("DemoLogin:Enabled"))
+                        {
+                            <details class="su-demo-accounts">
+                                <summary>Demo hesaplarını göster</summary>
+                                <p>Farklı öğrenci durumlarını veya personel rollerini tek tıkla inceleyin.</p>
+                                <div class="su-demo-account-list">
+                                    @foreach (var account in IskurOtomasyonu.Services.DemoLoginCatalog.Accounts)
+                                    {
+                                        <form asp-controller="Login" asp-action="QuickDemoLogin" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="key" value="@account.Key" />
+                                            <button type="submit" class="su-demo-account" aria-label="@account.Label demo hesabıyla giriş yap">
+                                                <strong>@account.Label</strong>
+                                                <span>@account.Detail</span>
+                                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                                <small>Yalnız geliştirme ortamında kullanılabilir. Gerçek okul şifrenizi girmeyin.</small>
+                            </details>
+                        }
 
                     </div>
                 </div>

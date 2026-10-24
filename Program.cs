@@ -68,6 +68,7 @@ builder.Services.AddSingleton<MemberService>();
 builder.Services.AddSingleton<AttendanceService>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<StaffService>();
+builder.Services.AddScoped<DemoLoginService>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();

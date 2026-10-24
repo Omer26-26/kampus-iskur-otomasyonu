@@ -29,6 +29,30 @@ public static class ProgramRules
         return null;
     }
     public static decimal Hours(string slot, decimal fullDay) => slot == "Tam" ? fullDay : fullDay / 2;
+    public static string? ValidateWorkTime(TimeOnly start, TimeOnly end, decimal creditedHours, string? slot = null)
+    {
+        if (start < new TimeOnly(8, 0) || end > new TimeOnly(20, 0) || end <= start)
+            return "Çalışma saati 08.00–20.00 arasında olmalı; bitiş başlangıçtan sonra gelmelidir.";
+        if (slot == "Öğleden önce" && start >= new TimeOnly(12, 0) || slot == "Öğleden sonra" && start < new TimeOnly(12, 0))
+            return "Seçilen yarım gün dilimiyle başlangıç saati uyuşmuyor.";
+        var elapsedHours = (decimal)(end - start).TotalHours;
+        if (elapsedHours < creditedHours || elapsedHours > 12)
+            return $"Saat aralığı {creditedHours:0.##} saatlik planı karşılamalı ve 12 saati aşmamalıdır.";
+        return null;
+    }
+    public static bool WithinPlannedEntryTime(PlannedDay day, DateTimeOffset now)
+    {
+        var localTime = TimeOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(3)).DateTime);
+        if (day.StartTime.HasValue && day.EndTime.HasValue)
+            return localTime >= day.StartTime.Value && localTime < day.EndTime.Value;
+        // Eski planlarda saat yoktur; yalnız kayıtlı yarım gün dilimiyle sınırla.
+        return day.Slot switch
+        {
+            "Öğleden önce" => localTime.Hour < 12,
+            "Öğleden sonra" => localTime.Hour >= 12,
+            _ => true
+        };
+    }
     public static string Token(QrWindow window, DateTimeOffset now)
     {
         var bucket = now.ToUnixTimeSeconds() / 30;

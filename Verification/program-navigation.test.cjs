@@ -5,7 +5,7 @@ function setup({cards=false,url='http://localhost/Program?year=2026&view=plan'}=
  const ready=[],events={},location={};let address=new URL(url);
  function sync(){for(const key of ['href','pathname','search','hash'])location[key]=address[key];}sync();
  function element(dataset={}){return {dataset,attributes:{},handlers:{},classList:{toggle(){}},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];},addEventListener(k,v){this.handlers[k]=v;},focus(){this.focused=true;},scrollIntoView(){this.scrolled=true;}};}
- const names=['overview','plan','leave','attendance','tasks','registration','assignment','reports','management'];
+ const names=['overview','plan','leave','attendance','tasks','registration','assignment','reports','management','calendar'];
  const links=names.map(name=>element({workspaceView:name}));
  const tabs=names.map(name=>element({panelTarget:name}));
  const panels=Object.fromEntries(names.map(name=>[name,element()]));
@@ -27,7 +27,7 @@ const full=setup({cards:true});assert.equal(full.panels.plan.hidden,false);asser
 full.tabs[2].handlers.click();assert.equal(full.panels.leave.hidden,false);console.log('PASS: Kart sekmesi URL ve panelleri birlikte değiştirir');
 full.click('attendance');assert.equal(full.checkin.open,true);assert.equal(full.panels.attendance.hidden,false);console.log('PASS: Devam görünümü QR bölümünü açar');
 const legacy=setup({url:'http://localhost/Program#leave'});assert.equal(legacy.title.textContent,'İzin işlemleri');console.log('PASS: Eski yer imi bağlantıları çalışır');
-for(const name of ['overview','registration','plan','assignment','leave','attendance','tasks','reports','management']){
+for(const name of ['overview','registration','calendar','plan','assignment','leave','attendance','tasks','reports','management']){
  blank.click(name);
  assert.equal(blank.sections.find(s=>s.dataset.workspaceSection===name).hidden,false);
  assert.equal(blank.shared.hidden,!blank.shared.dataset.workspaceSection.split(' ').includes(name));
@@ -36,6 +36,7 @@ for(const name of ['overview','registration','plan','assignment','leave','attend
  console.log('PASS: '+name+' yalnız kendi içeriğini gösterir ve sekme başlığını günceller');
 }
 const report=setup({url:'http://localhost/Program?view=plan#program-reports'});assert.equal(report.title.textContent,'Dönem raporları');assert.equal(report.shared.hidden,true);console.log('PASS: Eski rapor bağlantısı gerçek rapor ekranını açar');
-console.log('RESULT: 18 gezinme kontrolü başarılı.');
+const fromCalendar=setup({url:'http://localhost/Program?view=calendar&calendarMode=week&day=2026-10-22'});fromCalendar.click('plan');assert.equal(fromCalendar.location.search.includes('calendarMode'),false);assert.equal(fromCalendar.location.search.includes('day='),false);console.log('PASS: Takvim kip ve gün bilgisi başka ekrana taşınmaz');
+console.log('RESULT: 20 gezinme kontrolü başarılı.');
 
 

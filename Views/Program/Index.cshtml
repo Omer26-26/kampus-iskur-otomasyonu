@@ -19,6 +19,9 @@
     <section data-workspace-section="overview" hidden="@(selected!="overview")" aria-label="Dönem özeti">
         <partial name="Workspace/_Metrics" model="Model"/><partial name="Workspace/_Overview" model="Model"/>
     </section>
+    <section data-workspace-section="calendar" hidden="@(selected!="calendar")" aria-label="Aylık ve haftalık takvim">
+        <partial name="Workspace/_Calendar" model="Model"/>
+    </section>
     <section data-workspace-section="registration" hidden="@(selected!="registration")" aria-label="Öğrenci kayıt işlemleri"><partial name="Workspace/_Registration" model="Model"/></section>
     <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Danışman ve atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
@@ -55,4 +58,4 @@
         <partial name="Workspace/_Participations" model="Model"/>
     </section>
 </div>
-@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script><script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script><script src="~/js/attendance-scanner.js" asp-append-version="true"></script>}
+@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script><script src="~/js/program-calendar.js" asp-append-version="true"></script><script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script><script src="~/js/attendance-scanner.js" asp-append-version="true"></script>}

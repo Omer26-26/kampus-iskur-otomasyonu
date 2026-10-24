@@ -1,0 +1,154 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Services
+@{
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var events = ProgramCalendarService.Events(Model);
+    var byDate = events.GroupBy(e => e.Date).ToDictionary(g => g.Key, g => g.ToList());
+    var first = new DateOnly(Model.Year, Model.Month, 1);
+    var offset = ((int)first.DayOfWeek + 6) % 7;
+    var gridStart = first.AddDays(-offset);
+    var weekCount = (offset + DateTime.DaysInMonth(Model.Year, Model.Month) + 6) / 7;
+    var previous = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    string CalendarLink(DateOnly date, bool openDay = false)
+    {
+        var values = Context.Request.Query.Where(q => q.Key is not ("year" or "month" or "day" or "view"))
+            .ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+        values["view"] = "calendar";
+        values["year"] = date.Year.ToString();
+        values["month"] = date.Month.ToString();
+        if (openDay) values["day"] = date.ToString("yyyy-MM-dd");
+        return Url.Action("Index", "Program", values) ?? "#";
+    }
+}
+<div class="read-calendar" data-read-calendar data-initial-day="@Context.Request.Query["day"]">
+    <div class="read-calendar-toolbar">
+        <div class="read-calendar-month-nav">
+            <a href="@CalendarLink(previous)" aria-label="Önceki ay"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+            <h2>@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture)</h2>
+            <a href="@CalendarLink(next)" aria-label="Sonraki ay"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="read-calendar-actions">
+            <a href="@CalendarLink(today, true)" class="read-calendar-today">Bugün</a>
+            <div class="read-calendar-switch" role="group" aria-label="Takvim görünümü">
+                <button type="button" data-calendar-mode="month" aria-pressed="true">Ay</button>
+                <button type="button" data-calendar-mode="week" aria-pressed="false">Hafta</button>
+            </div>
+        </div>
+    </div>
+    <div class="read-calendar-legend" aria-label="Etkinlik türleri">
+        <span><i class="read-calendar-dot work"></i> Onaylı İŞKUR</span>
+        <span><i class="read-calendar-dot class"></i> Ders beyanı</span>
+        <span><i class="read-calendar-dot exam"></i> Sınav beyanı</span>
+        <span><i class="read-calendar-dot holiday"></i> Resmî tatil</span>
+    </div>
+    <p class="read-calendar-note">Çalışma günleri yalnızca onaylı plandan gelir. Saatli çalışma kayıtları günün çizelgesinde; saat bilgisi olmayan eski kayıtlar, ders ve sınav beyanları üst bölümde gösterilir.</p>
+    @if (!events.Any())
+    {
+        <div class="read-calendar-empty" role="status">Bu ay için onaylı çalışma günü, ders/sınav beyanı veya kayıtlı tatil bulunmuyor.</div>
+    }
+    <div class="read-calendar-week-nav" hidden>
+        <button type="button" data-calendar-week-step="-1" aria-label="Önceki hafta"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <strong data-calendar-week-label></strong>
+        <button type="button" data-calendar-week-step="1" aria-label="Sonraki hafta"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    </div>
+    <div class="read-calendar-scroll">
+        <div class="read-calendar-grid">
+            <div class="read-calendar-weekdays">
+                @foreach (var name in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" })
+                { <span>@name</span> }
+            </div>
+            @for (var week = 0; week < weekCount; week++)
+            {
+                var weekStart = gridStart.AddDays(week * 7);
+                <div class="read-calendar-week" data-calendar-week="@week" data-week-start="@weekStart.ToString("yyyy-MM-dd")">
+                    @for (var dayIndex = 0; dayIndex < 7; dayIndex++)
+                    {
+                        var date = weekStart.AddDays(dayIndex);
+                        var inMonth = date.Month == Model.Month && date.Year == Model.Year;
+                        var dayEvents = byDate.GetValueOrDefault(date) ?? [];
+                        if (!inMonth)
+                        {
+                            <a class="read-calendar-day read-calendar-day-outside" href="@CalendarLink(date, true)" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy", culture) ayına git">
+                                <span class="read-calendar-date">@date.Day</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <button type="button" class="read-calendar-day @(date == today ? "read-calendar-day-today" : "")" data-calendar-date="@date.ToString("yyyy-MM-dd")" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy dddd", culture), @dayEvents.Count etkinlik, ayrıntıları aç">
+                                <span class="read-calendar-date">@date.Day</span>
+                                <span class="read-calendar-events">
+                                    @foreach (var item in dayEvents.Take(3))
+                                    {
+                                        <span class="read-calendar-chip @item.Kind" title="@item.Detail">@(item.StartTime.HasValue ? item.StartTime.Value.ToString("HH:mm") + " " : "")@(item.StudentName == null ? item.Title : $"{item.StudentName} · {item.Title}")</span>
+                                    }
+                                    @if (dayEvents.Count > 3) { <span class="read-calendar-more">+@(dayEvents.Count - 3) etkinlik</span> }
+                                </span>
+                            </button>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div hidden data-calendar-details>
+        @for (var n = 1; n <= DateTime.DaysInMonth(Model.Year, Model.Month); n++)
+        {
+            var date = new DateOnly(Model.Year, Model.Month, n);
+            var dayEvents = byDate.GetValueOrDefault(date) ?? [];
+            var untimed = dayEvents.Where(e => e.StartTime == null || e.EndTime == null).ToList();
+            var timed = dayEvents.Where(e => e.StartTime != null && e.EndTime != null).OrderBy(e => e.StartTime).ToList();
+            <div data-calendar-detail="@date.ToString("yyyy-MM-dd")" data-calendar-event-count="@dayEvents.Count">
+                <div class="read-calendar-dayview-all-day">
+                    <div class="read-calendar-dayview-rail"><span>Saati yok</span></div>
+                    <div class="read-calendar-dayview-track">
+                        @if (untimed.Count == 0) { <span class="read-calendar-dayview-placeholder">Saati belirtilmeyen etkinlik yok</span> }
+                        @foreach (var item in untimed)
+                        {
+                            <article class="read-calendar-dayview-event @item.Kind">
+                                <span class="read-calendar-dayview-mark" aria-hidden="true"></span>
+                                <div><strong>@item.Title</strong><small>@(item.StudentName == null ? item.Detail : $"{item.StudentName} · {item.Detail}")@(item.Kind == "work" ? " · Bu eski planda saat kaydı yok" : "")</small></div>
+                            </article>
+                        }
+                    </div>
+                </div>
+                <div class="read-calendar-dayview-caption"><strong>Saatlik akış</strong><span>08.00–20.00</span></div>
+                <div class="read-calendar-timeline">
+                    <div class="read-calendar-hour-rail" aria-hidden="true">
+                        @for (var hour = 8; hour <= 20; hour++) { <span style="top:@((hour - 8) * 60)px">@($"{hour:00}.00")</span> }
+                    </div>
+                    <div class="read-calendar-hour-track">
+                        @for (var hour = 8; hour < 20; hour++) { <div class="read-calendar-hour-row" aria-hidden="true"></div> }
+                        @foreach (var item in timed)
+                        {
+                            var startMinute = item.StartTime!.Value.Hour * 60 + item.StartTime.Value.Minute;
+                            var endMinute = item.EndTime!.Value.Hour * 60 + item.EndTime.Value.Minute;
+                            var top = Math.Clamp(startMinute - 480, 0, 720);
+                            var height = Math.Max(28, Math.Min(endMinute - 480, 720) - top);
+                            <article class="read-calendar-timed-event @item.Kind" style="top:@(top)px;height:@(height)px">
+                                <time>@item.StartTime.Value.ToString("HH:mm")–@item.EndTime.Value.ToString("HH:mm")</time>
+                                <strong>@item.Title</strong>
+                                <small>@(item.StudentName == null ? item.Detail : $"{item.StudentName} · {item.Detail}")</small>
+                            </article>
+                        }
+                    </div>
+                </div>
+                @if (dayEvents.Count == 0) { <p class="read-calendar-dayview-empty">Bu gün için kayıtlı etkinlik yok.</p> }
+            </div>
+        }
+    </div>
+    <dialog class="read-calendar-dialog" data-calendar-dialog aria-labelledby="read-calendar-dialog-title">
+        <div class="read-calendar-dialog-header">
+            <div class="read-calendar-dialog-date"><strong data-calendar-dialog-day></strong><span data-calendar-dialog-weekday></span></div>
+            <div class="read-calendar-dialog-heading"><small>GÜNLÜK TAKVİM</small><h2 id="read-calendar-dialog-title" data-calendar-dialog-title></h2><p data-calendar-dialog-summary></p></div>
+            <div class="read-calendar-dialog-controls">
+                <button type="button" data-calendar-dialog-step="-1" aria-label="Önceki gün"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" data-calendar-dialog-step="1" aria-label="Sonraki gün"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+                <button type="button" data-calendar-close aria-label="Kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+        </div>
+        <div class="read-calendar-dialog-body" data-calendar-dialog-body></div>
+        <div class="read-calendar-dialog-footer"><span><i class="bi bi-info-circle" aria-hidden="true"></i> Ders ve sınav beyanlarında henüz saat bilgisi bulunmuyor.</span><a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Çalışma planına git <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+    </dialog>
+</div>
