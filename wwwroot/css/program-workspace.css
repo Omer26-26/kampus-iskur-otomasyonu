@@ -69,3 +69,7 @@
 .program-sidebar{max-height:calc(100vh - 83px);overflow-y:auto;min-height:0}
 #program-records{scroll-margin-top:110px}
 @media(max-width:767px){.program-sidebar{max-height:none;overflow-y:visible}.program-content{overflow-wrap:anywhere}}
+
+.read-calendar-dot.leave,.read-calendar-chip.leave,.read-calendar-dayview-event.leave {background:#e5f3ed;color:#15583c;}
+.read-calendar-dot.task,.read-calendar-chip.task,.read-calendar-dayview-event.task {background:#fff3cf;color:#664c00;}
+.read-calendar-dot.attendance,.read-calendar-chip.attendance,.read-calendar-dayview-event.attendance {background:#e6edf9;color:#193c75;}

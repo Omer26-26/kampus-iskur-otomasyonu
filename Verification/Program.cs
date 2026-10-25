@@ -134,6 +134,11 @@ Check(calendarEvents.Any(e => e.Kind == "work" && e.Date == new DateOnly(2026,10
 Check(calendarEvents.Single(e => e.Kind == "work").StartTime == new TimeOnly(9,0) && calendarEvents.Single(e => e.Kind == "work").EndTime == new TimeOnly(17,0), "Gün detayı onaylı çalışmanın gerçek saatlerini korur");
 Check(calendarEvents.Where(e => e.Kind == "class").All(e => e.StartTime == null), "Saat bilgisi olmayan ders beyanına saat uydurulmaz");
 Check(calendarEvents.Any(e => e.Kind == "class" && e.Date == new DateOnly(2026,10,6)) && calendarEvents.Any(e => e.Kind == "exam" && e.Date == new DateOnly(2026,10,14)) && calendarEvents.Any(e => e.Kind == "holiday" && e.Date == new DateOnly(2026,10,29)), "Takvim ders, sınav ve tatil tarihlerini ayrı gösterir");
+calendarDashboard.Leaves = [new ProgramLeave{ParticipationId=p.Id,Start=new(2026,9,30),End=new(2026,10,2),State="Onaylandı",Type="İzin"},new ProgramLeave{ParticipationId=Guid.NewGuid(),Start=new(2026,10,1),End=new(2026,10,2),State="Onaylandı",Type="İzin"}];
+calendarDashboard.Tasks = [new ProgramTask{ParticipationId=p.Id,Due=new(2026,10,9),Description="Takvim görevi"},new ProgramTask{ParticipationId=Guid.NewGuid(),Due=new(2026,10,9),Description="Kapsam dışı"}];
+var extendedEvents=ProgramCalendarService.Events(calendarDashboard);
+Check(extendedEvents.Count(e=>e.Kind=="leave")==2,"İzin takvimi ay sınırını ve katılım kapsamını korur");
+Check(extendedEvents.Count(e=>e.Kind=="task")==1 && extendedEvents.Where(e=>e.Kind=="task").All(e=>e.StudentName==null),"Öğrenci takviminde kapsam dışı görev ve personel adı bulunmaz");
 var policy=new ProgramPolicy();
 var selected=new[]{1,5,12,19,26}.Select(n=>new PlanSelection(new(2026,10,n),"Tam",false)).ToList();
 string? Validate(List<PlanSelection> days, bool manager=false, bool declaration=true, string? note=null, List<ProgramHoliday>? holidays=null, ProgramPolicy? config=null)=>ProgramRules.ValidatePlan(p,2026,10,days,holidays??[],config??policy,now,manager,declaration,note);
@@ -381,6 +386,24 @@ Check(await controller.Profile(p.Id,"updated@example.invalid","05000000009") is 
 Check(await controller.Profile(p.Id,"gecersiz","05000000009") is BadRequestResult,"Geçersiz profil güncellemesi reddedilir");
 Check((await Dashboard(controller)).Plans.Any(x=>x.Id==plan.Id&&x.Days.Count>0),"Kaydedilmiş aylık plan tekrar açılınca yüklenir");
 Check(await managerApi.Register("10000000999","233301099","Yeni Sentetik Öğrenci",facultyName,"Test Bölümü","new-case@example.invalid","05000000099","TR000000000000000000000099",new(2026,10,1)) is RedirectToActionResult&&await db.Participations.AnyAsync(x=>x.Student.StudentNo=="233301099"),"Yeni öğrenci ve katılım veritabanına eklenir");
+foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR","STUDENT"})
+{
+    Check(ProgramWorkspace.Allows(role,"overview") && ProgramWorkspace.Allows(role,"calendar"),$"{role}: açılış ve takvim erişimi");
+    Check(ProgramWorkspace.Allows(role,"management")== (role is "SUPER" or "FACULTY"),$"{role}: yönetim sayfası sınırı");
+    Check(ProgramWorkspace.Allows(role,"assignment")== (role is "SUPER" or "FACULTY" or "HEAD"),$"{role}: danışman atama sayfası sınırı");
+    Check(ProgramWorkspace.CanAssignTask(role)==(role!="STUDENT"),$"{role}: görev atama yetkisi");
+}
+Check(!ProgramWorkspace.Allows("GUEST","calendar")&&!ProgramWorkspace.Allows("SUPER","unknown"),"Bilinmeyen rol ve sayfa reddedilir");
+Check(await headApi.Task(other.Id,"Başka bölüm",new(2026,10,30)) is StatusCodeResult{StatusCode:403},"Bölüm başkanı kapsam dışına görev atayamaz");
+Check(await headApi.Task(p.Id,"Bölüm görevi",new(2026,10,30)) is RedirectToActionResult,"Bölüm başkanı kendi öğrencisine görev atar");
+Check(await controller.Task(p.Id,"Öğrenci kendi görevini atayamaz",new(2026,10,30)) is StatusCodeResult{StatusCode:403},"Öğrenci görev atama uç noktası reddi");
+Check(ProgramWorkspace.HomeTitle("FACULTY","Dekan")!=ProgramWorkspace.HomeTitle("FACULTY","Fakülte sekreteri"),"Dekan ve sekreter ayrı açılış başlıkları");
+headApi.HttpContext.Request.QueryString=new("?view=management");
+Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı yönetim URL'sine doğrudan erişemez");
+headApi.HttpContext.Request.QueryString=new("?view=leave");
+Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı izin karar ekranına doğrudan erişemez");
+controller.HttpContext.Request.QueryString=new("?view=assignment");
+Check(await controller.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Öğrenci atama URL'sine doğrudan erişemez");
 Console.WriteLine($"RESULT: {passed} kontrol başarılı.");
 
 sealed class FrozenClock(DateTimeOffset now):TimeProvider {public override DateTimeOffset GetUtcNow()=>now;}

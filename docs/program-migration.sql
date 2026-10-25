@@ -1927,6 +1927,31 @@ BEGIN
     VALUES (N'20261023174302_RegistrationDecisionIntegrity', N'9.0.0');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261024142012_HourlyPlannedWork'
+)
+BEGIN
+    ALTER TABLE [ProgramPlannedDay] ADD [EndTime] time NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261024142012_HourlyPlannedWork'
+)
+BEGIN
+    ALTER TABLE [ProgramPlannedDay] ADD [StartTime] time NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261024142012_HourlyPlannedWork'
+)
+BEGIN
+    INSERT INTO [ProgramMigrationHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261024142012_HourlyPlannedWork', N'9.0.0');
+END;
+
 COMMIT;
 GO
 

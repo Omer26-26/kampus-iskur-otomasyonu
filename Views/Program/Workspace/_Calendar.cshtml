@@ -10,7 +10,7 @@
     var weekCount = (offset + DateTime.DaysInMonth(Model.Year, Model.Month) + 6) / 7;
     var previous = first.AddMonths(-1);
     var next = first.AddMonths(1);
-    var today = DateOnly.FromDateTime(DateTime.Today);
+    var today = Model.QrToday;
     string CalendarLink(DateOnly date, bool openDay = false)
     {
         var values = Context.Request.Query.Where(q => q.Key is not ("year" or "month" or "day" or "view"))
@@ -42,11 +42,12 @@
         <span><i class="read-calendar-dot class"></i> Ders beyanı</span>
         <span><i class="read-calendar-dot exam"></i> Sınav beyanı</span>
         <span><i class="read-calendar-dot holiday"></i> Resmî tatil</span>
+        <span><i class="read-calendar-dot leave"></i> İzin</span><span><i class="read-calendar-dot task"></i> Görev</span><span><i class="read-calendar-dot attendance"></i> Devam</span>
     </div>
     <p class="read-calendar-note">Çalışma günleri yalnızca onaylı plandan gelir. Saatli çalışma kayıtları günün çizelgesinde; saat bilgisi olmayan eski kayıtlar, ders ve sınav beyanları üst bölümde gösterilir.</p>
     @if (!events.Any())
     {
-        <div class="read-calendar-empty" role="status">Bu ay için onaylı çalışma günü, ders/sınav beyanı veya kayıtlı tatil bulunmuyor.</div>
+        <div class="read-calendar-empty" role="status">Bu ay için takvim kaydı bulunmuyor.</div>
     }
     <div class="read-calendar-week-nav" hidden>
         <button type="button" data-calendar-week-step="-1" aria-label="Önceki hafta"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>

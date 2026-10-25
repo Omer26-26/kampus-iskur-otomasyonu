@@ -13,7 +13,7 @@ namespace IskurOtomasyonu.Controllers
         [HttpGet]
         public IActionResult Index(string? returnUrl = null)
         {
-            if (IsAdminLoggedIn(HttpContext.Session)) return RedirectToAction("Index", "Admin");
+            if (IsAdminLoggedIn(HttpContext.Session)) return RedirectToAction("Index", "Program");
             return RedirectToAction("Index", "Iskur", new { login = "staff", staffReturnUrl = returnUrl });
         }
 
@@ -29,7 +29,7 @@ namespace IskurOtomasyonu.Controllers
                     SetStaffSession(HttpContext.Session, staff);
                     if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
                     if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
-                    return RedirectToAction("Index", "Admin");
+                    return RedirectToAction("Index", "Program");
                 }
                 TempData["StaffLoginError"] = "Kullanıcı adı veya şifre hatalı.";
             }
@@ -66,7 +66,7 @@ namespace IskurOtomasyonu.Controllers
                 SetStaffSession(HttpContext.Session, staff);
                 if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
                 if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
-                return RedirectToAction("Index", "Admin");
+                return RedirectToAction("Index", "Program");
             }
             catch (Exception ex)
             {

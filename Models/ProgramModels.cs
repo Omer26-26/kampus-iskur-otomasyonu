@@ -280,5 +280,31 @@ public static class ProgramWorkspace
             ["reports"] = ("Dönem raporları", "Planlanan çalışma, gerçekleşen devam ve izin durumlarını birlikte inceleyin."),
             ["management"] = ("Program yönetimi", "Katalogları, kullanıcıları ve program parametrelerini yönetin.")
         };
+    public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (role switch
+    {
+        "SUPER" or "FACULTY" => true,
+        "HEAD" => view is "overview" or "calendar" or "plan" or "assignment" or "attendance" or "tasks" or "reports",
+        "ADVISOR" => view is "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
+        "STUDENT" => view is "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",
+        _ => false
+    });
+    public static bool CanAssignTask(string role) => role is "SUPER" or "FACULTY" or "HEAD" or "ADVISOR";
+    public static string HomeTitle(string role, string title) => role switch
+    {
+        "SUPER" => "Bilgi işlem yönetim paneli",
+        "FACULTY" => title == "Dekan" ? "Dekanlık çalışma alanı" : title == "Fakülte sekreteri" ? "Fakülte sekreterliği çalışma alanı" : "Fakülte çalışma alanı",
+        "HEAD" => "Bölüm başkanlığı çalışma alanı",
+        "ADVISOR" => "Danışman çalışma alanı",
+        "STUDENT" => "Öğrenci çalışma alanı",
+        _ => "Çalışma alanı"
+    };
+    public static string ScopeDescription(string role) => role switch
+    {
+        "SUPER" => "Üniversite genelindeki kullanıcıları, birimleri ve program ayarlarını yönetin.",
+        "FACULTY" => "Fakültenizin başvuru, belge, plan, izin ve devam kararlarını yönetin; öğrencilere görev atayın.",
+        "HEAD" => "Bölümünüzün öğrencilerini izleyin, danışman ve görev atayın; bildirimleri dekanlığa iletin.",
+        "ADVISOR" => "Size atanmış öğrencilerin planlarını ve devamını izleyin; görev verip değerlendirin.",
+        _ => "Kendi profilinizi, belgelerinizi, çalışma planınızı ve QR yoklamanızı takip edin."
+    };
     public static string Normalize(string? value) => value != null && Screens.ContainsKey(value) ? value : "overview";
 }

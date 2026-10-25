@@ -121,8 +121,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     {
         var today = ProgramRules.Today(clock.GetUtcNow()); var y = year ?? today.Year; var m = month ?? today.Month;
         if (y is < 2000 or > 2100 || m is < 1 or > 12) return BadRequest();
-        if(Request.Query["view"]=="management"&&!access.Manager)return StatusCode(403);
-        ViewBag.Staff=await accounts.Staff.Where(s=>s.IsActive&&(access.Role=="SUPER"||s.Faculty==access.Faculty)&&(access.Role!="HEAD"||s.Department==access.Department)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync();
+        var requestedView = ProgramWorkspace.Normalize(Request.Query["view"].ToString());
+        if (!ProgramWorkspace.Allows(access.Role, requestedView)) return StatusCode(403);
+        ViewBag.Staff=await accounts.Staff.Where(s=>s.IsActive&&(access.Role=="SUPER"||s.Faculty==access.Faculty)&&(access.Role!="HEAD"||s.Department==access.Department)&&(access.Role!="ADVISOR"&&access.Role!="STUDENT"||s.Id==access.ActorId)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync();
         var q = Scoped;
         ViewBag.FilterDepartments=await Scoped.Select(p=>p.Student.Department).Distinct().OrderBy(d=>d).ToListAsync();
         ViewBag.FilterStudents=await Scoped.Select(p=>new StudentFilterOption(p.StudentId,p.Student.Name,p.Student.StudentNo)).Distinct().ToListAsync();
@@ -581,7 +582,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Task(Guid id, string description, DateOnly due)
     {
-        if (access.Role != "ADVISOR" || !Text(description) || due < ProgramRules.Today(clock.GetUtcNow())) return BadRequest();
+        if (!ProgramWorkspace.CanAssignTask(access.Role)) return StatusCode(403);
+        if (!Text(description) || due < ProgramRules.Today(clock.GetUtcNow())) return BadRequest();
         if (!await Scoped.AnyAsync(p => p.Id == id)) return StatusCode(403);
         var task = new ProgramTask { ParticipationId = id, Description = description, Due = due, AssignedBy = access.ActorId };
         db.Tasks.Add(task); Audit("Görev atama",task.Id); await db.SaveChangesAsync(); return Done("Görev atandı.");

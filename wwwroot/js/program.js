@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     function activateNavigation(name, scroll = false) {
-        if (!Object.hasOwn(viewNames, name)) name = 'overview';
+        if (!Object.hasOwn(viewNames, name) || (definitions && !Object.hasOwn(definitions, name))) name = 'overview';
         cards.forEach(card => selectPanel(card, name));
         markNavigation(name);
         root.querySelectorAll('[data-workspace-section]').forEach(section => section.hidden = !section.dataset.workspaceSection.split(' ').includes(name));

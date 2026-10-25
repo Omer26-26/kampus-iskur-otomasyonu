@@ -31,9 +31,24 @@ public static class ProgramCalendarService
 
             if (plan.State != "Onaylandı") continue;
             foreach (var day in plan.Days)
-                events.Add(new(day.Date, "work", "İŞKUR çalışması", $"{day.Hours:0.##} ücretlendirilen saat · {participation.Unit}", studentName, day.StartTime, day.EndTime));
+                events.Add(new(day.Date, "work", "İŞKUR çalışması", $"{day.Hours:0.##} planlanan saat · {participation.Unit}", studentName, day.StartTime, day.EndTime));
         }
 
+        foreach (var leave in dashboard.Leaves.Where(l => participations.ContainsKey(l.ParticipationId) && l.State == "Onaylandı"))
+        {
+            var first = new DateOnly(dashboard.Year,dashboard.Month,1);
+            var start = leave.Start > first ? leave.Start : first;
+            var last = first.AddMonths(1).AddDays(-1);
+            for(var date=start; date<=leave.End && date<=last; date=date.AddDays(1))
+                events.Add(new(date,"leave","Onaylı izin",leave.Type,showNames?participations[leave.ParticipationId].Student.Name:null));
+        }
+        foreach(var task in dashboard.Tasks.Where(t=>participations.ContainsKey(t.ParticipationId) && t.Due.Year==dashboard.Year && t.Due.Month==dashboard.Month))
+            events.Add(new(task.Due,"task",task.Completed?"Tamamlanan görev":"Görev son tarihi",task.Description,showNames?participations[task.ParticipationId].Student.Name:null));
+        foreach(var attendance in dashboard.Attendance.Where(a=>a.PlannedDay.Date.Year==dashboard.Year && a.PlannedDay.Date.Month==dashboard.Month))
+        {
+            var id=attendance.PlannedDay.Plan.ParticipationId;
+            if(participations.ContainsKey(id)) events.Add(new(attendance.PlannedDay.Date,"attendance","Devam kaydı",attendance.State,showNames?participations[id].Student.Name:null));
+        }
         return events.OrderBy(e => e.Date).ThenBy(e => e.Kind switch
         {
             "holiday" => 0, "exam" => 1, "class" => 2, _ => 3
