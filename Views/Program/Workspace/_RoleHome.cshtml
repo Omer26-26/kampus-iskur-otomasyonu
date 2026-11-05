@@ -4,8 +4,8 @@
     var actions = Model.Role switch {
         "SUPER" => new[]{("management","Kullanıcılar ve sistem ayarları"),("registration","Öğrenci ve katılım kayıtları"),("reports","Üniversite raporları")},
         "FACULTY" => new[]{("registration","Fakülte öğrenci kayıtları"),("plan","Plan onayları"),("leave","İzin kararları"),("attendance","Devam ve QR ayarları"),("tasks","Görev atama ve takip")},
-        "HEAD" => new[]{("assignment","Danışman atamaları"),("tasks","Görevler ve dekanlığa bildirimler"),("calendar","Bölüm takvimi")},
-        "ADVISOR" => new[]{("tasks","Görev atama ve değerlendirme"),("attendance","Öğrencilerimin devamı"),("calendar","Öğrencilerimin takvimi")},
+        "HEAD" => new[]{("assignment","Danışman atamaları"),("leave","Bölüm izin talepleri"),("tasks","Görevler ve dekanlığa bildirimler"),("calendar","Bölüm takvimi")},
+        "ADVISOR" => new[]{("leave","Öğrencilerimin izin durumları"),("tasks","Görev atama ve değerlendirme"),("attendance","Öğrencilerimin devamı"),("calendar","Öğrencilerimin takvimi")},
         _ => new[]{("registration","Profilim ve kayıt durumum"),("plan","Çalışma planımı hazırla"),("calendar","Takvimim"),("attendance","QR okut"),("leave","İzin talebim"),("tasks","Bana atanan görevler")}
     };
 }

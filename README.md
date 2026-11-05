@@ -30,16 +30,16 @@ Ekim 2026 ekranlarını dolu görmek için ayrı `KampusIskurAtaPreview...` veri
 
 ```powershell
 dotnet run --project Verification/Verification.csproj
-node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs
+node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs
 ```
 
 Öğrenci **Takvimim** ekranı, plan düzenleyicisinden ayrı ve salt okunurdur. Ay/hafta görünümü, ay ve hafta gezinmesi ile güne tıklanınca açılan ayrıntı penceresi içerir. Çalışma olayları yalnız onaylı aylık plandan gelir; ders ve sınav tarihleri son planın öğrenci beyanından, tatiller program tatil kataloğundan alınır. Mevcut veritabanı ders/sınav adı ve saati tutmadığı için bu ayrıntılar takvimde üretilmez; SÜMOB bağlantısı yapılmış gibi gösterilmez.
 
 Yerel veritabanı, yedekler, yüklenen kişisel belgeler, hesap bilgileri, çalışma günlükleri ve derleme çıktıları bu kopyaya dahil edilmemiştir. `docs` içindeki tarihli incelemeler geliştirme geçmişidir; bu kopyanın çalıştırma sonuçları olarak değerlendirilmemelidir.
 
-## Sabit QR ve güncel iş akışı
+## Dinamik QR ve güncel iş akışı
 
-Her fakültenin QR kodu sabittir ve fakülteye asılır. Öğrenci kendi hesabıyla siteye girip “QR okut” alanından kodu okutur. Aynı kod giriş ve çıkışta kullanılır; yetkilinin tanımladığı saat aralıkları, onaylı plan, aktif katılım ve zorunlu konum kontrolü sunucuda uygulanır. İki okutma tamamlandığında gün var sayılır. Kod süreye göre yeniden üretilmez.
+Yetkili giriş ve çıkış saatlerini kaydeder, sonra Devam takibinden o günün QR ekranını açar. Giriş ve çıkış kodları ayrıdır; her biri yalnız kendi aralığında gösterilir ve 30 saniyede yenilenir. Öğrenci kendi hesabıyla kodu okutur. Kodun süresi, onaylı plan, aktif katılım, izin ve zorunlu yerleşke konumu sunucuda denetlenir. İki geçerli okutma tamamlandığında gün var sayılır. Eski sabit QR afişleri artık yoklama için kabul edilmez.
 
 Belgeler gerekçeyle reddedilip yeniden yüklenebilir. PDF, JPG/JPEG, PNG ve DOCX kabul edilir; belge uygunluğunu yetkili değerlendirir. Dekan, fakülte sekreteri ve sistem yöneticisi aktif kazanan öğrenciyi başlangıç tarihi ve gerekçeyle belge beklemeden başlatabilir.
 

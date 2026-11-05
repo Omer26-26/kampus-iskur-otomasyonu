@@ -1,5 +1,7 @@
 # İŞKUR Gençlik Programı — Vize Sunumu ve Teslim Raporu
 
+> Bu rapor 23 Ekim 2026 tarihindeki durumu kaydeder. Sonraki geliştirmede sabit QR yoklaması kapatılarak gereksinim belgesindeki 30 saniyede yenilenen dinamik QR akışı açılmıştır. Güncel işlem için [QR ve konum iş akışına](../qr-giris-cikis-yerleske.md) bakınız.
+
 **Tarih:** 23 Ekim 2026
 **Uygulama:** ASP.NET Core MVC / .NET 9
 **Etkin veri kaynağı:** Yerel SQL Server — IskurOtomasyonuDb

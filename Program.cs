@@ -19,6 +19,7 @@ if (!string.IsNullOrWhiteSpace(keyDirectory))
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<IskurOtomasyonu.Services.LegacyRoleFilter>();
+    options.Filters.Add<RegistrationModeFilter>();
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.ResponseCacheAttribute
     {
         NoStore = true,
@@ -67,6 +68,7 @@ builder.Services.AddScoped<ISupabaseService>(sp=>dataMode=="SqlServer"?sp.GetReq
 builder.Services.AddSingleton<MemberService>();
 builder.Services.AddSingleton<AttendanceService>();
 builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddScoped<RegistrationModeService>();
 builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<DemoLoginService>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();

@@ -2,9 +2,8 @@
     const output = document.getElementById('qr');
     if (!output) return;
     const status = document.getElementById('status');
-    const token = document.getElementById('token');
     let expires = 0, nextAttempt = 0, busy = false, controller, timer;
-    const clear = () => { output.replaceChildren(); token.textContent = ''; expires = 0; };
+    const clear = () => { output.replaceChildren(); expires = 0; };
     async function refresh() {
         if (busy || document.hidden || Date.now() < nextAttempt) return;
         busy = true;
@@ -19,7 +18,6 @@
             if (typeof data.svg !== 'string' || typeof data.token !== 'string' || !Number.isFinite(data.expires) || data.expires <= Date.now()/1000)
                 throw new Error('QR kodunun süresi doldu. Yeni kod bekleniyor.');
             output.innerHTML = data.svg;
-            token.textContent = data.token;
             expires = data.expires;
             status.textContent = 'Yeni kod hazır.';
         } catch (error) {
