@@ -1952,6 +1952,43 @@ BEGIN
     VALUES (N'20261024142012_HourlyPlannedWork', N'9.0.0');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261105210810_AcademicCalendarEvents'
+)
+BEGIN
+    CREATE TABLE [ProgramAcademicEvent] (
+        [Id] uniqueidentifier NOT NULL,
+        [ParticipationId] uniqueidentifier NOT NULL,
+        [Date] date NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [StartTime] time NOT NULL,
+        [EndTime] time NOT NULL,
+        [Source] nvarchar(20) NOT NULL,
+        CONSTRAINT [PK_ProgramAcademicEvent] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ProgramAcademicEvent] CHECK ([Kind] IN ('Class','Exam') AND [StartTime] < [EndTime]),
+        CONSTRAINT [FK_ProgramAcademicEvent_ProgramParticipation_ParticipationId] FOREIGN KEY ([ParticipationId]) REFERENCES [ProgramParticipation] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261105210810_AcademicCalendarEvents'
+)
+BEGIN
+    CREATE INDEX [IX_ProgramAcademicEvent_ParticipationId_Date] ON [ProgramAcademicEvent] ([ParticipationId], [Date]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261105210810_AcademicCalendarEvents'
+)
+BEGIN
+    INSERT INTO [ProgramMigrationHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261105210810_AcademicCalendarEvents', N'9.0.0');
+END;
+
 COMMIT;
 GO
 

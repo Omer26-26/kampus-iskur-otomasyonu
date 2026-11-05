@@ -3,14 +3,44 @@ using IskurOtomasyonu.Models;
 namespace IskurOtomasyonu.Services;
 
 public record ProgramCalendarEvent(DateOnly Date, string Kind, string Title, string Detail, string? StudentName = null, TimeOnly? StartTime = null, TimeOnly? EndTime = null);
+public record ProgramCalendarPlacement(ProgramCalendarEvent Event, int Lane, int LaneCount);
 
 public static class ProgramCalendarService
 {
+    public static IReadOnlyList<ProgramCalendarPlacement> LayoutTimed(IEnumerable<ProgramCalendarEvent> events)
+    {
+        var result = new List<ProgramCalendarPlacement>();
+        var group = new List<(ProgramCalendarEvent Event, int Lane)>();
+        var laneEnds = new List<TimeOnly>();
+        var groupEnd = TimeOnly.MinValue;
+        void Flush()
+        {
+            foreach (var (item, lane) in group) result.Add(new(item, lane, laneEnds.Count));
+            group.Clear(); laneEnds.Clear(); groupEnd = TimeOnly.MinValue;
+        }
+        foreach (var item in events.Where(e => e.StartTime != null && e.EndTime != null).OrderBy(e => e.StartTime).ThenBy(e => e.EndTime))
+        {
+            var start = item.StartTime!.Value; var end = item.EndTime!.Value;
+            if (group.Count > 0 && start >= groupEnd) Flush();
+            var lane = laneEnds.FindIndex(value => value <= start);
+            if (lane < 0) { lane = laneEnds.Count; laneEnds.Add(end); } else laneEnds[lane] = end;
+            group.Add((item, lane));
+            if (end > groupEnd) groupEnd = end;
+        }
+        if (group.Count > 0) Flush();
+        return result;
+    }
+
     public static IReadOnlyList<ProgramCalendarEvent> Events(ProgramDashboard dashboard)
     {
         var participations = dashboard.Students.ToDictionary(p => p.Id);
         var events = new List<ProgramCalendarEvent>();
         var showNames = dashboard.Role != "STUDENT";
+
+        foreach (var item in dashboard.AcademicEvents.Where(e => participations.ContainsKey(e.ParticipationId) && e.Date.Year == dashboard.Year && e.Date.Month == dashboard.Month))
+            events.Add(new(item.Date, item.Kind == "Exam" ? "exam" : "class", item.Title,
+                item.Kind == "Exam" ? "Sınav · Öğrenci beyanı" : "Ders · Öğrenci beyanı",
+                showNames ? participations[item.ParticipationId].Student.Name : null, item.StartTime, item.EndTime));
 
         foreach (var holiday in dashboard.Holidays.Where(h => h.Date.Year == dashboard.Year && h.Date.Month == dashboard.Month))
             events.Add(new(holiday.Date, "holiday", holiday.Name, "Resmî tatil"));
@@ -24,9 +54,9 @@ public static class ProgramCalendarService
             var studentName = showNames ? participation.Student.Name : null;
 
             // Academic dates are declarations stored with the latest plan, not verified course timetable data.
-            foreach (var day in plan.Days.Where(d => d.HasClass))
+            foreach (var day in plan.Days.Where(d => d.HasClass && !dashboard.AcademicEvents.Any(e => e.ParticipationId == plan.ParticipationId && e.Date == d.Date && e.Kind == "Class")))
                 events.Add(new(day.Date, "class", "Ders beyanı", "Ders adı ve saati henüz kayıtlı değil.", studentName));
-            foreach (var exam in plan.Exclusions)
+            foreach (var exam in plan.Exclusions.Where(d => !dashboard.AcademicEvents.Any(e => e.ParticipationId == plan.ParticipationId && e.Date == d.Date && e.Kind == "Exam")))
                 events.Add(new(exam.Date, "exam", "Sınav beyanı", exam.Reason, studentName));
 
             if (plan.State != "Onaylandı") continue;

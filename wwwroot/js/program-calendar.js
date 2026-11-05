@@ -2,6 +2,57 @@ document.addEventListener('DOMContentLoaded', () => {
     const calendar = document.querySelector('[data-read-calendar]');
     if (!calendar) return;
 
+    const academicForm = calendar.querySelector('[data-academic-form]');
+    if (academicForm) {
+        const details = academicForm.closest('details');
+        const idField = academicForm.querySelector('[data-academic-id]');
+        const submit = academicForm.querySelector('[data-academic-submit]');
+        const cancel = academicForm.querySelector('[data-academic-cancel]');
+        const participationSelect = academicForm.querySelector('select[name="participationId"]');
+        academicForm.elements.namedItem('date')?.addEventListener('change', event => {
+            if (!participationSelect) return;
+            const date = event.target.value;
+            const covers = option => date >= option.dataset.start && (!option.dataset.end || date <= option.dataset.end);
+            if (!covers(participationSelect.selectedOptions[0])) {
+                const matching = [...participationSelect.options].find(covers);
+                if (matching) participationSelect.value = matching.value;
+            }
+        });
+        calendar.querySelectorAll('[data-academic-edit]').forEach(button => button.addEventListener('click', () => {
+            idField.value = button.dataset.id;
+            for (const [field, value] of Object.entries({participationId: button.dataset.participation, kind: button.dataset.kind, title: button.dataset.title, date: button.dataset.date, startTime: button.dataset.start, endTime: button.dataset.end})) {
+                const input = academicForm.elements.namedItem(field);
+                if (input) input.value = value;
+            }
+            submit.textContent = 'Değişiklikleri kaydet';
+            cancel.hidden = false;
+            details.open = true;
+            details.scrollIntoView({behavior: 'smooth', block: 'start'});
+            academicForm.elements.namedItem('title')?.focus({preventScroll: true});
+        }));
+        cancel.addEventListener('click', () => {
+            academicForm.reset();
+            idField.value = '';
+            submit.textContent = 'Takvime ekle';
+            cancel.hidden = true;
+        });
+    }
+
+    const scrollArea = calendar.querySelector('.read-calendar-scroll');
+    const scrollControls = calendar.querySelector('.read-calendar-scroll-controls');
+    function updateScrollControls() {
+        if (!scrollArea || !scrollControls) return;
+        const overflow = scrollArea.scrollWidth > scrollArea.clientWidth + 2;
+        scrollControls.hidden = !window.matchMedia('(max-width: 767px)').matches || !overflow;
+        scrollControls.querySelector('[data-calendar-scroll="-1"]').disabled = scrollArea.scrollLeft <= 2;
+        scrollControls.querySelector('[data-calendar-scroll="1"]').disabled = scrollArea.scrollLeft >= scrollArea.scrollWidth - scrollArea.clientWidth - 2;
+    }
+    scrollControls?.querySelectorAll('[data-calendar-scroll]').forEach(button => button.addEventListener('click', () => {
+        scrollArea.scrollBy({left: Number(button.dataset.calendarScroll) * Math.max(180, scrollArea.clientWidth * 0.7), behavior: 'smooth'});
+    }));
+    scrollArea?.addEventListener('scroll', updateScrollControls, {passive: true});
+    window.addEventListener('resize', updateScrollControls);
+
     const weeks = [...calendar.querySelectorAll('[data-calendar-week]')];
     const modeButtons = [...calendar.querySelectorAll('[data-calendar-mode]')];
     const weekNavigation = calendar.querySelector('.read-calendar-week-nav');
@@ -27,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function setMode(mode) {
         const weekly = mode === 'week';
         calendar.classList.toggle('read-calendar-weekly', weekly);
+        if (scrollArea) scrollArea.scrollLeft = 0;
         weeks.forEach((week, index) => { week.hidden = weekly && index !== weekIndex; });
         weekNavigation.hidden = !weekly;
         modeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.calendarMode === mode)));
@@ -45,6 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (weekly) destination.searchParams.set('calendarMode', 'week'); else destination.searchParams.delete('calendarMode');
             link.href = destination.toString();
         });
+        requestAnimationFrame(updateScrollControls);
     }
 
     modeButtons.forEach(button => button.addEventListener('click', () => setMode(button.dataset.calendarMode)));

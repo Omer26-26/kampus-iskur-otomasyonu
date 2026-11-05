@@ -134,6 +134,7 @@ if(args.Contains("--schema")){
 
 var passed=0;
 void Check(bool condition,string name) { if(!condition) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); passed++; }
+AcademicCalendarTests.Run(Check);
 AccountConventionTests.Run(Check);
 DocumentFormatTests.Run(Check);
 await DocumentDownloadTests.Run(Check);

@@ -63,6 +63,18 @@ public class PlanExcludedDay
     public DateOnly Date { get; set; }
     public string Reason { get; set; } = "Sınav günü beyanı";
 }
+public class AcademicEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ParticipationId { get; set; }
+    public Participation Participation { get; set; } = null!;
+    public DateOnly Date { get; set; }
+    [Required, MaxLength(20)] public string Kind { get; set; } = "Class";
+    [Required, MaxLength(150)] public string Title { get; set; } = "";
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+    [Required, MaxLength(20)] public string Source { get; set; } = "Declared";
+}
 public class PlannedDay
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -220,6 +232,7 @@ public class ProgramDashboard
     public string Role { get; set; } = "";
     public List<Participation> Students { get; set; } = [];
     public List<MonthlyPlan> Plans { get; set; } = [];
+    public List<AcademicEvent> AcademicEvents { get; set; } = [];
     public List<ProgramLeave> Leaves { get; set; } = [];
     public List<ProgramTask> Tasks { get; set; } = [];
     public List<ProgramNotice> Notices { get; set; } = [];

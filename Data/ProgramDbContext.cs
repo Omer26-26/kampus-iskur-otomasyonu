@@ -27,6 +27,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<ProgramDepartment> Departments => Set<ProgramDepartment>();
     public DbSet<ProgramWorkUnit> Units => Set<ProgramWorkUnit>();
     public DbSet<PlanExcludedDay> Exclusions => Set<PlanExcludedDay>();
+    public DbSet<AcademicEvent> AcademicEvents => Set<AcademicEvent>();
     public DbSet<StudentAccountLink> AccountLinks => Set<StudentAccountLink>();
     public DbSet<MemberViewModel> LegacyMembers => Set<MemberViewModel>();
     protected override void OnModelCreating(ModelBuilder b)
@@ -49,6 +50,8 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<MonthlyPlan>().HasIndex(x => new { x.ParticipationId, x.Year, x.Month }).IsUnique();
         b.Entity<PlannedDay>().HasIndex(x => new { x.PlanId, x.Date }).IsUnique();
         b.Entity<PlanExcludedDay>().HasIndex(x => new { x.PlanId, x.Date }).IsUnique();
+        b.Entity<AcademicEvent>().HasIndex(x => new { x.ParticipationId, x.Date });
+        b.Entity<AcademicEvent>().ToTable("ProgramAcademicEvent", t => t.HasCheckConstraint("CK_ProgramAcademicEvent", "[Kind] IN ('Class','Exam') AND [StartTime] < [EndTime]"));
         b.Entity<ProgramAttendance>().HasIndex(x => x.PlannedDayId).IsUnique();
         b.Entity<QrSchedule>().HasIndex(x=>new{x.Scope,x.DayKey}).IsUnique();
         b.Entity<QrSchedule>().ToTable("ProgramQrSchedule",t=>t.HasCheckConstraint("CK_QrScheduleMinutes","[WindowMinutes] BETWEEN 1 AND 120"));

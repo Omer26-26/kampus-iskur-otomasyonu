@@ -46,6 +46,49 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.AcademicEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipationId", "Date");
+
+                    b.ToTable("ProgramAcademicEvent", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgramAcademicEvent", "[Kind] IN ('Class','Exam') AND [StartTime] < [EndTime]");
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.AdvisorAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1472,6 +1515,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .HasForeignKey("ProgramStudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.AcademicEvent", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.Participation", "Participation")
+                        .WithMany()
+                        .HasForeignKey("ParticipationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participation");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AdvisorAssignment", b =>

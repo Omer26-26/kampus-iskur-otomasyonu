@@ -34,6 +34,11 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return Json(new { saved = true });
         return RedirectToAction(nameof(Index));
     }
+    private IActionResult CalendarDone(DateOnly date, string message)
+    {
+        TempData["ProgramMessage"] = message;
+        return RedirectToAction(nameof(Index), new { view = "calendar", year = date.Year, month = date.Month, day = date.ToString("yyyy-MM-dd") });
+    }
     private static bool Text(string? value, int max = 2000) => !string.IsNullOrWhiteSpace(value) && value.Length <= max;
     private async Task<ProgramDepartment> DepartmentFor(string faculty,string name)
     {
@@ -135,13 +140,14 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
         var people = await q.AsNoTracking().ToListAsync(); var ids = people.Select(p => p.Id).ToList();
         var plans = await db.Plans.Include(p => p.Days).Include(p=>p.Exclusions).Where(p => ids.Contains(p.ParticipationId) && p.Year == y && p.Month == m).AsNoTracking().ToListAsync();
+        var academicEvents = await db.AcademicEvents.Where(e => ids.Contains(e.ParticipationId) && e.Date.Year == y && e.Date.Month == m).AsNoTracking().OrderBy(e => e.Date).ThenBy(e => e.StartTime).ToListAsync();
         var tasks = db.Tasks.Include(t => t.Evaluations).Where(t => ids.Contains(t.ParticipationId));
         if (completed != null) tasks = tasks.Where(t => t.Completed == completed);
         var assignedUnitIds = people.Where(p => p.UnitId != null).Select(p => p.UnitId!.Value).ToList();
         var units = await db.Units.Where(u => access.Role == "SUPER" || access.Manager && u.Faculty == access.Faculty || !access.Manager && assignedUnitIds.Contains(u.Id)).AsNoTracking().OrderBy(u => u.Name).ToListAsync();
         var qrScope=access.Role=="SUPER"?"ALL":access.Faculty;
         var qrSchedules=access.Manager?await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==qrScope||s.Scope=="ALL").ToListAsync():[];
-        var result = new ProgramDashboard { QrToday=today, EffectiveQrSchedule=QrScheduleRules.Resolve(qrSchedules,qrScope,today), DefaultQrSchedule=QrScheduleRules.Resolve(qrSchedules.Where(s=>s.DayKey=="default"),qrScope,today), QrDayOverrides=qrSchedules.Where(s=>s.Scope==qrScope&&s.DayKey!="default").OrderBy(s=>s.DayKey).ToList(), WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans,
+        var result = new ProgramDashboard { QrToday=today, EffectiveQrSchedule=QrScheduleRules.Resolve(qrSchedules,qrScope,today), DefaultQrSchedule=QrScheduleRules.Resolve(qrSchedules.Where(s=>s.DayKey=="default"),qrScope,today), QrDayOverrides=qrSchedules.Where(s=>s.Scope==qrScope&&s.DayKey!="default").OrderBy(s=>s.DayKey).ToList(), WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans, AcademicEvents = academicEvents,
             Campuses = await db.Campuses.AsNoTracking().Where(c => db.FacultyCampuses.Any(f => f.CampusId == c.Id && (access.Role == "SUPER" || f.Faculty == access.Faculty))).OrderBy(c => c.Name).ToListAsync(),
             FacultyCampuses = await db.FacultyCampuses.AsNoTracking().Where(f => access.Role == "SUPER" || f.Faculty == access.Faculty).OrderBy(f => f.Faculty).ToListAsync(),
             AttendanceAudits = access.Manager ? await db.Audits.AsNoTracking().Where(a => (access.Role == "SUPER" || a.Faculty == access.Faculty) && (a.Action.StartsWith("QR ") || a.Action.StartsWith("Devam ") || a.Action.StartsWith("Yerleşke "))).OrderByDescending(a => a.Id).Take(100).ToListAsync() : [],
@@ -245,6 +251,40 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (await db.Attendance.AnyAsync(a => a.PlannedDay.Plan.ParticipationId == id && a.PlannedDay.Date > end)) return BadRequest("Bitiş tarihinden sonra gerçekleşmiş devam kaydı var.");
         p.End = end; p.Decision = decision; p.Student.Active = false; Audit("Yetkili dönem bitirme kararı", id, decision);
         await db.SaveChangesAsync(); return Done("Yetkili kararı kaydedildi; geçmiş silinmedi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveAcademicEvent(Guid participationId, Guid? eventId, DateOnly date, string kind, string title, TimeOnly startTime, TimeOnly endTime)
+    {
+        if (access.Role != "STUDENT") return StatusCode(403);
+        var participation = await Scoped.SingleOrDefaultAsync(p => p.Id == participationId);
+        if (participation == null || !participation.Student.Active) return StatusCode(403);
+        title = title?.Trim() ?? "";
+        if (kind is not ("Class" or "Exam") || !Text(title, 150) || startTime >= endTime || date.Year is < 2000 or > 2100
+            || date < participation.Start || participation.End is { } end && date > end)
+            return BadRequest("Ders/sınav adı, katılım dönemi ve sıralı saatleri kontrol ediniz.");
+        var item = eventId == null ? null : await db.AcademicEvents.SingleOrDefaultAsync(e => e.Id == eventId && e.ParticipationId == participationId);
+        if (eventId != null && (item == null || item.Source != "Declared")) return StatusCode(403);
+        if (await db.AcademicEvents.AnyAsync(e => e.ParticipationId == participationId && e.Date == date && e.Kind == kind && e.Title == title && e.StartTime == startTime && e.Id != eventId))
+            return Conflict("Bu ders veya sınav aynı saatte zaten kayıtlı.");
+        if (item == null) { item = new AcademicEvent { ParticipationId = participationId }; db.AcademicEvents.Add(item); }
+        item.Date = date; item.Kind = kind; item.Title = title; item.StartTime = startTime; item.EndTime = endTime;
+        Audit("Akademik etkinlik kaydı", item.Id, JsonSerializer.Serialize(new { item.ParticipationId, item.Date, item.Kind, item.Title, item.StartTime, item.EndTime }));
+        await db.SaveChangesAsync();
+        return CalendarDone(date, "Ders veya sınav takvime kaydedildi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteAcademicEvent(Guid id)
+    {
+        if (access.Role != "STUDENT") return StatusCode(403);
+        var item = await db.AcademicEvents.SingleOrDefaultAsync(e => e.Id == id && Scoped.Select(p => p.Id).Contains(e.ParticipationId));
+        if (item == null || item.Source != "Declared") return StatusCode(403);
+        var date = item.Date;
+        Audit("Akademik etkinlik silindi", item.Id, JsonSerializer.Serialize(new { item.ParticipationId, item.Date, item.Kind, item.Title }));
+        db.AcademicEvents.Remove(item);
+        await db.SaveChangesAsync();
+        return CalendarDone(date, "Ders veya sınav kaydı silindi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]

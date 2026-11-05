@@ -63,6 +63,35 @@
 .program-day-times{display:grid;grid-template-columns:1fr;gap:5px;margin:6px 0}.program-calendar .program-day-times label{min-width:0;font-size:.62rem!important;font-weight:600}.program-calendar .program-day-times input{width:100%;min-height:32px!important;padding:4px!important;font-size:.68rem!important;font-variant-numeric:tabular-nums}.program-calendar .col:not(:has(.pick-day:checked)) .program-day-times,.program-calendar .col:not(:has(.pick-day:checked)) .day-slot{display:none}
 
 /* The same workspace shell surrounds every authenticated role and page. */
+
+.read-calendar .read-calendar-editor{border:1px solid #dce4ef;border-radius:12px;background:#fbfcff;padding:16px 18px;margin:0 0 18px}
+.read-calendar-editor>summary{cursor:pointer;font-weight:700;color:#102248}
+.read-calendar-editor>p{font-size:.79rem;color:#65748a;margin:12px 0}
+.read-calendar-editor form[data-academic-form]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.read-calendar-editor form[data-academic-form] label{display:flex;flex-direction:column;gap:5px;margin:0;font-size:.76rem;font-weight:650}
+.read-calendar-editor form[data-academic-form] input,.read-calendar-editor form[data-academic-form] select{width:100%;min-height:40px;border:1px solid #cad5e4;border-radius:7px;background:#fff;padding:7px 10px;color:#102248}
+.read-calendar-editor-actions{display:flex;gap:8px;align-items:center;grid-column:1/-1}
+.read-calendar-academic-list{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.read-calendar-academic-list li{display:flex;gap:10px;align-items:center;border:1px solid #e3eaf2;border-radius:9px;padding:9px 11px;background:#fff}
+.read-calendar-academic-list li>span:nth-child(2){flex:1;min-width:0}
+.read-calendar-academic-list strong,.read-calendar-academic-list small{display:block}
+.read-calendar-academic-list strong{font-size:.82rem}.read-calendar-academic-list small{font-size:.72rem;color:#66758b;margin-top:2px}
+.read-calendar-academic-list form{margin:0}
+.read-calendar-academic-kind{font-size:.69rem;font-weight:700;padding:5px 8px;border-radius:6px}
+.read-calendar-academic-kind.class{background:#fff1c7;color:#79550b}.read-calendar-academic-kind.exam{background:#ffe8e8;color:#9b363c}
+.read-calendar-timed-event.class{background:#fff5da;border-left-color:#ba8614;color:#805c0e}
+.read-calendar-timed-event.exam{background:#fff0f0;border-left-color:#c54c52;color:#9b363c}
+.read-calendar-scroll{scrollbar-width:thin;scrollbar-color:#aabbd0 #eef2f7}
+.read-calendar-scroll-controls{display:none}
+.read-calendar-scroll-controls[hidden]{display:none!important}
+@media(max-width:767px){
+  .read-calendar-editor form[data-academic-form]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .read-calendar-academic-list li{flex-wrap:wrap}
+  .read-calendar-scroll-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;color:#566780;font-size:.72rem;font-weight:650}
+  .read-calendar-scroll-controls>div{display:flex;gap:6px;flex:none}
+  .read-calendar-scroll-controls button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #cfd9e7;border-radius:8px;background:#fff;color:#102248}
+  .read-calendar-scroll-controls button:disabled{opacity:.35}
+}
 .program-section-title [data-workspace-title]{font:inherit;color:inherit}
 .program-content>.container,.program-content>.container-fluid{max-width:100%;min-width:0}
 .program-content .row>*{min-width:0}

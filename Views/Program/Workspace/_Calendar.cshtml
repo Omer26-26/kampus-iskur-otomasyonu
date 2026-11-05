@@ -11,6 +11,9 @@
     var previous = first.AddMonths(-1);
     var next = first.AddMonths(1);
     var today = Model.QrToday;
+    var entryDate = today.Year == Model.Year && today.Month == Model.Month ? today : first;
+    var defaultParticipation = Model.Students.Where(p => p.Start <= entryDate && (p.End == null || p.End >= entryDate))
+        .OrderByDescending(p => p.Start).FirstOrDefault() ?? Model.Students.OrderByDescending(p => p.Start).FirstOrDefault();
     string CalendarLink(DateOnly date, bool openDay = false)
     {
         var values = Context.Request.Query.Where(q => q.Key is not ("year" or "month" or "day" or "view"))
@@ -37,6 +40,54 @@
             </div>
         </div>
     </div>
+    @if (Model.Role == "STUDENT" && Model.Students.Any())
+    {
+        <details class="read-calendar-editor">
+            <summary><i class="bi bi-plus-circle" aria-hidden="true"></i> Ders veya sınav ekle</summary>
+            <p>Ders ve sınav saatlerinizi beyan edin. Bu kayıtlar okul sisteminden otomatik alınmamaktadır.</p>
+            <form asp-controller="Program" asp-action="SaveAcademicEvent" method="post" data-academic-form>
+                <input type="hidden" name="eventId" data-academic-id />
+                @if (Model.Students.Count == 1)
+                {
+                    <input type="hidden" name="participationId" value="@defaultParticipation!.Id" />
+                }
+                else
+                {
+                    <label>Katılım dönemi
+                        <select name="participationId" required>
+                            @foreach (var participation in Model.Students.OrderByDescending(p => p.Start))
+                            { <option value="@participation.Id" selected="@(participation.Id == defaultParticipation?.Id)" data-start="@participation.Start.ToString("yyyy-MM-dd")" data-end="@participation.End?.ToString("yyyy-MM-dd")">@participation.Start – @(participation.End?.ToString() ?? "Devam ediyor") · @participation.Unit</option> }
+                        </select>
+                    </label>
+                }
+                <label>Tür
+                    <select name="kind" required><option value="Class">Ders</option><option value="Exam">Sınav</option></select>
+                </label>
+                <label>Ders adı<input name="title" type="text" maxlength="150" required placeholder="Örn. Veri Yapıları" /></label>
+                <label>Tarih<input name="date" type="date" value="@entryDate.ToString("yyyy-MM-dd")" required /></label>
+                <label>Başlangıç<input name="startTime" type="time" required /></label>
+                <label>Bitiş<input name="endTime" type="time" required /></label>
+                <div class="read-calendar-editor-actions"><button class="btn btn-primary" type="submit" data-academic-submit>Takvime ekle</button><button class="btn btn-outline-secondary" type="button" data-academic-cancel hidden>Vazgeç</button></div>
+            </form>
+            @if (Model.AcademicEvents.Any())
+            {
+                <ul class="read-calendar-academic-list">
+                    @foreach (var item in Model.AcademicEvents.OrderBy(e => e.Date).ThenBy(e => e.StartTime))
+                    {
+                        <li>
+                            <span class="read-calendar-academic-kind @(item.Kind == "Exam" ? "exam" : "class")">@(item.Kind == "Exam" ? "Sınav" : "Ders")</span>
+                            <span><strong>@item.Title</strong><small>@item.Date.ToString("dd.MM.yyyy") · @item.StartTime.ToString("HH:mm")–@item.EndTime.ToString("HH:mm")</small></span>
+                            @if (item.Source == "Declared")
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-academic-edit data-id="@item.Id" data-participation="@item.ParticipationId" data-kind="@item.Kind" data-title="@item.Title" data-date="@item.Date.ToString("yyyy-MM-dd")" data-start="@item.StartTime.ToString("HH:mm")" data-end="@item.EndTime.ToString("HH:mm")">Düzenle</button>
+                                <form asp-controller="Program" asp-action="DeleteAcademicEvent" method="post"><input type="hidden" name="id" value="@item.Id" /><button type="submit" class="btn btn-sm btn-outline-danger" aria-label="@item.Title kaydını sil">Sil</button></form>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </details>
+    }
     <div class="read-calendar-legend" aria-label="Etkinlik türleri">
         <span><i class="read-calendar-dot work"></i> Onaylı İŞKUR</span>
         <span><i class="read-calendar-dot class"></i> Ders beyanı</span>
@@ -44,7 +95,7 @@
         <span><i class="read-calendar-dot holiday"></i> Resmî tatil</span>
         <span><i class="read-calendar-dot leave"></i> İzin</span><span><i class="read-calendar-dot task"></i> Görev</span><span><i class="read-calendar-dot attendance"></i> Devam</span>
     </div>
-    <p class="read-calendar-note">Çalışma günleri yalnızca onaylı plandan gelir. Saatli çalışma kayıtları günün çizelgesinde; saat bilgisi olmayan eski kayıtlar, ders ve sınav beyanları üst bölümde gösterilir.</p>
+    <p class="read-calendar-note">Çalışma günleri yalnızca onaylı plandan gelir. Saatli ders, sınav ve çalışma kayıtları günün çizelgesinde; saati olmayan eski beyanlar üst bölümde gösterilir.</p>
     @if (!events.Any())
     {
         <div class="read-calendar-empty" role="status">Bu ay için takvim kaydı bulunmuyor.</div>
@@ -54,7 +105,8 @@
         <strong data-calendar-week-label></strong>
         <button type="button" data-calendar-week-step="1" aria-label="Sonraki hafta"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
     </div>
-    <div class="read-calendar-scroll">
+    <div class="read-calendar-scroll-controls" hidden><span>Yedi günü görmek için takvimi kaydırın</span><div><button type="button" data-calendar-scroll="-1" aria-label="Takvimde sola kaydır"><i class="bi bi-chevron-left" aria-hidden="true"></i></button><button type="button" data-calendar-scroll="1" aria-label="Takvimde sağa kaydır"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div></div>
+    <div class="read-calendar-scroll" tabindex="0" aria-label="Yatay kaydırılabilir aylık takvim">
         <div class="read-calendar-grid">
             <div class="read-calendar-weekdays">
                 @foreach (var name in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" })
@@ -100,6 +152,10 @@
             var dayEvents = byDate.GetValueOrDefault(date) ?? [];
             var untimed = dayEvents.Where(e => e.StartTime == null || e.EndTime == null).ToList();
             var timed = dayEvents.Where(e => e.StartTime != null && e.EndTime != null).OrderBy(e => e.StartTime).ToList();
+            var placed = ProgramCalendarService.LayoutTimed(timed);
+            var firstHour = timed.Count == 0 ? 8 : Math.Min(8, timed.Min(e => e.StartTime!.Value.Hour));
+            var lastHour = timed.Count == 0 ? 20 : Math.Max(20, timed.Max(e => e.EndTime!.Value.Hour + (e.EndTime.Value.Minute > 0 ? 1 : 0)));
+            var timelineHeight = (lastHour - firstHour) * 60;
             <div data-calendar-detail="@date.ToString("yyyy-MM-dd")" data-calendar-event-count="@dayEvents.Count">
                 <div class="read-calendar-dayview-all-day">
                     <div class="read-calendar-dayview-rail"><span>Saati yok</span></div>
@@ -114,20 +170,26 @@
                         }
                     </div>
                 </div>
-                <div class="read-calendar-dayview-caption"><strong>Saatlik akış</strong><span>08.00–20.00</span></div>
+                <div class="read-calendar-dayview-caption"><strong>Saatlik akış</strong><span>@($"{firstHour:00}.00–{lastHour:00}.00")</span></div>
                 <div class="read-calendar-timeline">
-                    <div class="read-calendar-hour-rail" aria-hidden="true">
-                        @for (var hour = 8; hour <= 20; hour++) { <span style="top:@((hour - 8) * 60)px">@($"{hour:00}.00")</span> }
+                    <div class="read-calendar-hour-rail" style="height:@(timelineHeight)px" aria-hidden="true">
+                        @for (var hour = firstHour; hour <= lastHour; hour++) { <span style="top:@((hour - firstHour) * 60)px">@($"{hour:00}.00")</span> }
                     </div>
-                    <div class="read-calendar-hour-track">
-                        @for (var hour = 8; hour < 20; hour++) { <div class="read-calendar-hour-row" aria-hidden="true"></div> }
-                        @foreach (var item in timed)
+                    <div class="read-calendar-hour-track" style="height:@(timelineHeight)px">
+                        @for (var hour = firstHour; hour < lastHour; hour++) { <div class="read-calendar-hour-row" aria-hidden="true"></div> }
+                        @foreach (var placement in placed)
                         {
+                            var item = placement.Event;
                             var startMinute = item.StartTime!.Value.Hour * 60 + item.StartTime.Value.Minute;
                             var endMinute = item.EndTime!.Value.Hour * 60 + item.EndTime.Value.Minute;
-                            var top = Math.Clamp(startMinute - 480, 0, 720);
-                            var height = Math.Max(28, Math.Min(endMinute - 480, 720) - top);
-                            <article class="read-calendar-timed-event @item.Kind" style="top:@(top)px;height:@(height)px">
+                            var top = startMinute - firstHour * 60;
+                            var height = Math.Max(28, endMinute - startMinute);
+                            var laneWidth = 100m / placement.LaneCount;
+                            var leftPercent = (laneWidth * placement.Lane).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                            var leftOffset = 12m - 28m * placement.Lane / placement.LaneCount;
+                            var leftStyle = leftOffset >= 0 ? $"calc({leftPercent}% + {leftOffset.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}px)" : $"calc({leftPercent}% - {(-leftOffset).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}px)";
+                            var widthStyle = $"calc({laneWidth.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}% - {(28m / placement.LaneCount + 4m).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}px)";
+                            <article class="read-calendar-timed-event @item.Kind" style="top:@(top)px;height:@(height)px;left:@leftStyle;width:@widthStyle;right:auto">
                                 <time>@item.StartTime.Value.ToString("HH:mm")–@item.EndTime.Value.ToString("HH:mm")</time>
                                 <strong>@item.Title</strong>
                                 <small>@(item.StudentName == null ? item.Detail : $"{item.StudentName} · {item.Detail}")</small>
