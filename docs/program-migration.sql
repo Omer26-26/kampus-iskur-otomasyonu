@@ -1954,6 +1954,55 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261102183543_ManualRegistrationPeriod'
+)
+BEGIN
+    CREATE TABLE [ProgramManualRegistrationReview] (
+        [MemberId] uniqueidentifier NOT NULL,
+        [Period] nvarchar(9) NOT NULL,
+        [ActorId] uniqueidentifier NOT NULL,
+        [At] datetime2 NOT NULL,
+        CONSTRAINT [PK_ProgramManualRegistrationReview] PRIMARY KEY ([MemberId], [Period]),
+        CONSTRAINT [FK_ProgramManualRegistrationReview_LegacyMember_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [LegacyMember] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261102183543_ManualRegistrationPeriod'
+)
+BEGIN
+    CREATE TABLE [ProgramRegistrationPeriod] (
+        [Period] nvarchar(9) NOT NULL,
+        [Manual] bit NOT NULL,
+        CONSTRAINT [PK_ProgramRegistrationPeriod] PRIMARY KEY ([Period])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261102183543_ManualRegistrationPeriod'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Period', N'Manual') AND [object_id] = OBJECT_ID(N'[ProgramRegistrationPeriod]'))
+        SET IDENTITY_INSERT [ProgramRegistrationPeriod] ON;
+    EXEC(N'INSERT INTO [ProgramRegistrationPeriod] ([Period], [Manual])
+    VALUES (N''2026-2027'', CAST(1 AS bit))');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Period', N'Manual') AND [object_id] = OBJECT_ID(N'[ProgramRegistrationPeriod]'))
+        SET IDENTITY_INSERT [ProgramRegistrationPeriod] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
+    WHERE [MigrationId] = N'20261102183543_ManualRegistrationPeriod'
+)
+BEGIN
+    INSERT INTO [ProgramMigrationHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261102183543_ManualRegistrationPeriod', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [ProgramMigrationHistory]
     WHERE [MigrationId] = N'20261105210810_AcademicCalendarEvents'
 )
 BEGIN
