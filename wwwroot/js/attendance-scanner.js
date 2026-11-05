@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const video = form.querySelector('[data-qr-video]');
     const payload = form.querySelector('[data-qr-payload]');
     const status = form.querySelector('[data-qr-camera-status]');
-    const testPoster = form.querySelector('[data-qr-test-poster]');
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', {willReadFrequently:true});
     let stream, frame, generation = 0, lastRead = 0;
@@ -22,7 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
         start.disabled = Boolean(form.dataset.busy);
     }
     start.addEventListener('click', async () => {
-        if (testPoster) testPoster.hidden = false;
         if (form.dataset.busy || stream) return;
         form.querySelector('.program-feedback')?.remove();
         payload.value = '';

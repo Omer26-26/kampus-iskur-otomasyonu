@@ -1,7 +1,0 @@
-@model IskurOtomasyonu.Models.AttendancePosterPage
-@{Layout=null; IskurOtomasyonu.Services.StaticQrRules.TryParse(Model.Payload,out var posterId);}
-<!doctype html><html lang="tr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>İŞKUR · @Model.Faculty · Sabit QR</title>
-<link rel="stylesheet" href="~/css/attendance-poster.css" asp-append-version="true"/></head><body>
-<nav class="poster-actions"><a href="@Url.Action("Index",new{view="attendance"})">Devam takibine dön</a><button type="button" data-print-poster>Afişi yazdır</button><a href="@Url.Action("StaticPosterSvg",new{id=posterId})">QR'ı SVG indir</a></nav>
-<main class="poster"><header><span>SELÇUK ÜNİVERSİTESİ</span><h1>İŞKUR</h1><p>GENÇLİK PROGRAMI</p></header><h2>@Model.Faculty</h2><div class="poster-qr">@Html.Raw(Model.Svg)</div><h3>Girişte ve çıkışta okutunuz</h3><ol><li>Telefonunuzdan İŞKUR sistemine giriş yapın.</li><li>Devam takibinde <strong>QR okut</strong> düğmesine basın.</li><li>Bu QR'ı kameraya gösterip konum izni verin.</li></ol><footer>Bu QR sabittir. Yoklama, hesabınız ve tanımlı saat/konum kontrolleriyle alınır.</footer></main>
-<script src="~/js/attendance-poster.js" asp-append-version="true"></script></body></html>

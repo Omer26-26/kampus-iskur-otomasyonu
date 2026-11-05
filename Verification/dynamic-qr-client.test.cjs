@@ -9,7 +9,7 @@ function setup(){
     const start=element(),stop=element(),camera=element(),payload=element(),submit=element(),status=element();
     const video={readyState:2,videoWidth:640,videoHeight:480,srcObject:null,play:async()=>{}};
     const elements={'[data-qr-start]':start,'[data-qr-stop]':stop,'[data-qr-camera]':camera,'[data-qr-video]':video,'[data-qr-payload]':payload,'[data-qr-submit]':submit,'[data-qr-camera-status]':status};
-    const form={dataset:{locationConfigured:'true'},querySelector:selector=>elements[selector]||null,requestSubmit(button){assert.equal(button,submit);submitted++;}};
+    const form={dataset:{locationConfigured:'true'},querySelector:selector=>elements[selector]||null,requestSubmit(button){assert.equal(button,undefined);submitted++;}};
     const media={getTracks:()=>[{stop(){stopped++;}}]};let getMedia=async()=>media;
     const document={hidden:false,querySelector:selector=>selector==='[data-dynamic-qr]'?form:null,addEventListener(name,fn){if(name==='DOMContentLoaded')ready=fn;else handlers[name]=fn;},createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(4)})})})};
     const window={isSecureContext:true,jsQR:()=>decode?{data:decode}:null,addEventListener(name,fn){events[name]=fn;}};

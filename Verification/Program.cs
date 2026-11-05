@@ -21,7 +21,6 @@ if(args.Contains("--location-tests")){await LocationTests.Run();return;}
 if(args.Contains("--campus-tests")){CampusTests.Run();return;}
 if(args.Contains("--qr-schedule-tests")){QrScheduleTests.Run();return;}
 if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
-if(args.Contains("--export-static-qr")){StaticQrTests.Export();return;}
 if(args.Contains("--apply-account-conventions")){await AccountConventionUpgrade.Run();return;}
 
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");
