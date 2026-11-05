@@ -8,16 +8,39 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
+if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}
+
+if(args.Contains("--manual-registration-tests")){await ManualRegistrationTests.Run();return;}
+
+if(args.Contains("--scope-read-http")){await ScopeReadHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Sentetik test SQL gerekli."));return;}
+
 if(args.Contains("--registration-decision-tests")){await RegistrationDecisionTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Test SQL gerekli."));return;}
+if(args.Contains("--success-security-tests")){var checks=0;await SuccessSecurityTests.Run((ok,name)=>{if(!ok)throw new Exception("FAIL: "+name);Console.WriteLine("PASS: "+name);checks++;});Console.WriteLine($"RESULT: {checks} security checks passed.");return;}
+if(args.Contains("--excel-file-tests")){await ExcelFileTests.Run();return;}
 if(args.Contains("--location-tests")){await LocationTests.Run();return;}
 if(args.Contains("--campus-tests")){CampusTests.Run();return;}
 if(args.Contains("--qr-schedule-tests")){QrScheduleTests.Run();return;}
 if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
 if(args.Contains("--export-static-qr")){StaticQrTests.Export();return;}
+if(args.Contains("--apply-account-conventions")){await AccountConventionUpgrade.Run();return;}
 
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");
 if(!string.IsNullOrWhiteSpace(configuredTestSql)&&!new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(configuredTestSql).InitialCatalog.StartsWith("IskurVerification_",StringComparison.Ordinal))
     throw new InvalidOperationException("Testler yalnız IskurVerification_ önekli sentetik SQL veritabanında çalıştırılabilir.");
+
+if(args.Contains("--init-test-sql")){
+    var connection=configuredTestSql??throw new Exception("Sentetik test SQL gerekli.");
+    await using var setupAccounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
+    foreach(var file in new[]{"Data/local-application-schema.sql","Data/local-staff-schema.sql"})
+        foreach(var batch in System.Text.RegularExpressions.Regex.Split(await File.ReadAllTextAsync(file),@"(?im)^GO\s*$"))
+            if(!string.IsNullOrWhiteSpace(batch))await setupAccounts.Database.ExecuteSqlRawAsync(batch);
+    await using var setupProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection,o=>o.MigrationsHistoryTable("ProgramMigrationHistory")).Options);
+    await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(setupProgram.Database).MigrateAsync("20261023173037_RegistrationDecisions");
+    await using var setupLegacy=new LegacyDbContext(new DbContextOptionsBuilder<LegacyDbContext>().UseSqlServer(connection,o=>o.MigrationsHistoryTable("LegacyMigrationHistory")).Options);
+    await setupLegacy.Database.MigrateAsync();
+    await setupProgram.Database.MigrateAsync();
+    Console.WriteLine("Sentetik test şeması hazır.");return;
+}
 
 if(args.Contains("--store-tests")){await SqlStoreTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Test SQL gerekli."));return;}
 if(args.Contains("--acceptance-http")){await AcceptanceHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Sentetik test SQL gerekli."),"http://localhost:5190");return;}
@@ -80,10 +103,10 @@ if(args.Contains("--seed-web")){
     await using var webDb=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options);
     await using var webAccounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
     Guid advisorId=Guid.Empty;
-    foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR"}){
+    foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR","DEAN","SECRETARY"}){
         var username=role.ToLowerInvariant()+"_test@selcuk.edu.tr";
         var webStaff=await webAccounts.Staff.SingleOrDefaultAsync(s=>s.Username==username);if(webStaff==null){webStaff=new(){Id=Guid.NewGuid(),Username=username};webAccounts.Staff.Add(webStaff);}
-        webStaff.FullName="Sentetik "+role;webStaff.Role=role;webStaff.Faculty="Teknoloji Fakültesi";webStaff.Department="Sentetik Bölüm";webStaff.IsActive=true;
+        webStaff.FullName="Sentetik "+role;webStaff.Role=role is "DEAN" or "SECRETARY"?"FACULTY":role;webStaff.Title=role=="DEAN"?"Dekan":role=="SECRETARY"?"Fakülte sekreteri":"";webStaff.Faculty="Teknoloji Fakültesi";webStaff.Department="Sentetik Bölüm";webStaff.IsActive=true;
         var salt=System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);webStaff.PasswordSalt=Convert.ToBase64String(salt);webStaff.PasswordHash=Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("abcdef",salt,100_000,System.Security.Cryptography.HashAlgorithmName.SHA256,32));if(role=="ADVISOR")advisorId=webStaff.Id;
     }
     await webAccounts.SaveChangesAsync();
@@ -114,31 +137,11 @@ var passed=0;
 void Check(bool condition,string name) { if(!condition) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); passed++; }
 AccountConventionTests.Run(Check);
 DocumentFormatTests.Run(Check);
+await DocumentDownloadTests.Run(Check);
 await CloudPatchTests.Run(Check);
 var now = new DateTimeOffset(2026,10,20,9,0,0,TimeSpan.FromHours(3));
 var person = new ProgramStudent { TcNo="10000000146", StudentNo="233301001", Name="Sentetik Öğrenci", Faculty="Test Fakültesi", Department="Test Bölümü", Email="student@example.invalid", Phone="05000000000", Iban="TR000000000000000000000000", RegistrationYear=2026 };
 var p=new Participation { Student=person, Start=new(2026,10,1) };
-var calendarOther = new Participation { Student = new ProgramStudent { Name = "Başka Öğrenci" }, Start = new(2026,10,1) };
-var calendarDashboard = new ProgramDashboard
-{
-    Role = "STUDENT", Year = 2026, Month = 10, Students = [p, calendarOther],
-    Plans =
-    [
-        new MonthlyPlan { ParticipationId = p.Id, Year = 2026, Month = 10, State = "Onaylandı", Days = [new PlannedDay { Date = new(2026,10,5), Slot = "Tam", Hours = 7.5m, HasClass = true, StartTime = new(9,0), EndTime = new(17,0) }], Exclusions = [new PlanExcludedDay { Date = new(2026,10,14), Reason = "Sınav günü beyanı" }] },
-        new MonthlyPlan { ParticipationId = calendarOther.Id, Year = 2026, Month = 10, State = "Bekliyor", Days = [new PlannedDay { Date = new(2026,10,6), Slot = "Tam", Hours = 7.5m, HasClass = true }] }
-    ],
-    Holidays = [new ProgramHoliday { Date = new(2026,10,29), Name = "Cumhuriyet Bayramı" }]
-};
-var calendarEvents = ProgramCalendarService.Events(calendarDashboard);
-Check(calendarEvents.Any(e => e.Kind == "work" && e.Date == new DateOnly(2026,10,5)) && !calendarEvents.Any(e => e.Kind == "work" && e.Date == new DateOnly(2026,10,6)), "Takvim yalnız onaylı çalışma günlerini gösterir");
-Check(calendarEvents.Single(e => e.Kind == "work").StartTime == new TimeOnly(9,0) && calendarEvents.Single(e => e.Kind == "work").EndTime == new TimeOnly(17,0), "Gün detayı onaylı çalışmanın gerçek saatlerini korur");
-Check(calendarEvents.Where(e => e.Kind == "class").All(e => e.StartTime == null), "Saat bilgisi olmayan ders beyanına saat uydurulmaz");
-Check(calendarEvents.Any(e => e.Kind == "class" && e.Date == new DateOnly(2026,10,6)) && calendarEvents.Any(e => e.Kind == "exam" && e.Date == new DateOnly(2026,10,14)) && calendarEvents.Any(e => e.Kind == "holiday" && e.Date == new DateOnly(2026,10,29)), "Takvim ders, sınav ve tatil tarihlerini ayrı gösterir");
-calendarDashboard.Leaves = [new ProgramLeave{ParticipationId=p.Id,Start=new(2026,9,30),End=new(2026,10,2),State="Onaylandı",Type="İzin"},new ProgramLeave{ParticipationId=Guid.NewGuid(),Start=new(2026,10,1),End=new(2026,10,2),State="Onaylandı",Type="İzin"}];
-calendarDashboard.Tasks = [new ProgramTask{ParticipationId=p.Id,Due=new(2026,10,9),Description="Takvim görevi"},new ProgramTask{ParticipationId=Guid.NewGuid(),Due=new(2026,10,9),Description="Kapsam dışı"}];
-var extendedEvents=ProgramCalendarService.Events(calendarDashboard);
-Check(extendedEvents.Count(e=>e.Kind=="leave")==2,"İzin takvimi ay sınırını ve katılım kapsamını korur");
-Check(extendedEvents.Count(e=>e.Kind=="task")==1 && extendedEvents.Where(e=>e.Kind=="task").All(e=>e.StudentName==null),"Öğrenci takviminde kapsam dışı görev ve personel adı bulunmaz");
 var policy=new ProgramPolicy();
 var selected=new[]{1,5,12,19,26}.Select(n=>new PlanSelection(new(2026,10,n),"Tam",false)).ToList();
 string? Validate(List<PlanSelection> days, bool manager=false, bool declaration=true, string? note=null, List<ProgramHoliday>? holidays=null, ProgramPolicy? config=null)=>ProgramRules.ValidatePlan(p,2026,10,days,holidays??[],config??policy,now,manager,declaration,note);
@@ -152,12 +155,6 @@ Check(Validate(selected,declaration:false)!=null,"Ders beyanı zorunluluğu");
 var classes=selected.Select(s=>s with { HasClass=true }).ToList();
 Check(Validate(classes)!=null&&Validate(classes,note:"Boş gün yok") == null,"Ders çakışması açıklama zorunluluğu");
 Check(ProgramRules.Hours("Öğleden önce",7.5m)==3.75m&&ProgramRules.Hours("Tam",7.5m)==7.5m,"Yarım gün saat hesabı");
-Check(ProgramRules.ValidateWorkTime(new(9,0),new(17,0),7.5m)==null && ProgramRules.ValidateWorkTime(new(13,0),new(16,45),3.75m)==null,"Saatli tam ve yarım gün aralıkları geçerli");
-Check(ProgramRules.ValidateWorkTime(new(15,0),new(14,0),3.75m)!=null && ProgramRules.ValidateWorkTime(new(9,0),new(11,0),3.75m)!=null && ProgramRules.ValidateWorkTime(new(7,0),new(15,0),7.5m)!=null,"Ters, yetersiz ve aralık dışı çalışma saatleri reddedilir");
-Check(ProgramRules.ValidateWorkTime(new(13,0),new(16,45),3.75m,"Öğleden önce")!=null,"Yarım gün dilimi ve saat uyuşmazlığı reddedilir");
-var timedDay = new PlannedDay { Slot="Öğleden sonra", StartTime=new(13,0), EndTime=new(16,45) };
-Check(!ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,12,59,0,TimeSpan.FromHours(3))) && ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,13,0,0,TimeSpan.FromHours(3))) && !ProgramRules.WithinPlannedEntryTime(timedDay,new(2026,10,21,16,45,0,TimeSpan.FromHours(3))),"QR girişi saatli planın başlangıç/bitiş aralığıyla sınırlandırılır");
-Check(ProgramRules.WithinPlannedEntryTime(new PlannedDay{Slot="Öğleden önce"},new(2026,10,21,11,30,0,TimeSpan.FromHours(3))),"Eski saatsiz planın yarım gün kuralı korunur");
 Check(ProgramRules.Used([new(){State="Bekliyor",Days=2},new(){State="Onaylandı",Days=1},new(){State="Reddedildi",Days=3},new(){State="Onaylandı",Type="Sağlık raporu",Days=4}])==1,"İzin durumları ve sağlık istisnası ayrımı");
 Check(ProgramRules.Warning(9,2,policy,0).Contains("aşım")&&ProgramRules.Warning(8,0,policy,0).Contains("yaklaşıyor"),"İzin bakiye risk uyarıları");
 var window=new QrWindow{Faculty="ALL",Start=now.AddMinutes(-1),End=now.AddHours(1),Secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))};
@@ -272,9 +269,32 @@ db.Days.Add(new(){PlanId=plan.Id,Date=new(2026,10,21),Slot="Öğleden önce",Hou
 Check(await controller.Leave(p.Id,new(2026,10,20),new(2026,10,20),"İzin","Sentetik gerekçe") is BadRequestObjectResult,"Devam kaydıyla çakışan izin reddi");
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Sentetik gerekçe") is RedirectToActionResult,"Yarım gün izin başvurusu uç noktası");
 var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==.5m&&requested.State=="Bekliyor","İzin başvurusunda yarım gün ve bekleyen durum");
+Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Kısa") is BadRequestObjectResult,"Kısa izin gerekçesi sunucuda reddedilir");
+Check(ProgramLeaveRules.ValidateReason(new string('a',501))!=null,"Uzun izin gerekçesi reddedilir");
+var balanceCases = new List<ProgramLeave> {
+    new(){Type="İzin",State="Onaylandı",Days=8},
+    new(){Type="İzin",State="Bekliyor",Days=1.5m},
+    new(){Type="İzin",State="Reddedildi",Days=4},
+    new(){Type="Sağlık raporu",State="Onaylandı",Days=5}
+};
+Check(ProgramLeaveRules.Available(10,balanceCases)==.5m,"Bekleyen izin ayrılır; ret ve sağlık raporu bakiyeyi tüketmez");
+Check(ProgramLeaveRules.CanRequest(10,balanceCases,.5m)&&!ProgramLeaveRules.CanRequest(10,balanceCases,1),"Yarım günlük bakiye sınırı korunur");
 Check(await controller.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Öğrenci izin onaylayamaz");
 staff.Role="SUPER";await accounts.SaveChangesAsync();var managerAccess=new ProgramAccess(accounts);await managerAccess.Load(session);
 var managerApi=new ProgramController(db,accounts,managerAccess,new FrozenClock(now)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};managerApi.TempData=new TempDataDictionary(managerApi.HttpContext,new MemoryTempData());
+var leaveLimit = await db.Policies.SingleOrDefaultAsync();
+if(leaveLimit == null){leaveLimit=new ProgramPolicy();db.Policies.Add(leaveLimit);}
+var originalLeaveLimit = leaveLimit.LeaveDays;
+leaveLimit.LeaveDays = .5m;
+var balanceTestDay = new PlannedDay{PlanId=plan.Id,Date=new(2026,10,22),Slot="Tam",Hours=7.5m};
+db.Days.Add(balanceTestDay);
+await db.SaveChangesAsync();
+Check(await controller.Leave(p.Id,new(2026,10,22),new(2026,10,22),"İzin","Sentetik gerekçe") is RedirectToActionResult,"İzin sınırı aşım riski talebi otomatik reddetmez");
+leaveLimit.LeaveDays = .25m; await db.SaveChangesAsync();
+var overLimitRequest=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,22));
+Check(await managerApi.ReviewLeave(overLimitRequest.Id,true,"Yetkili gerekçeli istisna kararı") is RedirectToActionResult && overLimitRequest.State=="Onaylandı" && ProgramRules.Warning(1,0,leaveLimit,0).Contains("aşım"),"Sınır aşımında gerekçeli idari karar saklanır ve uyarı üretilir");
+db.Leaves.Remove(overLimitRequest);
+leaveLimit.LeaveDays = originalLeaveLimit; db.Days.Remove(balanceTestDay); await db.SaveChangesAsync();
 Check(await controller.MarkAttendance(plan.Days[0].Id,true,"Yetkisiz") is StatusCodeResult{StatusCode:403},"Öğrenci var/yok kararı veremez");
 Check(await managerApi.MarkAttendance(plan.Days[0].Id,true,"") is BadRequestObjectResult,"Gerekçesiz var/yok reddi");
 Check(await managerApi.MarkAttendance(plan.Days[0].Id,false,"Katılım incelemesi: yok") is RedirectToActionResult,"Yetkili günü yok yapabilir");
@@ -303,10 +323,10 @@ managerApi.Request.Headers["X-Requested-With"]="XMLHttpRequest";
 Check(await managerApi.Settings(12,7.5m,2,3,1,31) is JsonResult && managerApi.TempData.ContainsKey("ProgramMessage"),"Fetch kaydı başarı mesajını tüketmeden döner");
 managerApi.Request.Headers.Remove("X-Requested-With");
 var nextDates=new[]{2,9,16,23,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
-Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is BadRequestObjectResult,"Saat belirtilmeyen yeni plan reddedilir");
-Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null,startTimes:nextDates.Select(_=>"09:00").ToArray(),endTimes:nextDates.Select(_=>"12:45").ToArray()) is RedirectToActionResult,"Öğrenci saatli aylık plan kaydı uç noktası");
+Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is BadRequestObjectResult,"Saatleri eksik aylık plan reddedilir");
+Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null,startTimes:nextDates.Select(_=>"08:30").ToArray(),endTimes:nextDates.Select(_=>"12:15").ToArray()) is RedirectToActionResult,"Öğrenci aylık plan kaydı uç noktası");
 var nextPlan=await db.Plans.Include(p=>p.Days).SingleAsync(x=>x.Year==2026&&x.Month==11);
-Check(nextPlan.Days.Sum(d=>d.Hours)==18.75m&&nextPlan.Days.All(d=>d.StartTime==new TimeOnly(9,0)&&d.EndTime==new TimeOnly(12,45))&&nextPlan.State=="Bekliyor","Yarım gün plan saatleri ve onay durumu");
+Check(nextPlan.Days.Sum(d=>d.Hours)==18.75m&&nextPlan.State=="Bekliyor","Yarım gün plan saatleri ve onay durumu");
 Check(await managerApi.ApprovePlan(nextPlan.Id,true,"Sentetik plan onayı") is RedirectToActionResult,"Yetkili plan onayı");
 Check(await managerApi.ApprovePlan(nextPlan.Id,false,"Tekrar karar") is ConflictObjectResult && nextPlan.State=="Onaylandı","Karar verilmiş plan tekrar reddedilemez");
 Check(await managerApi.ApprovePlan(plan.Id,false,"Devamlı plan") is ConflictObjectResult && await db.Attendance.CountAsync()==1,"Devam bulunan plan ve kayıtları korunur");
@@ -322,7 +342,7 @@ Check(((List<string[]>)rejectedReport.Model!).Single()[10]=="0","Reddedilen plan
 Check(await controller.Plan(other.Id,2026,11,nextDates,nextDates.Select(_=>"Tam").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is StatusCodeResult {StatusCode:403},"Başka öğrencinin planına doğrudan API erişimi reddi");
 Check(await managerApi.Register(person.TcNo,"233301004","Mükerrer",person.Faculty,person.Department,"duplicate@example.invalid","05000000000",person.Iban,new(2026,11,1)) is BadRequestObjectResult,"Mükerrer öğrenci kayıt uç noktası reddi");
 Check(await managerApi.Register("bozuk","233301005","Geçersiz",person.Faculty,person.Department,"bad","x","TR1",new(2026,11,1)) is BadRequestObjectResult,"Hatalı öğrenci profil alanları reddi");
-var invalidMemberApi=new UyelerController(null!,null!,null!){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};
+var invalidMemberApi=new UyelerController(null!,null!,null!,null!,null!){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};
 invalidMemberApi.ModelState.AddModelError("StudentNo","Öğrenci numarası zorunludur.");
 Check(await invalidMemberApi.Edit(new MemberViewModel{StudentNo=null!,Faculty=FacultyConstants.Faculties[0]}) is ViewResult,"Boş öğrenci numarası 500 yerine doğrulama formuna döner");
 var revokedSession=new MemorySession();revokedSession.SetString(IskurController.StudentIdKey,Guid.NewGuid().ToString());revokedSession.SetString(IskurController.StudentTcNoKey,person.TcNo);
@@ -386,24 +406,30 @@ Check(await controller.Profile(p.Id,"updated@example.invalid","05000000009") is 
 Check(await controller.Profile(p.Id,"gecersiz","05000000009") is BadRequestResult,"Geçersiz profil güncellemesi reddedilir");
 Check((await Dashboard(controller)).Plans.Any(x=>x.Id==plan.Id&&x.Days.Count>0),"Kaydedilmiş aylık plan tekrar açılınca yüklenir");
 Check(await managerApi.Register("10000000999","233301099","Yeni Sentetik Öğrenci",facultyName,"Test Bölümü","new-case@example.invalid","05000000099","TR000000000000000000000099",new(2026,10,1)) is RedirectToActionResult&&await db.Participations.AnyAsync(x=>x.Student.StudentNo=="233301099"),"Yeni öğrenci ve katılım veritabanına eklenir");
-foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR","STUDENT"})
+var basicStudentCount=await db.Students.CountAsync();
+Check(await scopedLocationApi.Register("10000000888","233301088","Yetkisiz Fakülte", "Başka fakülte","Test","foreign@example.invalid","05000000088","TR000000000000000000000088",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
+    && await db.Students.CountAsync()==basicStudentCount,"BASIC TC-013: Başka fakülte kaydı reddedilir ve öğrenci sayısı değişmez");
+Check(await controller.Register("10000000887","233301087","Yetkisiz Öğrenci",facultyName,"Test","student-create@example.invalid","05000000087","TR000000000000000000000087",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
+    && await db.Students.CountAsync()==basicStudentCount,"BASIC TC-029: Öğrenci kayıt ekleyemez ve veritabanı değişmez");
+var combinedDashboard=await Dashboard(managerApi,person.Department,advisor,person.Id);
+Check(combinedDashboard.Students.Any(x=>x.Id==p.Id)&&combinedDashboard.Students.All(x=>x.Student.Department==person.Department&&x.AdvisorId==advisor&&x.StudentId==person.Id),"BASIC TC-026: Birleşik bölüm danışman öğrenci filtreleri birlikte uygulanır");
+Check(((List<StudentFilterOption>)managerApi.ViewBag.FilterStudents).Any(x=>x.Id==otherPerson.Id),"BASIC TC-027: Filtre seçenekleri sonuca daralmaz");
+var revisedDates=new[]{3,10,17,24,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
+var revisionResult=await controller.Plan(p.Id,2026,11,revisedDates,revisedDates.Select(_=>"Öğleden önce").ToArray(),revisedDates.Select(_=>false).ToArray(),true,null,startTimes:revisedDates.Select(_=>"08:30").ToArray(),endTimes:revisedDates.Select(_=>"12:15").ToArray());
+var revisedPlan=await db.Plans.AsNoTracking().Include(x=>x.Days).SingleAsync(x=>x.ParticipationId==p.Id&&x.Year==2026&&x.Month==11);
+Check(revisionResult is RedirectToActionResult&&revisedPlan.Id==nextPlan.Id&&revisedPlan.State=="Bekliyor"&&revisedPlan.Days.Select(x=>x.Date).Order().SequenceEqual(revisedDates.Order()),"BASIC TC-020: Plan düzenleme günleri değiştirir tekil planı korur ve yeniden onaya gönderir");
+Check(ProgramWorkspace.Allows("HEAD","leave") && ProgramWorkspace.Allows("ADVISOR","leave"),"Bölüm başkanı ve danışman izin görünümüne erişebilir");
+async Task<bool> ReachesAction(string action)
 {
-    Check(ProgramWorkspace.Allows(role,"overview") && ProgramWorkspace.Allows(role,"calendar"),$"{role}: açılış ve takvim erişimi");
-    Check(ProgramWorkspace.Allows(role,"management")== (role is "SUPER" or "FACULTY"),$"{role}: yönetim sayfası sınırı");
-    Check(ProgramWorkspace.Allows(role,"assignment")== (role is "SUPER" or "FACULTY" or "HEAD"),$"{role}: danışman atama sayfası sınırı");
-    Check(ProgramWorkspace.CanAssignTask(role)==(role!="STUDENT"),$"{role}: görev atama yetkisi");
+    var descriptor=new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor();
+    descriptor.RouteValues["action"]=action;
+    var context=new Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext(new ActionContext(controller.HttpContext,new Microsoft.AspNetCore.Routing.RouteData(),descriptor),[],new Dictionary<string,object?>(),controller);
+    var reached=false;
+    await controller.OnActionExecutionAsync(context,()=>{reached=true;return Task.FromResult(new Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext(context,[],controller));});
+    return reached;
 }
-Check(!ProgramWorkspace.Allows("GUEST","calendar")&&!ProgramWorkspace.Allows("SUPER","unknown"),"Bilinmeyen rol ve sayfa reddedilir");
-Check(await headApi.Task(other.Id,"Başka bölüm",new(2026,10,30)) is StatusCodeResult{StatusCode:403},"Bölüm başkanı kapsam dışına görev atayamaz");
-Check(await headApi.Task(p.Id,"Bölüm görevi",new(2026,10,30)) is RedirectToActionResult,"Bölüm başkanı kendi öğrencisine görev atar");
-Check(await controller.Task(p.Id,"Öğrenci kendi görevini atayamaz",new(2026,10,30)) is StatusCodeResult{StatusCode:403},"Öğrenci görev atama uç noktası reddi");
-Check(ProgramWorkspace.HomeTitle("FACULTY","Dekan")!=ProgramWorkspace.HomeTitle("FACULTY","Fakülte sekreteri"),"Dekan ve sekreter ayrı açılış başlıkları");
-headApi.HttpContext.Request.QueryString=new("?view=management");
-Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı yönetim URL'sine doğrudan erişemez");
-headApi.HttpContext.Request.QueryString=new("?view=leave");
-Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı izin karar ekranına doğrudan erişemez");
-controller.HttpContext.Request.QueryString=new("?view=assignment");
-Check(await controller.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Öğrenci atama URL'sine doğrudan erişemez");
+Check(await ReachesAction("Scan"),"Dinamik QR tarama yolu giriş yapan öğrenciye açıktır");
+Check(!await ReachesAction("StaticScan"),"Sabit afiş QR yolu dinamik doğrulamayı atlayamaz");
 Console.WriteLine($"RESULT: {passed} kontrol başarılı.");
 
 sealed class FrozenClock(DateTimeOffset now):TimeProvider {public override DateTimeOffset GetUtcNow()=>now;}

@@ -9,10 +9,10 @@
         _ => new[]{("registration","Profilim ve kayıt durumum"),("plan","Çalışma planımı hazırla"),("calendar","Takvimim"),("attendance","QR okut"),("leave","İzin talebim"),("tasks","Bana atanan görevler")}
     };
 }
-<section class="product-panel" aria-label="Role özel işlemler">
-    <div class="product-panel-heading"><h2>Öncelikli işlemler</h2><p>@ProgramWorkspace.ScopeDescription(Model.Role)</p></div>
-    <ul class="product-list">
-    @foreach(var action in actions){<li><a asp-action="Index" asp-route-view="@action.Item1" data-workspace-view="@action.Item1">@action.Item2 →</a></li>}
+<section class="product-panel workspace-shortcuts" aria-label="Role özel işlemler">
+    <div class="product-panel-heading"><h2>Çalışma alanları</h2><p>@ProgramWorkspace.ScopeDescription(Model.Role)</p></div>
+    <ul class="workspace-shortcut-grid">
+    @foreach(var action in actions){<li><a asp-action="Index" asp-route-view="@action.Item1" data-workspace-view="@action.Item1"><span>@action.Item2</span><span aria-hidden="true">↗</span></a></li>}
     </ul>
     <p class="product-help">@Model.Students.Count katılım · @Model.Plans.Count(p=>p.State=="Bekliyor") bekleyen plan · @Model.Tasks.Count(t=>!t.Completed) açık görev</p>
     @if(Model.Role=="FACULTY") {<p class="product-help">Dekan ve fakülte sekreteri farklı hesaplarla aynı fakülte yetkilerini kullanır. Her karar işlemi yapan hesapla kaydedilir.</p>}

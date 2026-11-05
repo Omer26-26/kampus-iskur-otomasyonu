@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace IskurOtomasyonu.Data;
 public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbContext(options)
 {
+    public DbSet<RegistrationPeriod> RegistrationPeriods => Set<RegistrationPeriod>();
+    public DbSet<ManualRegistrationReview> ManualRegistrationReviews => Set<ManualRegistrationReview>();
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<EnrollmentOverride> EnrollmentOverrides => Set<EnrollmentOverride>();
     public DbSet<ProgramStudent> Students => Set<ProgramStudent>();
@@ -34,6 +36,9 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<MemberViewModel>().ToTable("LegacyMember",t=>t.ExcludeFromMigrations()).HasKey(x=>x.Id);
         b.Entity<StudentAccountLink>().HasOne<ProgramStudent>().WithMany().HasForeignKey(x=>x.ProgramStudentId);
         b.Entity<StudentAccountLink>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x=>x.MemberId);
+        b.Entity<ManualRegistrationReview>().HasKey(x => new { x.MemberId, x.Period });
+        b.Entity<ManualRegistrationReview>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x => x.MemberId);
+        b.Entity<RegistrationPeriod>().HasData(new RegistrationPeriod { Period = "2026-2027", Manual = true });
         b.Entity<DocumentReview>().HasIndex(x=>x.ApplicationId);
         b.Entity<EnrollmentOverride>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x=>x.MemberId);
         b.Entity<EnrollmentOverride>().HasOne<Participation>().WithMany().HasForeignKey(x=>x.ParticipationId);

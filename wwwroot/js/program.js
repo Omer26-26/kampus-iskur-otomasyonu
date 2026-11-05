@@ -156,7 +156,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         form.addEventListener('change',updateSummary);updateSummary();
     });
-    const token=query.get('token');if(token && document.getElementById('scan-token'))document.getElementById('scan-token').value=token;
+    const token=query.get('token');
+    if(token && document.getElementById('scan-token')) {
+        document.getElementById('scan-token').value=token;
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('token');
+        history.replaceState(history.state, '', cleanUrl);
+    }
     root.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', async event => {
         event.preventDefault();
         const submitter = event.submitter;

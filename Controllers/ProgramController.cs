@@ -15,8 +15,10 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
 {
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var legacyAction)&&new[]{nameof(CreateWindow),nameof(CreateAttendanceWindows),nameof(StartDailyQr),nameof(Qr),nameof(Token),nameof(Scan)}.Contains(legacyAction)){
-            context.Result=StatusCode(410,"Dinamik QR akışı kaldırıldı. Devam takibindeki QR okut düğmesini ve fakültenin sabit QR'ını kullanınız.");return;
+        Response.Headers.CacheControl = "no-store, private";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var legacyAction)&&new[]{nameof(StaticScan)}.Contains(legacyAction)){
+            context.Result=StatusCode(410,"Sabit QR ile yoklama kapatıldı. Yetkilinin ekranındaki 30 saniyede yenilenen dinamik QR kodunu okutunuz.");return;
         }
         if (!await access.Load(HttpContext.Session)) { context.Result = HttpMethods.IsGet(Request.Method) ? RedirectToAction("Index","Iskur",new { tab="login",redirect=Request.Path+Request.QueryString }) : StatusCode(401); return; }
         if(!ModelState.IsValid){
@@ -281,6 +283,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         else { Audit("Önceki plan", plan.Id, JsonSerializer.Serialize(plan.Days.Select(d => new { d.Date,d.Slot,d.Hours,d.StartTime,d.EndTime }))); db.Days.RemoveRange(plan.Days);db.Exclusions.RemoveRange(plan.Exclusions); }
         plan.Exclusions=(exams??[]).Distinct().Select(d=>new PlanExcludedDay{Date=d}).ToList();
         plan.Days = selections.Select((d, i) => new PlannedDay { Date = d.Date, Slot = d.Slot, HasClass = d.HasClass, Hours = ProgramRules.Hours(d.Slot,policy.DailyHours), StartTime = times[i].Start, EndTime = times[i].End }).ToList();
+        // Replacement rows already have GUID keys; explicitly mark them as new.
+        db.Days.AddRange(plan.Days);
+        db.Exclusions.AddRange(plan.Exclusions);
         plan.State = "Bekliyor"; plan.ApprovedBy = null; plan.Explanation = explanation ?? ""; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
         plan.ProfileSnapshot = JsonSerializer.Serialize(new { p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId });
         Audit("Aylık plan kaydı",plan.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Aylık plan onay için kaydedildi.");
@@ -304,14 +309,17 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Leave(Guid id, DateOnly start, DateOnly end, string type, string reason)
     {
-        if (access.Role != "STUDENT" || !Text(reason) || type is not ("İzin" or "Sağlık raporu" or "Özel durum") || start == default || end < start || end.DayNumber-start.DayNumber > 365) return BadRequest();
+        if (access.Role != "STUDENT" || type is not ("İzin" or "Sağlık raporu" or "Özel durum") || start == default || end < start || end.DayNumber-start.DayNumber > 365) return BadRequest();
+        if (ProgramLeaveRules.ValidateReason(reason) is string reasonError) return BadRequest(reasonError);
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active || start < p.Start || p.End != null && end > p.End) return StatusCode(403);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State != "Reddedildi" && l.Start <= end && l.End >= start)) return Conflict("Çakışan izin talebi var.");
         var days = await db.Days.Where(d => d.Plan.ParticipationId == id && d.Plan.State == "Onaylandı" && d.Date >= start && d.Date <= end).ToListAsync();
         if (days.Count == 0) return BadRequest("Tarihlerde onaylı çalışma günü yok.");
         if (await db.Attendance.AnyAsync(a => days.Select(d => d.Id).Contains(a.PlannedDayId))) return BadRequest("Devam kaydı olan güne izin istenemez.");
-        var leave = new ProgramLeave { ParticipationId = id, Start = start, End = end, Type = type, Reason = reason, Days = days.Sum(d => d.Slot == "Tam" ? 1m : .5m) };
+        var requestedDays = days.Sum(d => d.Slot == "Tam" ? 1m : .5m);
+
+        var leave = new ProgramLeave { ParticipationId = id, Start = start, End = end, Type = type, Reason = reason.Trim(), Days = requestedDays };
         db.Leaves.Add(leave); Audit("İzin başvurusu",leave.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Talep değerlendirmeye alındı.");
     }
 
@@ -324,7 +332,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (leave == null) return StatusCode(403); if (leave.State != "Bekliyor") return Conflict();
         if (approve && await db.Attendance.AnyAsync(a => a.PlannedDay.Plan.ParticipationId == leave.ParticipationId && a.PlannedDay.Date >= leave.Start && a.PlannedDay.Date <= leave.End)) return Conflict("Devam kaydıyla çakışıyor.");
         leave.State = approve ? "Onaylandı" : "Reddedildi"; leave.ReviewNote = note; leave.ReviewedBy = access.ActorId; leave.ReviewedAt = clock.GetUtcNow().UtcDateTime;
-        Audit("İzin değerlendirmesi",id,$"{leave.State}: {note}"); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("İzin değerlendirildi. Sınır aşımları idari inceleme gerektirir.");
+        Audit("İzin değerlendirmesi",id,$"{leave.State}: {note}"); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done(approve ? (leave.Type == "İzin" ? "İzin onaylandı; izin bakiyesi güncellendi." : "Talep onaylandı; normal izin bakiyesi değişmedi.") : "İzin talebi gerekçeyle reddedildi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -448,6 +456,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpGet]
     public async Task<IActionResult> Token(Guid id)
     {
+        Response.Headers.CacheControl = "no-store, private";
         if (!access.Manager) return StatusCode(403);
         var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
         if (w == null) return StatusCode(403); var now = clock.GetUtcNow();

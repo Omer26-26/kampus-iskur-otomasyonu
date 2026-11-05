@@ -4,7 +4,7 @@ using IskurOtomasyonu.Models;
 
 namespace IskurOtomasyonu.Services;
 
-public class RegistrationService(MemberService members, ISupabaseService storage, ProgramDbContext? decisions = null)
+public class RegistrationService(MemberService members, ISupabaseService storage, ProgramDbContext? decisions = null, RegistrationModeService? mode = null)
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
     public async Task<IDisposable> LockAsync(string tcNo)
@@ -59,11 +59,14 @@ public class RegistrationService(MemberService members, ISupabaseService storage
         var docs = app == null ? new List<ApplicationDocumentEntity>() : await storage.GetApplicationDocumentsAsync(app.Id);
         var reviews = app == null ? new List<DocumentReview>() : await ReviewsAsync(app.Id);
         var bypass = decisions == null ? null : await decisions.EnrollmentOverrides.AsNoTracking().SingleOrDefaultAsync(o=>o.MemberId==member.Id);
-        var state = !member.IsActive ? "KAPATILDI" : bypass != null ? "BELGESIZ_BASLADI" : app == null ? "BASLAMADI" : app.Status == "REDDEDILDI" ? "REDDEDILDI"
+        var period = mode == null ? null : await mode.CurrentAsync();
+        var manualReview = period == null || decisions == null ? null : await decisions.ManualRegistrationReviews.AsNoTracking().SingleOrDefaultAsync(r => r.MemberId == member.Id && r.Period == period.Period);
+        var state = !member.IsActive ? "KAPATILDI" : period?.Manual == true ? manualReview == null ? "MANUEL_BEKLIYOR" : "MANUEL_TAMAMLANDI" : bypass != null ? "BELGESIZ_BASLADI" : app == null ? "BASLAMADI" : app.Status == "REDDEDILDI" ? "REDDEDILDI"
             : !Complete(app, docs, reviews) || app.Status == "EKSIK_BELGE" ? "EKSIK" : app.Status == "ONAYLANDI" ? "ONAYLANDI" : "INCELEME";
         return new RegistrationViewModel
         {
             HasParticipation = decisions != null && await decisions.Participations.AnyAsync(p=>p.Student.TcNo==member.TcNo && p.Student.StudentNo==member.StudentNo),
+            ManualMode = period?.Manual == true, ManualReview = manualReview,
             Member = member, Application = app, Documents = docs, Reviews = reviews, Override = bypass, State = state,
             RequiredDocuments = Required(app?.ApplicationType ?? "YURTTA_KALAN"),
             Form = new ApplicationSubmitViewModel { TcNo = member.TcNo, StudentNo = member.StudentNo, FirstName = member.FirstName, LastName = member.LastName,

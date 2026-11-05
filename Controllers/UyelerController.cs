@@ -1,4 +1,6 @@
 using IskurOtomasyonu.Models;
+using IskurOtomasyonu.Data;
+using Microsoft.EntityFrameworkCore;
 using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -7,7 +9,7 @@ using System.Text;
 
 namespace IskurOtomasyonu.Controllers;
 
-public class UyelerController(MemberService members, RegistrationService registration, ISupabaseService storage) : Controller
+public class UyelerController(MemberService members, RegistrationService registration, ISupabaseService storage, ProgramAccess access, ApplicationDbContext accounts) : Controller
 {
     private string? Scope => LoginController.IsSuperAdmin(HttpContext.Session)
         ? null : LoginController.GetAdminFaculty(HttpContext.Session);
@@ -22,6 +24,7 @@ public class UyelerController(MemberService members, RegistrationService registr
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string? state)
     {
+        ViewBag.CanReviewManually = await access.Load(HttpContext.Session) && (access.Role == "SUPER" || access.Role == "FACULTY" && access.Title is "Dekan" or "Fakülte sekreteri");
         var list = (await members.GetAllAsync()).Where(m => Scope == null || m.Faculty == Scope);
         if (!string.IsNullOrWhiteSpace(search))
             list = list.Where(m => $"{m.FirstName} {m.LastName} {m.StudentNo} {m.Department}".Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -30,9 +33,11 @@ public class UyelerController(MemberService members, RegistrationService registr
         var applications = await storage.GetAllApplicationsAsync();
         var rows = new List<RegistrationViewModel>();
         foreach (var member in list.OrderBy(m => m.LastName).ThenBy(m => m.FirstName)) rows.Add(await registration.ForMemberAsync(member, applications));
+        var reviewActors = rows.Where(r => r.ManualReview != null).Select(r => r.ManualReview!.ActorId).Distinct().ToList();
+        ViewBag.ManualReviewActors = await accounts.Staff.AsNoTracking().Where(s => reviewActors.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName);
         ViewBag.State = state;
         ViewBag.Counts = rows.GroupBy(r => r.State).ToDictionary(g => g.Key, g => g.Count());
-        if (state == "TAMAMLANMADI") rows = rows.Where(r => r.State == "BASLAMADI" || r.State == "EKSIK").ToList();
+        if (state == "TAMAMLANMADI") rows = rows.Where(r => r.State == "BASLAMADI" || r.State == "EKSIK" || r.State == "MANUEL_BEKLIYOR").ToList();
         else if (!string.IsNullOrWhiteSpace(state)) rows = rows.Where(r => r.State == state).ToList();
         return View(rows);
     }
@@ -45,7 +50,7 @@ public class UyelerController(MemberService members, RegistrationService registr
         using var lease = await registration.LockAsync(member.TcNo);
         member = (await members.GetAllAsync()).First(m => m.Id == id);
         var row = await registration.ForMemberAsync(member);
-        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500 || (row.State != "BASLAMADI" && row.State != "EKSIK"))
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500 || (row.State != "BASLAMADI" && row.State != "EKSIK" && (row.State != "MANUEL_BEKLIYOR" || row.HasParticipation)))
         { TempData["ErrorMessage"] = "Yalnızca başlatılmamış veya eksik evraklı kayıtlar, en fazla 500 karakterlik gerekçeyle kapatılabilir."; return RedirectToAction(nameof(Index)); }
         if (await members.CloseAsync(id, Scope, reason.Trim()))
         {

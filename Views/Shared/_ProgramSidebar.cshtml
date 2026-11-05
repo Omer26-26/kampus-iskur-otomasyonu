@@ -8,7 +8,7 @@
     var dashboard=controller=="Program"&&(action=="Index"||action=="Report");
     var current=Context.Request.Query["view"].ToString();
     current=action=="Report"?"reports":ProgramWorkspace.Normalize(current);
-    var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
+    var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day" or "token")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
 }
 <aside class="program-sidebar" aria-label="Program menüsü">
     <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
@@ -26,7 +26,7 @@
     @if(student){<a asp-controller="Kayit" asp-action="Index" class="@(controller is "Kayit" or "Basvuru"?"active":null)"><i class="bi bi-folder2-open" aria-hidden="true"></i> Kayıt ve belgeler</a>}
     @if(role is "SUPER" or "FACULTY"){
         <a asp-controller="Uyeler" asp-action="Index" class="@(controller=="Uyeler"?"active":null)"><i class="bi bi-people" aria-hidden="true"></i> Öğrenciler</a>
-        <a asp-controller="Admin" asp-action="Index" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> Başvurular</a>
+        <a asp-controller="Admin" asp-action="Index" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> @(ViewBag.ManualRegistration == true ? "Belge arşivi" : "Başvurular")</a>
         <a asp-controller="Admin" asp-action="Units" class="@(controller=="Admin"&&action=="Units"?"active":null)"><i class="bi bi-building" aria-hidden="true"></i> Çalışma birimleri</a>
         <a asp-controller="Program" asp-action="Index" asp-route-view="management" data-workspace-view="management" class="@(dashboard&&current=="management"?"active":null)"><i class="bi bi-sliders" aria-hidden="true"></i> Program yönetimi</a>
     }

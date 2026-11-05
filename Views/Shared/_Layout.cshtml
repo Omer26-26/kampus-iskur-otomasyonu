@@ -31,6 +31,7 @@
     @if (ViewContext.RouteData.Values["controller"]?.ToString() == "Program") { <link rel="stylesheet" href="~/css/program.css" asp-append-version="true" /> }
     @if (programPage || signedIn) { <link rel="stylesheet" href="~/css/program-workspace.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/program-product.css" asp-append-version="true" /> }
+    @if (programPage) { <link rel="stylesheet" href="~/css/institutional-workspace.css" asp-append-version="true" /> }
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light @(workspacePage ? "su-workspace-page" : "") @(programPage || signedIn ? "program-workspace" : "")">
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>

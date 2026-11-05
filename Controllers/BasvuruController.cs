@@ -164,12 +164,15 @@ namespace IskurOtomasyonu.Controllers
             if (string.IsNullOrWhiteSpace(trackingCode))
                 return RedirectToAction("Index");
 
-            var apps = await _supabaseService.GetAllApplicationsAsync();
-            var app = apps.Find(a => string.Equals(a.TrackingCode, trackingCode, StringComparison.OrdinalIgnoreCase));
+            var member = await CurrentMemberAsync();
+            if (member == null) return RedirectToAction("Index");
+            var app = await _supabaseService.GetApplicationByTrackingAsync(member.TcNo, trackingCode);
+            if (app == null || app.StudentNo != member.StudentNo || app.Faculty != member.Faculty)
+                return RedirectToAction("Index");
 
-            ViewBag.TrackingCode = trackingCode;
-            ViewBag.StudentName = app != null ? $"{app.FirstName} {app.LastName}" : "Öğrenci";
-            ViewBag.ApplicationType = app?.ApplicationType;
+            ViewBag.TrackingCode = app.TrackingCode;
+            ViewBag.StudentName = $"{app.FirstName} {app.LastName}";
+            ViewBag.ApplicationType = app.ApplicationType;
             return View();
         }
 

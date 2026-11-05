@@ -43,7 +43,14 @@ public class OgrenciBelgeleriController(MemberService members, AttendanceService
         if (profile?.ScheduleFile == null || Path.GetFileName(profile.ScheduleFile) != profile.ScheduleFile) return NotFound();
         var path = Path.Combine(env.ContentRootPath, "App_Data", "schedules", profile.ScheduleFile);
         if (!System.IO.File.Exists(path)) return NotFound();
-        var mime = Path.GetExtension(path) == ".pdf" ? "application/pdf" : Path.GetExtension(path) == ".png" ? "image/png" : "image/jpeg";
+        var mime = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".pdf" => "application/pdf",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _ => "application/octet-stream"
+        };
         return File(await System.IO.File.ReadAllBytesAsync(path), mime, profile.ScheduleName ?? "Ders-programi" + Path.GetExtension(path));
     }
 }

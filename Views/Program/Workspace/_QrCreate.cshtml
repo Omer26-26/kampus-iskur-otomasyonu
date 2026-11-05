@@ -4,8 +4,23 @@
 @if(manager){
     var hours=Model.EffectiveQrSchedule;
     <section class="card p-3 mb-3" aria-labelledby="daily-qr-heading">
-        <h2 id="daily-qr-heading" class="h5">Giriş ve çıkış saatleri</h2>
-        <p>Öğrenciler, hesaplarındaki QR okut alanından yoklamalarını tamamlar. Giriş ve çıkış için geçerli saatleri aşağıdaki ayarlardan belirleyebilirsiniz.</p>
+        <h2 id="daily-qr-heading" class="h5">Dinamik giriş ve çıkış QR kodu</h2>
+        <p>QR yalnız belirlenen saat aralığında geçerlidir ve 30 saniyede yenilenir. Öğrenciler kendi hesaplarıyla giriş yaptıktan sonra ekrandaki güncel kodu okutur.</p>
+        <form asp-action="StartDailyQr" method="post">
+            <label>Bugün giriş saati<input name="entryTime" type="time" value="@hours.EntryTime.ToString("HH:mm")" required/></label>
+            <label>Bugün çıkış saati<input name="exitTime" type="time" value="@hours.ExitTime.ToString("HH:mm")" required/></label>
+            <button class="btn btn-primary">Dinamik QR ekranını aç</button>
+        </form>
+        <details><summary>Başka gün veya özel saat aralığı</summary>
+            <form asp-action="CreateAttendanceWindows" method="post">
+                <label>Giriş başlangıcı<input name="entryStart" type="datetime-local" required/></label>
+                <label>Giriş bitişi<input name="entryEnd" type="datetime-local" required/></label>
+                <label>Çıkış başlangıcı<input name="exitStart" type="datetime-local" required/></label>
+                <label>Çıkış bitişi<input name="exitEnd" type="datetime-local" required/></label>
+                <button class="btn btn-outline-primary">QR oturumunu oluştur</button>
+            </form>
+            <p class="product-help">Tüm saatler Türkiye saatidir. Aralıklar aynı günde ve birbirini izleyen sırada olmalıdır.</p>
+        </details>
         <p class="product-help mt-3">Bugün: @Model.QrToday.ToString("dd.MM.yyyy") · Giriş @hours.EntryTime.ToString("HH:mm"), çıkış @hours.ExitTime.ToString("HH:mm") · Her saatten itibaren @hours.WindowMinutes dakika. Saat değişiklikleri için aşağıdaki ayarları kullanınız.</p>
     </section>
     <partial name="Workspace/_QrScheduleSettings" model="Model"/>

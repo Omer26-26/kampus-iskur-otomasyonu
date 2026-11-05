@@ -2,6 +2,8 @@ namespace IskurOtomasyonu.Models;
 
 public class RegistrationViewModel
 {
+    public bool ManualMode { get; set; }
+    public ManualRegistrationReview? ManualReview { get; set; }
     public bool HasParticipation { get; set; }
     public List<DocumentReview> Reviews { get; set; } = new();
     public EnrollmentOverride? Override { get; set; }
@@ -14,6 +16,8 @@ public class RegistrationViewModel
     public string State { get; set; } = "BASLAMADI";
     public string StateLabel => State switch
     {
+        "MANUEL_BEKLIYOR" => "Manuel kontrol onayı bekleniyor",
+        "MANUEL_TAMAMLANDI" => "Manuel kontrol tamamlandı",
         "BELGESIZ_BASLADI" => "Yetkili kararıyla belge beklemeden başlatıldı",
         "BASLAMADI" => "Kayıt başlatılmadı",
         "EKSIK" => "Evraklar eksik · Kayıt tamamlanmadı",

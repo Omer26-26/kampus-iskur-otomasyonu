@@ -1,0 +1,40 @@
+/* Aligned editorial grid: navy institutional identity, restrained gold accents. */
+.program-product { --product-line:#dbe2e9; --product-ink:#18334f; --product-muted:#53677c; }
+.program-product .program-heading { border-bottom:1px solid #ccd6e0; padding:12px 0 24px; }
+.program-product .program-eyebrow { color:#52677b; letter-spacing:.12em; }
+.program-product .program-role { border-left:3px solid #ad893c; border-radius:0; padding-left:18px; }
+.program-product .program-metrics { gap:0; border:1px solid var(--product-line); border-radius:8px; overflow:hidden; background:white; box-shadow:0 4px 16px #18334f06; }
+.program-product .program-metrics article { border:0; border-right:1px solid var(--product-line); border-radius:0; box-shadow:none; background:transparent; padding:22px; }
+.program-product .program-metrics article:last-child { border-right:0; }
+.program-product .program-metrics article:first-child { background:#18334f; color:white; }
+.program-product .program-metrics article:first-child :is(span,strong,small) { color:inherit!important; }
+.program-product .program-metrics strong { font-variant-numeric:tabular-nums; }
+.overview-grid { grid-template-columns:minmax(0,7fr) minmax(280px,5fr); align-items:stretch; }
+.program-product .product-panel { border-radius:8px; box-shadow:0 4px 18px #18334f07; }
+.overview-grid .product-panel { margin-bottom:0; }
+.overview-primary { border-top:3px solid #ad893c; }
+.overview-grid .product-panel-heading h2 { font-size:1.15rem; }
+.program-product .product-list li { padding:19px 0; }
+.program-product .product-timeline { border-left:1px solid #dbe2e9; padding-left:22px; margin-left:4px; }
+.program-product .product-timeline li { position:relative; overflow-wrap:anywhere; }
+.program-product .product-timeline li::before { content:""; width:7px; height:7px; background:#ad893c; border:2px solid white; box-shadow:0 0 0 1px #ad893c; border-radius:50%; position:absolute; left:-26px; top:7px; }
+.workspace-shortcuts { margin-top:22px; }
+.workspace-shortcut-grid { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 24px; }
+.workspace-shortcut-grid li { min-width:0; }
+.workspace-shortcut-grid a { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; padding:14px 0; border-bottom:1px solid var(--product-line); color:var(--product-ink); font-size:.85rem; font-weight:600; text-decoration:none; }
+.workspace-shortcut-grid a>span:last-child { color:#897032; }
+.leave-balance-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:#f5f7f9; border:1px solid var(--product-line); border-radius:6px; margin:20px 0 10px; }
+.leave-balance-strip>div { padding:18px; border-right:1px solid var(--product-line); }
+.leave-balance-strip>div:last-child { border-right:0; background:#eaf0f5; }
+.leave-balance-strip span { display:block; font-size:.78rem; color:var(--product-muted); }
+.leave-balance-strip strong { display:block; margin-top:8px; font-size:1.6rem; font-variant-numeric:tabular-nums; }
+.leave-balance-strip small { font-size:.75rem; font-weight:400; }
+.program-product :is(.btn,.product-status,.workspace-shortcut-grid a) { transition:background-color 160ms ease,box-shadow 160ms ease,transform 160ms ease; }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .program-product :is(.btn,.product-status):hover { transform:translateY(-1px); box-shadow:0 3px 8px #18334f12; }
+  .workspace-shortcut-grid a:hover { background:#f5f7f9; transform:translateX(2px); }
+}
+@media(max-width:1050px) { .overview-grid { grid-template-columns:1fr; } .workspace-shortcut-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:767px) { .program-product .program-metrics article { padding:18px 14px; border-bottom:1px solid var(--product-line); } .program-product .program-metrics article:nth-child(2) { border-right:0; } .leave-balance-strip { grid-template-columns:repeat(2,minmax(0,1fr)); } .leave-balance-strip>div { border-bottom:1px solid var(--product-line); } .workspace-shortcut-grid { grid-template-columns:1fr; } .program-product .program-role { min-width:0; } }
+@media(prefers-reduced-motion:reduce) { .program-product :is(.btn,.product-status,.workspace-shortcut-grid a) { transition:none; transform:none; } }
+@media print { .program-product .product-panel,.program-product .program-metrics { box-shadow:none; } .workspace-shortcuts { display:none; } .program-product .program-metrics article:first-child { background:white; color:#18334f; } }

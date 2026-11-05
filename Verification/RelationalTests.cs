@@ -53,13 +53,14 @@ public static class RelationalTests
         await using var accounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
         var account=new SqlStudentEntity{Id=Guid.NewGuid(),StudentNo=member.StudentNo,TcNo=member.TcNo,StudentEmail=member.Email,FirstName=member.FirstName,LastName=member.LastName,Faculty=member.Faculty,Department=member.Department,Phone=member.Phone,Password=StudentPassword.Hash("Synthetic-Relational-Only!")};
         accounts.Students.Add(account);await accounts.SaveChangesAsync();
+        Guid programStudentId;
         await using(var program=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options)){
-            var identity=new ProgramIdentityService(program);var id=await identity.EnsureAsync(account);Check(id==await identity.EnsureAsync(account),"Hesap-profili bağlantısı tekrarlanabilir");
-            Check(!await program.Participations.AnyAsync(),"Hesap açmak sahte katılım tarihi üretmez");
-            Check((await program.AccountLinks.SingleAsync()).MemberId==member.Id,"Mevcut üye yeniden oluşturulmaz");
+            var identity=new ProgramIdentityService(program);var id=await identity.EnsureAsync(account);programStudentId=id;Check(id==await identity.EnsureAsync(account),"Hesap-profili bağlantısı tekrarlanabilir");
+            Check(!await program.Participations.AnyAsync(p=>p.StudentId==id),"Hesap açmak sahte katılım tarihi üretmez");
+            Check((await program.AccountLinks.SingleAsync(l=>l.AccountId==account.Id)).MemberId==member.Id,"Mevcut üye yeniden oluşturulmaz");
         }
         await using(var db=factory.CreateDbContext()){
-            Check(await db.AccountLinks.CountAsync()==1,"Hesap/program/üye arasında tek ilişki var");
+            Check(await db.AccountLinks.CountAsync(l=>l.AccountId==account.Id)==1,"Hesap/program/üye arasında tek ilişki var");
             db.AccountLinks.Add(new(){AccountId=Guid.NewGuid(),ProgramStudentId=Guid.NewGuid(),MemberId=member.Id});
             try{await db.SaveChangesAsync();Check(false,"Yetim hesap reddi");}catch(DbUpdateException){Check(true,"Yabancı anahtar yetim hesap bağlantısını reddeder");}
         }
@@ -69,13 +70,13 @@ public static class RelationalTests
         Check(await memberStore.SaveAsync(edited,"Başka fakülte")!=null,"Üye güncellemesi fakülte kapsamı dışında reddedilir");
         Check(await memberStore.SaveAsync(edited,member.Faculty)==null,"Üye güncellemesi SQL'e kaydedilir");
         await using(var currentProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options))
-            Check((await currentProgram.Students.SingleAsync()).Name=="Güncel ad "+member.LastName,"Üye değişikliği bağlı program profiline yansır");
+            Check((await currentProgram.Students.SingleAsync(s=>s.Id==programStudentId)).Name=="Güncel ad "+member.LastName,"Üye değişikliği bağlı program profiline yansır");
         await using(var currentAccounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options))
-            Check((await currentAccounts.Students.SingleAsync()).Phone==edited.Phone,"Üye değişikliği bağlı giriş hesabına yansır");
+            Check((await currentAccounts.Students.SingleAsync(s=>s.Id==account.Id)).Phone==edited.Phone,"Üye değişikliği bağlı giriş hesabına yansır");
         Check(Sheet(source)==Sheet(await store.ReadAsync()),"Güncel profil değişikliği geçmiş Excel raporunu değiştirmez");
         Check(await memberStore.CloseAsync(member.Id,member.Faculty,"Sentetik kapanış"),"SQL üye kapanışı kaydedilir");
         await using(var currentProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options))
-            Check(!(await currentProgram.Students.SingleAsync()).Active,"Üye kapanışı bağlı program profilini pasifleştirir");
+            Check(!(await currentProgram.Students.SingleAsync(s=>s.Id==programStudentId)).Active,"Üye kapanışı bağlı program profilini pasifleştirir");
         Console.WriteLine($"RESULT: {count} relational checks passed.");
     }
 }

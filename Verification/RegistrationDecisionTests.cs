@@ -15,15 +15,26 @@ static class RegistrationDecisionTests
     public static async Task Run(string connection)
     {
         var catalog=new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connection).InitialCatalog;
-        if(catalog!="IskurVerification_RegistrationDecisions")throw new Exception("Yalnız özel sentetik test veritabanı.");
-        var count=0;void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);count++;}
+        if(!System.Text.RegularExpressions.Regex.IsMatch(catalog,@"\AIskurVerification_RegistrationDecisions_\d{8}_\d{6}_[a-f0-9]{8}\z"))
+            throw new Exception("Yalnız yeni tarihli ve rastgele ekli sentetik kayıt kararları veritabanı.");
+        // Refuse every existing database before schema or migration code can run.
+        var masterBuilder=new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connection){InitialCatalog="master"};
+        await using(var master=new Microsoft.Data.SqlClient.SqlConnection(masterBuilder.ConnectionString)){
+            await master.OpenAsync();
+            await using var exists=master.CreateCommand();exists.CommandText="SELECT DB_ID(@catalog)";exists.Parameters.AddWithValue("@catalog",catalog);
+            if(await exists.ExecuteScalarAsync() is not DBNull)throw new InvalidOperationException("Mevcut veritabanı değiştirilemez; yeni bir fixture adı seçiniz.");
+            await using var create=master.CreateCommand();create.CommandText=$"CREATE DATABASE [{catalog}]";await create.ExecuteNonQueryAsync();
+        }
+        Console.WriteLine("Created fresh synthetic database: "+catalog);
+        var evidence=new List<string>();
+        var count=0;void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);evidence.Add(name);count++;}
         await using var accounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
         foreach(var batch in System.Text.RegularExpressions.Regex.Split(await File.ReadAllTextAsync("Data/local-application-schema.sql"),@"(?im)^GO\s*$"))if(!string.IsNullOrWhiteSpace(batch))await accounts.Database.ExecuteSqlRawAsync(batch);
         await accounts.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync("Data/local-staff-schema.sql"));
         await using var db=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection,s=>s.MigrationsHistoryTable("ProgramMigrationHistory")).Options);
         await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database).MigrateAsync("20261023173037_RegistrationDecisions");
         await using var legacy=new LegacyDbContext(new DbContextOptionsBuilder<LegacyDbContext>().UseSqlServer(connection,s=>s.MigrationsHistoryTable("LegacyMigrationHistory")).Options);await legacy.Database.MigrateAsync();await db.Database.MigrateAsync();
-        var root=Directory.GetCurrentDirectory();var store=new SqlApplicationStore(accounts,new StoreEnvironment(root));
+        var root=Path.GetFullPath(Path.Combine("outputs/test-run-20261031",catalog));Directory.CreateDirectory(root);var store=new SqlApplicationStore(accounts,new StoreEnvironment(root));
         var members=new MemberService(new DecisionLegacyFactory(connection));var registration=new RegistrationService(members,store,db);
         var faculty="Teknoloji Fakültesi";
         SqlStaffEntity Staff(string username,string role,string title,string school){var value=new SqlStaffEntity{Id=Guid.NewGuid(),Username=username+"@selcuk.edu.tr",FullName=username,Role=role,Title=title,Faculty=school,Department="Test Bölümü",IsActive=true};var salt=System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);value.PasswordSalt=Convert.ToBase64String(salt);value.PasswordHash=Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("abcdef",salt,100_000,System.Security.Cryptography.HashAlgorithmName.SHA256,32));accounts.Staff.Add(value);return value;}
@@ -65,7 +76,8 @@ static class RegistrationDecisionTests
         Check((await store.GetApplicationDocumentsAsync(app.Id)).Count==9,"Eski retli dosya silinmeden yeni sürüm eklenir");
         var again=await registration.ForMemberAsync(seeds[3].Member);Check(again.State=="INCELEME"&&again.Reviews.Single().Reason.Contains("okunaksız"),"Yeni bağlantı akışında ret gerekçesi ve inceleme durumu görüntülenir");
         await using(var reopened=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options)){Check(await reopened.DocumentReviews.CountAsync()==1&&await reopened.EnrollmentOverrides.CountAsync()==3,"Kayıtlar yeni DbContext ile SQL'den okunur");}
-        await File.WriteAllTextAsync("Verification/registration-decision-fixtures.json",JsonSerializer.Serialize(new{PendingMember=seeds[4].Member.Id,ApplicationId=app.Id,DocumentId=docs[1].Id,StudentNo=seeds[3].Account.StudentNo,BypassStudent=seeds[0].Account.StudentNo}));
+        await File.WriteAllTextAsync(Path.Combine(root,"registration-decision-fixtures.json"),JsonSerializer.Serialize(new{PendingMember=seeds[4].Member.Id,ApplicationId=app.Id,DocumentId=docs[1].Id,StudentNo=seeds[3].Account.StudentNo,BypassStudent=seeds[0].Account.StudentNo}));
+        await RegistrationDecisionCaseReport.Write(catalog,evidence);
         Console.WriteLine($"RESULT: {count} kayıt/belge SQL kontrolü başarılı.");
     }
 }

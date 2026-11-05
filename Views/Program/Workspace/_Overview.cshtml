@@ -5,25 +5,29 @@
     var pendingLeaves=Model.Leaves.Count(l=>l.State=="Bekliyor");
     var waitingTasks=Model.Tasks.Count(t=>!t.Completed);
     var missingAdvisor=Model.Students.Count(p=>p.AdvisorId==null);
+    var leaveRisk=Model.Students.Count(p=>Model.Leaves.Where(l=>l.ParticipationId==p.Id&&l.Type=="İzin"&&(l.State=="Bekliyor"||l.State=="Onaylandı")).Sum(l=>l.Days)>Model.Policy.LeaveDays);
     var events=new List<(DateTime At,string Title,string Detail)>();
     events.AddRange(Model.Plans.Select(p=>(p.ChangedAt,"Aylık plan · "+p.State,$"{p.Year}-{p.Month:00}")));
     events.AddRange(Model.Leaves.Select(l=>(l.AppliedAt,"İzin talebi · "+l.State,$"{l.Start:dd.MM.yyyy} – {l.End:dd.MM.yyyy}")));
     events.AddRange(Model.Assignments.Select(a=>(a.From,"Danışman ataması",a.Until==null?"Güncel atama":"Geçmiş atama")));
     events.AddRange(Model.Tasks.Select(t=>(t.AssignedAt,"Görev atandı",t.Description)));
 }
-<div class="product-grid">
-    <section class="product-panel">
+<div class="product-grid overview-grid">
+    <section class="product-panel overview-primary">
         <div class="product-panel-heading"><h2>İşlem takibi</h2><p>Yetki alanınızdaki güncel kayıtlar ve bekleyen işler.</p></div>
+        @if(leaveRisk>0 && ProgramWorkspace.Allows(Model.Role,"leave")){
+            <div class="alert alert-warning" role="status"><strong>@leaveRisk katılımda izin sınırı aşımı veya aşım riski</strong><p>İzin kayıtları yetkili incelemesi gerektiriyor. Otomatik ilişik kesme uygulanmaz.</p><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave">İzin kayıtlarını incele →</a></div>
+        }
         <ul class="product-list">
             <li><div><strong>Aylık çalışma planları</strong><small>@Model.Plans.Count plan · Seçili ay</small></div><a asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month" data-workspace-view="plan" class="product-status @(pendingPlans>0?"is-pending":"")">@pendingPlans bekleyen →</a></li>
-            <li><div><strong>İzin talepleri</strong><small>@Model.Leaves.Count talep · Görüntülenen katılımlar</small></div><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave" class="product-status @(pendingLeaves>0?"is-pending":"")">@pendingLeaves bekleyen →</a></li>
+            @if(ProgramWorkspace.Allows(Model.Role,"leave")){<li><div><strong>İzin talepleri</strong><small>@Model.Leaves.Count talep · Görüntülenen katılımlar</small></div><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave" class="product-status @(pendingLeaves>0?"is-pending":"")">@pendingLeaves bekleyen →</a></li>}
             <li><div><strong>Görev ve değerlendirmeler</strong><small>@Model.Tasks.Count görev · Görüntülenen katılımlar</small></div><a asp-action="Index" asp-route-view="tasks" data-workspace-view="tasks" class="product-status">@waitingTasks açık görev →</a></li>
             @if(Model.Role is "SUPER" or "FACULTY"){<li><div><strong>Katılım başlangıcı bekleyenler</strong><small>Hesap açılışı katılım başlangıcı sayılmaz.</small></div><a asp-action="Index" asp-route-view="registration" data-workspace-view="registration" class="product-status">@Model.AwaitingParticipation.Count öğrenci →</a></li>}
             @if(Model.Role=="HEAD"){<li><div><strong>Danışman atamaları</strong><small>Bölüm kapsamındaki katılımlar</small></div><a asp-action="Index" asp-route-view="assignment" data-workspace-view="assignment" class="product-status">@missingAdvisor atama bekliyor →</a></li>}
         </ul>
         <div class="product-actions"><a asp-action="Index" asp-route-view="@(Model.Role=="HEAD"?"assignment":"plan")" data-workspace-view="@(Model.Role=="HEAD"?"assignment":"plan")" class="btn btn-primary">@(Model.Role=="HEAD"?"Danışman atamalarını aç":"Çalışma planını aç")</a><a asp-action="Index" asp-route-view="reports" data-workspace-view="reports" class="btn btn-outline-primary">Dönem raporu</a></div>
     </section>
-    <section class="product-panel">
+    <section class="product-panel overview-primary">
         <div class="product-panel-heading"><h2>Son hareketler</h2><p>Görüntülenen katılımların kayıt geçmişi.</p></div>
         @if(!events.Any()){<div class="product-inline-empty"><h3>Henüz bir işlem kaydı yok</h3><p>Plan, atama, izin ve görev hareketleri oluştukça burada görünür.</p></div>}else{
             <ol class="product-timeline">@foreach(var item in events.OrderByDescending(e=>e.At).Take(5)){<li><strong>@item.Title</strong><span>@item.Detail</span><small>@DateTime.SpecifyKind(item.At,DateTimeKind.Utc).AddHours(3).ToString("dd.MM.yyyy HH:mm")</small></li>}</ol>

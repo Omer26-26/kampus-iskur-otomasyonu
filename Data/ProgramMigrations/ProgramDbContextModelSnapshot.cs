@@ -691,6 +691,26 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.ManualRegistrationReview", b =>
+                {
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Period")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MemberId", "Period");
+
+                    b.ToTable("ProgramManualRegistrationReview");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.MemberViewModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1389,6 +1409,27 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.RegistrationPeriod", b =>
+                {
+                    b.Property<string>("Period")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<bool>("Manual")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Period");
+
+                    b.ToTable("ProgramRegistrationPeriod");
+
+                    b.HasData(
+                        new
+                        {
+                            Period = "2026-2027",
+                            Manual = true
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.TaskEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1468,6 +1509,15 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .IsRequired();
 
                     b.Navigation("Campus");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.ManualRegistrationReview", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.MemberViewModel", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.MonthlyPlan", b =>
