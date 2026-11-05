@@ -1250,3 +1250,13 @@ button:disabled,.btn:disabled{cursor:wait;opacity:.65}
 .file-feedback{max-width:100%}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:575px){.su-workspace-page main>.container,.su-workspace-page main>.container-fluid{padding:24px 16px 40px!important}.su-workspace-page main .card-body{padding:20px}.su-page-heading{margin-bottom:24px!important;padding-bottom:20px}.program-panel form.d-flex>.form-control{flex:1 1 auto;min-width:0}.navbar-brand{min-width:0;max-width:calc(100% - 60px)}}
+
+/* On phones the login task starts with the form, without a second hero above it. */
+@media(max-width:575px){
+    .su-ogrposta-dialog{width:calc(100% - 16px);max-width:none;margin:8px auto}
+    .su-ogrposta-content{max-height:calc(100dvh - 16px);overflow-y:auto}
+    .su-ogrposta-left{display:none}
+    .su-ogrposta-right{padding:44px 18px 22px;background:#fff}
+    .su-ogrposta-close{top:8px;right:8px;width:38px;height:38px}
+    .su-role-toggle-btn{min-height:44px;padding:8px 6px}
+}

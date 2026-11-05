@@ -106,7 +106,7 @@
         <button type="button" data-calendar-week-step="1" aria-label="Sonraki hafta"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
     </div>
     <div class="read-calendar-scroll-controls" hidden><span>Yedi günü görmek için takvimi kaydırın</span><div><button type="button" data-calendar-scroll="-1" aria-label="Takvimde sola kaydır"><i class="bi bi-chevron-left" aria-hidden="true"></i></button><button type="button" data-calendar-scroll="1" aria-label="Takvimde sağa kaydır"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div></div>
-    <div class="read-calendar-scroll" tabindex="0" aria-label="Yatay kaydırılabilir aylık takvim">
+    <div class="read-calendar-scroll" tabindex="0" aria-label="Aylık takvim; gün seçerek ayrıntıları açın">
         <div class="read-calendar-grid">
             <div class="read-calendar-weekdays">
                 @foreach (var name in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" })
@@ -124,13 +124,13 @@
                         if (!inMonth)
                         {
                             <a class="read-calendar-day read-calendar-day-outside" href="@CalendarLink(date, true)" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy", culture) ayına git">
-                                <span class="read-calendar-date">@date.Day</span>
+                                <span class="read-calendar-date" data-weekday="@date.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture)">@date.Day</span>
                             </a>
                         }
                         else
                         {
                             <button type="button" class="read-calendar-day @(date == today ? "read-calendar-day-today" : "")" data-calendar-date="@date.ToString("yyyy-MM-dd")" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy dddd", culture), @dayEvents.Count etkinlik, ayrıntıları aç">
-                                <span class="read-calendar-date">@date.Day</span>
+                                <span class="read-calendar-date" data-weekday="@date.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture)">@date.Day</span>
                                 <span class="read-calendar-events">
                                     @foreach (var item in dayEvents.Take(3))
                                     {

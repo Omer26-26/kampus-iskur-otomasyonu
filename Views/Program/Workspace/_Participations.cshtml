@@ -16,6 +16,9 @@ var warning="";var leaves=Model.Leaves.Where(l=>l.ParticipationId==p.Id).ToList(
 @if(!Model.Plans.Any(x=>x.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-calendar3" aria-hidden="true"></i><h3>Bu ay için plan henüz oluşturulmadı</h3><p>@(Model.Role=="STUDENT"||manager?"Uygun günleri takvimden seçerek çalışma planını oluşturabilirsiniz.":"Öğrencinin veya fakülte yetkilisinin oluşturduğu çalışma planı burada görüntülenir.")</p></div>}
 @foreach(var plan in Model.Plans.Where(x=>x.ParticipationId==p.Id)){
 <h3 class="h5 mt-3">Aylık plan: @plan.State</h3><p>Değişiklik: @plan.ChangedAt.ToLocalTime() · Açıklama: @plan.Explanation · Planlanan saat: @plan.Days.Sum(d=>d.Hours)</p>
+@if(plan.State=="Onaylandı"){
+<div class="d-flex flex-wrap gap-2 mb-3" aria-label="Onaylı plan çıktıları"><a asp-action="PrintDocument" asp-route-id="@p.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="plan" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">Çalışma planını yazdır</a><a asp-action="PrintDocument" asp-route-id="@p.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="timesheet" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Puantajı yazdır</a></div>
+}
 <ul>@foreach(var d in plan.Days.OrderBy(d=>d.Date)){<li>@d.Date · @(d.StartTime.HasValue && d.EndTime.HasValue ? $"{d.StartTime:HH\\:mm}–{d.EndTime:HH\\:mm}" : "Saat girilmemiş") · @d.Hours saat · @(d.HasClass?"Ders beyanı var":"Boş gün")</li>}</ul>
 @if(manager&&plan.State=="Bekliyor"){<form asp-action="ApprovePlan" method="post"><input name="id" type="hidden" value="@plan.Id"/><input name="note" maxlength="2000" aria-label="Değerlendirme notu"/><button name="approve" value="true" class="btn btn-success">Onayla</button><button name="approve" value="false" class="btn btn-danger">Reddet</button></form>}}
 @if(Model.Role=="STUDENT"||manager){

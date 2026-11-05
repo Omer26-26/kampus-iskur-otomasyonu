@@ -39,18 +39,20 @@
         <partial name="Workspace/_QrCreate" model="Model"/>
         <partial name="Workspace/_CampusLocations" model="Model"/>
         @if(Model.Role=="STUDENT"){
-            <section class="product-panel">
-                <div class="product-panel-heading"><h2>Dinamik QR ile devam doğrulama</h2><p>Yetkilinin ekranındaki kod 30 saniyede yenilenir. Giriş ve çıkış saatlerinde güncel kodu okutunuz.</p></div>
+            <section class="product-panel qr-scan-panel">
+                <div class="product-panel-heading"><h2>QR ile devam doğrula</h2><p>Yetkilinin ekranındaki güncel kodu telefonunuzla okutun.</p></div>
                 <form asp-action="Scan" method="post" data-dynamic-qr data-location-required="true">
-                    <label>Devam doğrulama kodu<input id="scan-token" name="token" data-qr-payload required maxlength="200" autocomplete="off" class="form-control"/></label>
-                    <button type="button" class="btn btn-outline-primary" data-qr-start>Kamerayla QR okut</button>
+                    <button type="button" class="btn btn-primary qr-scan-primary" data-qr-start><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Kamerayı aç ve QR okut</button>
                     <button type="button" class="btn btn-outline-secondary" data-qr-stop hidden>Kamerayı kapat</button>
-                    <button type="submit" class="btn btn-primary">Devamı doğrula</button>
                     <div data-qr-camera hidden><video data-qr-video playsinline muted aria-label="Dinamik QR okuyucu" style="width:100%;max-width:480px"></video></div>
                     <p data-qr-camera-status role="status" aria-live="polite"></p>
                     <p data-location-status role="status" aria-live="polite"></p>
+                    <details class="qr-manual" data-qr-manual><summary>Kodu telefon kamerasıyla açtım</summary>
+                        <label>Devam doğrulama kodu<input id="scan-token" name="token" data-qr-payload required maxlength="200" autocomplete="off" class="form-control"/></label>
+                        <button type="submit" class="btn btn-outline-primary">Konumla doğrula</button>
+                    </details>
                 </form>
-                <p class="product-help">Telefon kamerasıyla açılan bağlantı kodu bu alana taşır. Onaylı çalışma planınız ve geçerli konum doğrulaması gerekir. Süresi dolan kod için yetkilinin ekranındaki yeni kodu okutunuz.</p>
+                <p class="product-help">Konum izni ve bugün için onaylı çalışma planı gerekir. Kodun süresi dolarsa yeni kodu okutun.</p>
             </section>
         }
         <partial name="Workspace/_AttendanceAudit" model="Model"/>

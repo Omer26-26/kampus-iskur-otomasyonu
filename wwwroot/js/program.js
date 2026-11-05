@@ -38,6 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
             link.classList.toggle('active', active);
             if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
         });
+        const mobileBar = document.querySelector('.program-mobile-nav');
+        const more = mobileBar?.querySelector('[data-mobile-menu-open]');
+        more?.classList.toggle('active', !mobileBar.querySelector(`[data-workspace-view="${name}"]`));
     }
     function activateNavigation(name, scroll = false) {
         if (!Object.hasOwn(viewNames, name) || (definitions && !Object.hasOwn(definitions, name))) name = 'overview';
@@ -159,6 +162,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const token=query.get('token');
     if(token && document.getElementById('scan-token')) {
         document.getElementById('scan-token').value=token;
+        const manual = root.querySelector('[data-qr-manual]');
+        if (manual) manual.open = true;
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('token');
         history.replaceState(history.state, '', cleanUrl);

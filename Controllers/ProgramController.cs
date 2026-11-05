@@ -468,7 +468,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         using var generator = new QRCoder.QRCodeGenerator();
         using var data = generator.CreateQrCode(url,QRCoder.QRCodeGenerator.ECCLevel.Q);
         using var qr = new QRCoder.SvgQRCode(data);
-        return Json(new { token, svg = qr.GetGraphic(6), expires = Math.Min(w.End.ToUnixTimeSeconds(), (now.ToUnixTimeSeconds()/30+1)*30) });
+        return Json(new { token, url, svg = qr.GetGraphic(6), expires = Math.Min(w.End.ToUnixTimeSeconds(), (now.ToUnixTimeSeconds()/30+1)*30) });
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Scan(string token, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy = null, long? capturedAt = null)
@@ -642,6 +642,73 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (await db.Days.AnyAsync(d => d.Date == date)) return Conflict("Bu tarihte plan var; önce yetkili plan düzeltmesi gerekir.");
         var h = await db.Holidays.FindAsync(date); if (h == null) db.Holidays.Add(new() { Date = date, Name = name }); else h.Name = name;
         Audit("Tatil tanımı",date); await db.SaveChangesAsync(); return Done("Tatil kaydedildi.");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PrintDocument(Guid id, int year, int month, string kind)
+    {
+        if (kind is not ("plan" or "timesheet") || year is < 2000 or > 2100 || month is < 1 or > 12)
+            return BadRequest("Çıktı türü veya dönem geçersiz.");
+
+        var participation = await Scoped.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id);
+        if (participation == null) return StatusCode(403);
+
+        var plan = await db.Plans.AsNoTracking().Include(p => p.Days).Include(p => p.Exclusions)
+            .SingleOrDefaultAsync(p => p.ParticipationId == id && p.Year == year && p.Month == month);
+        if (plan == null) return NotFound("Seçilen dönemde çalışma planı bulunamadı.");
+        if (plan.State != "Onaylandı") return Conflict("Yalnız onaylı çalışma planı yazdırılabilir.");
+
+        var dayIds = plan.Days.Select(day => day.Id).ToArray();
+        var attendance = await db.Attendance.AsNoTracking()
+            .Where(row => dayIds.Contains(row.PlannedDayId))
+            .ToDictionaryAsync(row => row.PlannedDayId);
+        var approvedLeaves = await db.Leaves.AsNoTracking()
+            .Where(leave => leave.ParticipationId == id && leave.State == "Onaylandı")
+            .ToListAsync();
+        string Snapshot(string key, string fallback)
+        {
+            try
+            {
+                using var data = JsonDocument.Parse(plan.ProfileSnapshot);
+                return data.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+                    ? value.GetString()! : fallback;
+            }
+            catch (JsonException) { return fallback; }
+        }
+        var advisorKey = Snapshot("AdvisorId", participation.AdvisorId?.ToString() ?? "");
+        var advisorId = Guid.TryParse(advisorKey, out var parsedAdvisor) ? parsedAdvisor : Guid.Empty;
+        var advisorName = advisorId != Guid.Empty
+            ? await accounts.Staff.AsNoTracking().Where(staff => staff.Id == advisorId).Select(staff => staff.FullName).SingleOrDefaultAsync() ?? "Atanmadı"
+            : "Atanmadı";
+        var approvedByName = plan.ApprovedBy is { } approverId
+            ? await accounts.Staff.AsNoTracking().Where(staff => staff.Id == approverId).Select(staff => staff.FullName).SingleOrDefaultAsync() ?? "Yetkili personel"
+            : "Yetkili personel";
+        var now = clock.GetUtcNow();
+        var today = ProgramRules.Today(now);
+        var lines = plan.Days.OrderBy(day => day.Date).Select(day =>
+        {
+            attendance.TryGetValue(day.Id, out var row);
+            var onLeave = approvedLeaves.Any(leave => leave.Start <= day.Date && leave.End >= day.Date);
+            var status = onLeave ? "Onaylı izin"
+                : row?.State == "Open" ? "Çıkış bekleniyor"
+                : row?.Hours > 0 ? "Var"
+                : row?.State == "Corrected" ? "Yok (düzeltme)"
+                : day.Date < today ? "Devam kaydı yok" : "Planlandı";
+            return new ProgramPrintDay(day.Date, day.StartTime, day.EndTime, day.Hours,
+                row is { State: not "Open" } ? row.Hours : 0, day.Slot, day.HasClass, status,
+                row?.WindowId == null ? null : row.At, row?.CheckoutAt);
+        }).ToList();
+
+        Audit("Belge çıktısı", plan.Id, $"{kind}; {year}/{month}");
+        await db.SaveChangesAsync();
+        return View(new ProgramPrintPage
+        {
+            Kind = kind, Participation = participation, Plan = plan, AdvisorName = advisorName, ApprovedByName = approvedByName,
+            StudentName = Snapshot("Name", participation.Student.Name),
+            Department = Snapshot("Department", participation.Student.Department),
+            Unit = Snapshot("Unit", participation.Unit),
+            GeneratedAt = now, Days = lines
+        });
     }
 
     [HttpGet]

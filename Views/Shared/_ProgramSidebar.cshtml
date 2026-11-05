@@ -10,8 +10,11 @@
     current=action=="Report"?"reports":ProgramWorkspace.Normalize(current);
     var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day" or "token")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
 }
-<aside class="program-sidebar" aria-label="Program menüsü">
+<button class="program-mobile-backdrop" type="button" data-mobile-menu-close aria-label="Menüyü kapat" hidden></button>
+<aside class="program-sidebar" id="program-sidebar" aria-label="Program menüsü" aria-hidden="false">
+    <div class="program-mobile-menu-header"><strong>Menü</strong><button type="button" data-mobile-menu-close aria-label="Menüyü kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
     <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
+    <div class="program-mobile-session"><span><i class="bi bi-person-circle" aria-hidden="true"></i> @(student?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))</span><a asp-controller="@(student?"Iskur":"Login")" asp-action="Logout">Çıkış yap</a></div>
     <span class="sidebar-label">ÇALIŞMA ALANI</span>
     <nav aria-label="Program işlemleri">
     @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("registration","Öğrenci kaydı","person-vcard"),("calendar","Takvimim","calendar-week"),("plan","Çalışma planı","calendar3"),("assignment","Danışman ataması","person-badge"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
@@ -35,4 +38,14 @@
     </nav>
     <div class="sidebar-help"><i class="bi bi-mortarboard" aria-hidden="true"></i><strong>Selçuk Üniversitesi</strong><span>İŞKUR Gençlik Programı</span></div>
 </aside>
+<nav class="program-mobile-nav" aria-label="Hızlı gezinme">
+    @foreach(var item in (student
+        ? new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("plan","Plan","calendar3"),("attendance","QR","qr-code-scan")}
+        : new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")})){
+        if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
+        var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
+        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i><span>@item.Item2</span></a>
+    }
+    <button type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false"><i class="bi bi-grid" aria-hidden="true"></i><span>Tümü</span></button>
+</nav>
 

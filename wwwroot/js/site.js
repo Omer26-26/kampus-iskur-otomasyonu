@@ -212,3 +212,41 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// The mobile workspace uses one short navigation bar and a full, accessible menu.
+document.addEventListener('DOMContentLoaded', () => {
+    const drawer = document.getElementById('program-sidebar');
+    const opener = document.querySelector('[data-mobile-menu-open]');
+    const backdrop = document.querySelector('.program-mobile-backdrop');
+    if (!drawer || !opener || !backdrop) return;
+    const mobile = window.matchMedia('(max-width: 767px)');
+    const closeButton = drawer.querySelector('[data-mobile-menu-close]');
+    function setOpen(open, returnFocus = false) {
+        const active = mobile.matches && open;
+        drawer.classList.toggle('is-open', active);
+        backdrop.hidden = !active;
+        opener.setAttribute('aria-expanded', String(active));
+        drawer.setAttribute('aria-hidden', String(mobile.matches && !active));
+        drawer.inert = mobile.matches && !active;
+        document.body.classList.toggle('program-menu-open', active);
+        if (active) closeButton?.focus();
+        else if (returnFocus && mobile.matches) opener.focus();
+    }
+    opener.addEventListener('click', () => setOpen(true));
+    drawer.querySelectorAll('[data-mobile-menu-close]').forEach(button => button.addEventListener('click', () => setOpen(false, true)));
+    backdrop.addEventListener('click', () => setOpen(false, true));
+    drawer.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && drawer.classList.contains('is-open')) setOpen(false, true);
+        if (event.key !== 'Tab' || !drawer.classList.contains('is-open')) return;
+        const focusable = [...drawer.querySelectorAll('a,button')].filter(element => !element.disabled);
+        if (!focusable.length) return;
+        if (event.shiftKey && document.activeElement === focusable[0]) {
+            event.preventDefault(); focusable.at(-1).focus();
+        } else if (!event.shiftKey && document.activeElement === focusable.at(-1)) {
+            event.preventDefault(); focusable[0].focus();
+        }
+    });
+    mobile.addEventListener('change', () => setOpen(false));
+    setOpen(false);
+});

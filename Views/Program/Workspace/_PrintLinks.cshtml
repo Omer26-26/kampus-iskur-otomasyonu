@@ -1,0 +1,13 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+<section class="product-panel mt-3" aria-label="Yazdırılabilir belgeler">
+    <div class="product-panel-heading"><h2>Yazdırılabilir belgeler</h2><p>Seçili aydaki onaylı çalışma planı ve anlık devam çizelgesini imza alanlarıyla açın.</p></div>
+    @foreach(var plan in Model.Plans.Where(plan => plan.State == "Onaylandı").OrderBy(plan => Model.Students.FirstOrDefault(student => student.Id == plan.ParticipationId)?.Student.Name)){
+        var participant = Model.Students.FirstOrDefault(student => student.Id == plan.ParticipationId);
+        if(participant == null){continue;}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom py-2">
+            <span><strong>@participant.Student.Name</strong> · @participant.Student.StudentNo · @plan.Month.ToString("00")/@plan.Year</span>
+            <span class="d-flex flex-wrap gap-2"><a asp-action="PrintDocument" asp-route-id="@participant.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="plan" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">Plan formu</a><a asp-action="PrintDocument" asp-route-id="@participant.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="timesheet" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Puantaj</a></span>
+        </div>
+    }
+    @if(!Model.Plans.Any(plan => plan.State == "Onaylandı")){<p class="mb-0">Seçili ayda yazdırılabilecek onaylı plan bulunmuyor.</p>}
+</section>
