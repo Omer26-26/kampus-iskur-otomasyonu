@@ -1,9 +1,15 @@
 @model IskurOtomasyonu.Models.IskurPageViewModel
+@inject Microsoft.Extensions.Options.IOptions<IskurOtomasyonu.Models.ProgramPublicInfoOptions> PublicInfo
 @{
     ViewData["Title"] = "Selçuk Üniversitesi & İŞKUR Gençlik Programı";
     var faculties = ViewBag.Faculties as List<string> ?? new List<string>();
     var isStudentLoggedIn = IskurOtomasyonu.Controllers.IskurController.IsStudentLoggedIn(Context.Session);
     var isStaffLoggedIn = IskurOtomasyonu.Controllers.LoginController.IsAdminLoggedIn(Context.Session);
+    var terms = PublicInfo.Value;
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var dailySupport = terms.DailySupportAmount > 0 ? terms.DailySupportAmount.ToString("N0", culture) + " ₺" : "Güncellenecek";
+    var weeklyHours = terms.MaximumWeeklyHours > 0 ? terms.MaximumWeeklyHours.ToString("0.#", culture) + " Saat" : "Güncellenecek";
+    var durationDays = terms.MaximumDurationDays > 0 ? terms.MaximumDurationDays + " Gün" : "Güncellenecek";
 }
 
 <!-- Google Fonts: Plus Jakarta Sans / Montserrat -->
@@ -43,8 +49,9 @@
                     </h1>
 
                     <p class="su-hero-lead mb-4">
-                        Üniversitemiz öğrencilerinin mesleki deneyim ve iş disiplini kazanmasını amaçlayan; günlük <strong>1.375 ₺ harçlık desteği</strong> ve <strong>SGK güvencesi</strong> sağlayan resmi İşgücü Uyum Programı (İUP) kabul ve takip sistemi.
+                        Üniversitemiz öğrencilerinin mesleki deneyim ve iş disiplini kazanmasını amaçlayan; günlük <strong>@dailySupport harçlık desteği</strong> ve <strong>SGK güvencesi</strong> sağlayan İşgücü Uyum Programı (İUP) kabul ve takip sistemi.
                     </p>
+                    @if (terms.IsProvisional) { <p class="small text-white-50">Gösterilen tutar ve süreler taslak bilgilerdir; yetkili duyuruyla netleşir.</p> }
 
                     <div class="d-flex flex-wrap align-items-center gap-3 pt-2">
                         @if (isStudentLoggedIn)
@@ -85,15 +92,15 @@
                         <!-- Program Özet Bilgileri -->
                         <div class="su-hero-panel-stats">
                             <div class="su-hero-panel-stat-row">
-                                <div class="su-hero-stat-num">1.375 ₺</div>
+                                <div class="su-hero-stat-num">@dailySupport</div>
                                 <div class="su-hero-stat-label">Günlük Net Cep Harçlığı</div>
                             </div>
                             <div class="su-hero-panel-stat-row">
-                                <div class="su-hero-stat-num">22,5 Saat</div>
-                                <div class="su-hero-stat-label">Haftalık Azami Süre (En Fazla 3 Gün)</div>
+                                <div class="su-hero-stat-num">@weeklyHours</div>
+                                <div class="su-hero-stat-label">Haftalık Azami Süre (En Fazla @terms.MaximumWeeklyDays Gün)</div>
                             </div>
                             <div class="su-hero-panel-stat-row border-0">
-                                <div class="su-hero-stat-num">140 Gün</div>
+                                <div class="su-hero-stat-num">@durationDays</div>
                                 <div class="su-hero-stat-label">Azami Fiili Yararlanma Süresi</div>
                             </div>
                         </div>
@@ -214,13 +221,13 @@
                         <div class="su-check-row py-3 border-bottom">
                             <div class="row align-items-baseline">
                                 <div class="col-md-4 fw-bold text-dark">Ders Uyumlu Takvim</div>
-                                <div class="col-md-8 text-secondary small">Haftalık en fazla 22,5 saat ve 3 gün uygulanır. Fakülte ders programınızı aksatmayacak esnek çalışma saatleri düzenlenir.</div>
+                                <div class="col-md-8 text-secondary small">Haftalık en fazla @weeklyHours ve @terms.MaximumWeeklyDays gün uygulanır. Fakülte ders programınızı aksatmayacak esnek çalışma saatleri düzenlenir.</div>
                             </div>
                         </div>
                         <div class="su-check-row py-3 border-bottom">
                             <div class="row align-items-baseline">
                                 <div class="col-md-4 fw-bold text-dark">Düzenli Aylık Ödeme</div>
-                                <div class="col-md-8 text-secondary small">Fiilen katılım sağlanan her gün için 1.375 ₺ net harçlık, doğrudan öğrencinin kendi banka IBAN hesabına yatırılır.</div>
+                                <div class="col-md-8 text-secondary small">Fiilen katılım sağlanan her gün için @dailySupport net harçlık, doğrudan öğrencinin kendi banka IBAN hesabına yatırılır.</div>
                             </div>
                         </div>
                         <div class="su-check-row py-3 border-bottom">
@@ -420,7 +427,7 @@
                                     <div class="su-clean-row"><span class="su-clean-num">08</span><div class="su-clean-text"><strong>Girişimcilik Ekosistemi</strong><span>Selçuk Teknokent, kuluçka merkezleri ve proje geliştirme ofisleri.</span></div></div>
                                 </div>
                                 <div class="su-clean-footer">
-                                    <span>Haftalık Azami <strong>22,5 Saat</strong></span>
+                                    <span>Haftalık Azami <strong>@weeklyHours</strong></span>
                                     <span>Ders Programına Uyumlu</span>
                                 </div>
                             </div>
@@ -675,7 +682,7 @@
                             <div class="su-scope-info-icon text-primary"><i class="fa-solid fa-calendar-check"></i></div>
                             <div>
                                 <div class="su-scope-info-title">Ders Programına Tam Uyum</div>
-                                <p class="su-scope-info-desc">Haftalık 22,5 saat azami çalışma süresi, fakültenizdeki örgün ders programınıza göre düzenlenir.</p>
+                                <p class="su-scope-info-desc">Haftalık @weeklyHours azami çalışma süresi, fakültenizdeki örgün ders programınıza göre düzenlenir.</p>
                             </div>
                         </div>
                     </div>
@@ -683,7 +690,7 @@
                         <div class="su-scope-info-item">
                             <div class="su-scope-info-icon text-warning"><i class="fa-solid fa-hand-holding-dollar"></i></div>
                             <div>
-                                <div class="su-scope-info-title">Günlük 1.375 ₺ Net Destek &amp; SGK</div>
+                                <div class="su-scope-info-title">Günlük @dailySupport Net Destek &amp; SGK</div>
                                 <p class="su-scope-info-desc">Çalışılan her gün için harçlık doğrudan banka hesabınıza aktarılır, İSG sigortanız karşılanır.</p>
                             </div>
                         </div>

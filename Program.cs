@@ -41,6 +41,7 @@ builder.Services.AddScoped<ProgramIdentityService>();
 builder.Services.AddScoped<ProgramLegacyBridge>();
 builder.Services.AddScoped<ProgramAccess>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<IskurOtomasyonu.Models.ProgramPublicInfoOptions>(builder.Configuration.GetSection("ProgramPublicInfo"));
 builder.Services.AddRateLimiter(options => {
     options.RejectionStatusCode=429;
     options.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"local",_=>new FixedWindowRateLimiterOptions { PermitLimit=20,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
