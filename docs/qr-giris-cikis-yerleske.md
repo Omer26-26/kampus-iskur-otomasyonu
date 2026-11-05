@@ -1,17 +1,13 @@
-# QR giriş–çıkış ve yerleşke doğrulaması
+# Dinamik QR ile giriş–çıkış ve yerleşke doğrulaması
 
-## Güncel işlem: fakülteye asılan sabit QR
+## Güncel işlem
 
-Öğrenci önce kendi hesabına giriş yapar, Devam takibinde **QR okut** düğmesine basar ve fakültesinin afişini okutur. Aynı QR her gün hem giriş hem çıkış için kullanılır. Sunucu Türkiye saatine göre işlemi seçer; hesap, aktif öğrenci, onaylı plan, izin, saat aralığı ve mevcut yerleşke sınırı kontrollerini uygular. İki okutma tamamlanınca gün var sayılır. Yetkili gerekçeli düzeltme yapabilir.
+Fakülte yetkilisi veya sistem yöneticisi giriş/çıkış saatlerini ve okutma aralığını kaydeder; Devam takibinde **Bugünün QR ekranını aç** düğmesine basar. Ekranda giriş ve çıkış için ayrı kodlar bulunur. Yalnız ilgili saat aralığında görünen imzalı kod 30 saniyede bir yenilenir. Süresi dolan kod sunucuda reddedilir. Geçmiş günler için yeni QR açılamaz.
 
-24 fakültenin her birinin kalıcı QR kimliği vardır. QR bir internet adresi içermez; sistem içindeki kamera okuyucusu içindir. Yetkili ekranında QR afişi, yazdırma veya SVG indirme bulunmaz. Eski afiş adresi yetkiliyi devam takibine yönlendirir; SVG adresi erişimi reddeder. Öğrencinin QR okut alanı korunur. Günlük QR başlatılması ve öğrenciye kod yapıştırılması kaldırılmıştır. Eski dinamik QR uçları HTTP 410 döndürür.
+Öğrenci kendi hesabıyla Devam takibine girer ve ekrandaki kodu telefon kamerasıyla okutur. Telefonun normal QR okuyucusu bağlantıyı açtıysa aynı sayfada **Okunan kodu doğrula** düğmesine basar. Sunucu öğrenci kimliğini oturumdan alır; kodun imzasını ve süresini, aktif katılımı, onaylı plan gününü, izin durumunu, giriş/çıkış sırasını, yetki kapsamını ve tanımlı yerleşke konumunu denetler. Kamera görüntüsü ve koordinatlar saklanmaz; konum denetiminin sonucu denetim kaydına yazılır. İlk okutma günü tamamlamaz. Geçerli çıkıştan sonra gün planlanan saatleriyle tamamlanır.
 
-Giriş/çıkış saatleri ve gün bazında istisnalar ayarlardan yönetilir. İlk okutma denemesinde oluşturulan o günün aralıkları korunur. Kamera görüntüsü telefonda işlenir ve sunucuya gönderilmez. Telefonda kamera ve konum için HTTPS gerekir. Gerçek telefon ve fiziksel konumla uçtan uca kontrol henüz yapılmadı.
+Kod veya konum geçersizse, aralık kapalıysa, aynı işlem yinelenirse ya da öğrenci yanlış fakülte kapsamındaysa devam oluşmaz ve ret kaydedilir. Yetkili gerekçeli var/yok düzeltmesi yapabilir. Eski sabit afişten gelen yoklama isteği HTTP 410 ile reddedilir; afişin SVG dışa aktarımı kapalıdır. Önceden alınmış devam kayıtları korunur.
 
-## Fakülte ve yerleşke kapsamı
+## Yerleşke ve saha doğrulaması
 
-Yalnız tanımlı 24 fakülte kullanılır. Ana kampüs fakülteleri kampüs sınırlarında, dış fakülteler kendi yerleşke alanlarında işlem yapar. Eski MYO ve yerleşke kimlikleri geçmiş kayıtları korumak için pasif arşivde tutulur. Konum ve sınırlar gerçek cihazlarla saha kabulünde ayrıca doğrulanmalıdır.
-
-## Denetim ve düzeltme
-
-Geçersiz QR, fakülte uyuşmazlığı, konum ve zaman reddi kaydedilir. Aynı plan gününde mükerrer giriş/çıkış önlenir. Dekan ve fakülte sekreteri kendi fakültesinde, sistem yöneticisi tüm fakültelerde gerekçeli var/yok düzeltmesi yapabilir. Yalnız giriş okutmak günün tamamlandığı anlamına gelmez.
+Yalnız tanımlı 24 fakülte kullanılır. Ana kampüs fakülteleri ve dış fakülteler kendi tanımlı yerleşke alanlarında işlem yapar. Kamera ve konum için telefonda HTTPS gerekir. Gerçek telefon, tarayıcı izinleri ve fiziksel yerleşke sınırlarıyla saha kabulü henüz yapılmadı; bu adım final doğrulamasında tamamlanmalıdır.

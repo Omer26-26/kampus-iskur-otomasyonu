@@ -15,12 +15,12 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
 {
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var legacyAction)&&new[]{nameof(CreateWindow),nameof(CreateAttendanceWindows),nameof(StartDailyQr),nameof(Qr),nameof(Token),nameof(Scan)}.Contains(legacyAction)){
-            context.Result=StatusCode(410,"Dinamik QR akışı kaldırıldı. Devam takibindeki QR okut düğmesini ve fakültenin sabit QR'ını kullanınız.");return;
+        if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var legacyAction)&&new[]{nameof(CreateWindow),nameof(CreateAttendanceWindows),nameof(StaticScan)}.Contains(legacyAction)){
+            context.Result=StatusCode(410,"Sabit QR akışı kaldırıldı. Yetkili tarafından açılan güncel dinamik QR'ı okutunuz.");return;
         }
         if (!await access.Load(HttpContext.Session)) { context.Result = HttpMethods.IsGet(Request.Method) ? RedirectToAction("Index","Iskur",new { tab="login",redirect=Request.Path+Request.QueryString }) : StatusCode(401); return; }
         if(!ModelState.IsValid){
-            if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var actionName)&&actionName==nameof(StaticScan)){
+            if(context.ActionDescriptor.RouteValues.TryGetValue("action",out var actionName)&&actionName==nameof(Scan)){
                 Audit("QR reddi","Geçersiz form","Konum veya diğer istek alanlarının biçimi geçersiz.");await db.SaveChangesAsync();
             }
             context.Result=BadRequest("İstek alanlarının biçimi geçersiz.");return;
@@ -327,41 +327,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         Audit("İzin değerlendirmesi",id,$"{leave.State}: {note}"); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("İzin değerlendirildi. Sınır aşımları idari inceleme gerektirir.");
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> StaticScan(string payload, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy=null, long? capturedAt=null)
-    {
-        if(access.Role!="STUDENT")return StatusCode(403);
-        async Task<IActionResult> Reject(string reason){Audit("QR reddi","Sabit fakülte QR",reason);await db.SaveChangesAsync();return BadRequest(reason);}
-        if(!StaticQrRules.TryParse(payload,out var posterId))return await Reject("Bu kod sisteme ait bir fakülte QR'ı değil.");
-        var mapping=await db.FacultyCampuses.AsNoTracking().SingleOrDefaultAsync(f=>f.PosterId==posterId);
-        if(mapping==null||!FacultyConstants.Faculties.Contains(mapping.Faculty))return await Reject("Fakülte QR'ı geçersiz veya kullanım dışı.");
-        var ownFaculty=await db.Students.Where(s=>s.Id==access.ProgramStudentId).Select(s=>s.Faculty).SingleOrDefaultAsync();
-        if(ownFaculty!=mapping.Faculty)return await Reject("Kendi fakültenizin İŞKUR QR'ını okutunuz.");
-        var now=clock.GetUtcNow();var today=ProgramRules.Today(now);
-        var entryId=StaticQrRules.WindowId(posterId,today,"Entry");var exitId=StaticQrRules.WindowId(posterId,today,"Exit");
-        var windows=await db.Windows.Where(w=>w.Id==entryId||w.Id==exitId).ToListAsync();
-        if(windows.Count==0){
-            var schedules=await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==mapping.Faculty||s.Scope=="ALL").ToListAsync();
-            var schedule=QrScheduleRules.Resolve(schedules,mapping.Faculty,today);
-            if(!QrScheduleRules.Valid(schedule.EntryTime,schedule.ExitTime,schedule.WindowMinutes))return await Reject("Fakültenizin QR saat ayarı geçersiz. Yetkiliye bildiriniz.");
-            var ranges=StaticQrRules.Ranges(schedule,today);
-            if(!(now>=ranges.EntryStart&&now<ranges.EntryEnd||now>=ranges.ExitStart&&now<ranges.ExitEnd))
-                return await Reject($"Şu an yoklama saati değil. Giriş {ranges.EntryStart:HH:mm}–{ranges.EntryEnd:HH:mm}, çıkış {ranges.ExitStart:HH:mm}–{ranges.ExitEnd:HH:mm} (Türkiye saati).");
-            var group=StaticQrRules.GroupId(posterId,today);
-            QrWindow Window(Guid id,string operation,DateTimeOffset start,DateTimeOffset end)=>new(){Id=id,GroupId=group,Operation=operation,CreatedBy=Guid.Empty,Faculty=mapping.Faculty,Start=start,End=end,Secret=Convert.ToHexString(RandomNumberGenerator.GetBytes(32))};
-            windows=[Window(entryId,"Entry",ranges.EntryStart,ranges.EntryEnd),Window(exitId,"Exit",ranges.ExitStart,ranges.ExitEnd)];
-            db.Windows.AddRange(windows);Audit("QR sabit günlük aralıklar",group,JsonSerializer.Serialize(new{PosterId=posterId,Faculty=mapping.Faculty,Date=today,Entry=ranges.EntryStart,EntryEnd=ranges.EntryEnd,Exit=ranges.ExitStart,ExitEnd=ranges.ExitEnd}),mapping.Faculty);
-            try{await db.SaveChangesAsync();}catch(DbUpdateException){
-                db.ChangeTracker.Clear();windows=await db.Windows.Where(w=>w.Id==entryId||w.Id==exitId).ToListAsync();
-                if(windows.Count!=2)return Conflict("Eşzamanlı yoklama işlemi var. QR'ı yeniden okutunuz.");
-            }
-        }
-        if(windows.Count!=2)return await Reject("Günün yoklama aralıkları eksik. Yetkiliye bildiriniz.");
-        var window=windows.SingleOrDefault(w=>now>=w.Start&&now<w.End);
-        if(window==null)return await Reject("Şu an fakültenizin giriş veya çıkış okutma aralığında değilsiniz.");
-        if(windows.Any(w=>w.Faculty!=mapping.Faculty))return await Reject("QR kapsamı uyuşmuyor. Yetkiliye bildiriniz.");
-        return await Scan(ProgramRules.Token(window,now),latitude,longitude,accuracy,capturedAt);
-    }
+    [HttpPost, IgnoreAntiforgeryToken]
+    public IActionResult StaticScan(string payload, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude=null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy=null, long? capturedAt=null)
+        => StatusCode(410,"Sabit QR ile yoklama kaldırıldı. Yetkilinin güncel dinamik QR kodunu okutunuz.");
     [HttpGet]
     public IActionResult StaticPoster(Guid id)
     {
@@ -402,12 +370,18 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var today=ProgramRules.Today(clock.GetUtcNow());var scope=access.Role=="SUPER"?"ALL":access.Faculty;
         var settings=await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==scope||s.Scope=="ALL").ToListAsync();
         var rule=QrScheduleRules.Resolve(settings,scope,today);
-        if(!QrScheduleRules.Valid(entryTime,exitTime,rule.WindowMinutes))return BadRequest("Çıkış saati girişten sonra olmalı; okutma aralıkları çakışmamalıdır.");
+        if(!QrScheduleRules.Valid(rule.EntryTime,rule.ExitTime,rule.WindowMinutes)||entryTime!=rule.EntryTime||exitTime!=rule.ExitTime)
+            return BadRequest("Önce QR saat ayarlarını kaydediniz; günlük QR yalnız kayıtlı saatlerde açılabilir.");
         DateTimeOffset At(TimeOnly time)=>new(today.ToDateTime(time),TimeSpan.FromHours(3));
         var starts=At(entryTime);var ends=starts.AddMinutes(rule.WindowMinutes);var exitStarts=At(exitTime);var exitEnds=exitStarts.AddMinutes(rule.WindowMinutes);
         if(exitEnds<=clock.GetUtcNow())return BadRequest("Bugünün çıkış okutma süresi sona erdi. Saatleri kontrol ediniz.");
-        var existing=await db.Windows.AsNoTracking().FirstOrDefaultAsync(w=>w.Faculty==scope&&w.Operation=="Entry"&&w.Start==starts&&w.End==ends&&w.GroupId!=null&&db.Windows.Any(x=>x.GroupId==w.GroupId&&x.Operation=="Exit"&&x.Start==exitStarts&&x.End==exitEnds));
-        if(existing!=null){Audit("QR günlük ekran açıldı",existing.Id,"Aynı saatlerdeki mevcut giriş/çıkış oturumu kullanıldı.");await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=existing.Id});}
+        var dayStart=At(new TimeOnly(0,0));var dayEnd=dayStart.AddDays(1);
+        var existing=(await db.Windows.AsNoTracking().Where(w=>w.Faculty==scope&&w.GroupId!=null&&w.Operation=="Entry").ToListAsync())
+            .FirstOrDefault(w=>w.CreatedBy!=Guid.Empty&&w.Start>=dayStart&&w.Start<dayEnd);
+        if(existing!=null){
+            if(existing.GroupId==null||!await db.Windows.AnyAsync(w=>w.GroupId==existing.GroupId&&w.Operation=="Exit"))return Conflict("Bugünün QR giriş/çıkış kaydı eksik. Yetkiliye bildiriniz.");
+            Audit("QR günlük ekran açıldı",existing.Id,"Bugünün mevcut giriş/çıkış oturumu kullanıldı.");await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=existing.Id});
+        }
         string Stamp(TimeOnly time)=>today.ToString("yyyy-MM-dd")+"T"+time.ToString("HH:mm");
         return await CreateAttendanceWindows(Stamp(entryTime),Stamp(entryTime.AddMinutes(rule.WindowMinutes)),Stamp(exitTime),Stamp(exitTime.AddMinutes(rule.WindowMinutes)));
     }
@@ -439,7 +413,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Qr(Guid id)
     {
         if (!access.Manager) return StatusCode(403);
-        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
+        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && w.CreatedBy!=Guid.Empty && (access.Role == "SUPER" || w.Faculty == access.Faculty));
         if (w == null) return StatusCode(403);
         ViewBag.WindowId = id; ViewBag.Window = w;
         ViewBag.PairedWindows = w.GroupId == null ? new List<QrWindow>() : await db.Windows.AsNoTracking().Where(x => x.GroupId == w.GroupId && (access.Role == "SUPER" || x.Faculty == access.Faculty)).OrderBy(x => x.Start).ToListAsync();
@@ -449,7 +423,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Token(Guid id)
     {
         if (!access.Manager) return StatusCode(403);
-        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && (access.Role == "SUPER" || w.Faculty == access.Faculty));
+        Response.Headers.CacheControl="no-store, no-cache, max-age=0";
+        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && w.CreatedBy!=Guid.Empty && (access.Role == "SUPER" || w.Faculty == access.Faculty));
         if (w == null) return StatusCode(403); var now = clock.GetUtcNow();
         if (now < w.Start || now >= w.End) return BadRequest("QR zaman aralığı kapalı.");
         var token = ProgramRules.Token(w,now);
@@ -473,7 +448,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
             Audit("QR reddi",id,JsonSerializer.Serialize(new{Reason=message,Operation=w?.Operation}));await db.SaveChangesAsync();
             return conflict ? Conflict(message) : BadRequest(message);
         }
-        if (w == null || !ProgramRules.ValidToken(w,token,now) || w.Operation is not ("Entry" or "Exit")) return await Reject("QR geçersiz veya süresi dolmuş.");
+        if (w == null || w.CreatedBy==Guid.Empty || !ProgramRules.ValidToken(w,token,now) || w.Operation is not ("Entry" or "Exit")) return await Reject("QR geçersiz veya süresi dolmuş.");
         var today = ProgramRules.Today(now);
         var days = await db.Days.Include(d => d.Plan).ThenInclude(p => p.Participation).ThenInclude(p => p.Student)
             .Where(d => d.Date == today && d.Plan.State == "Onaylandı" && Scoped.Select(p => p.Id).Contains(d.Plan.ParticipationId)).ToListAsync();

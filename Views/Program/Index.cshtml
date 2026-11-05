@@ -37,20 +37,21 @@
             var mapping = Model.FacultyCampuses.FirstOrDefault(f => f.Faculty == Model.AccountProfile?.Faculty);
             var campus = Model.Campuses.FirstOrDefault(c => c.Id == mapping?.CampusId);
             var locationConfigured = campus != null && IskurOtomasyonu.Services.CampusLocation.Configured(campus);
-            <div class="product-panel"><div class="product-panel-heading"><h2>İŞKUR yoklaması</h2><p>Fakültenize asılan sabit İŞKUR QR'ını telefonunuzla okutunuz.</p></div>
+            <div class="product-panel"><div class="product-panel-heading"><h2>İŞKUR yoklaması</h2><p>Yetkilinin ekranda açtığı, 30 saniyede yenilenen giriş veya çıkış QR'ını okutunuz.</p></div>
             @if(!locationConfigured){<p class="alert alert-warning" role="status">Fakültenizin/MYO'nuzun yerleşke alanı henüz tanımlanmadı veya pasif. Yetkili birimle iletişime geçiniz.</p>}
             @if(campus!=null){<p>İzin verilen alan: <strong>@campus.Name</strong>. @(campus.IsMainCampus ? "Ana kampüsün tanımlı sınırları içinde okutabilirsiniz." : "Yalnız kendi okulunuzun tanımlı yerleşkesinde okutabilirsiniz.")</p>}
-            <form asp-action="StaticScan" method="post" data-static-qr data-location-required="true">
-            <input name="payload" type="hidden" data-qr-payload/>
+            <form asp-action="Scan" method="post" data-dynamic-qr data-location-required="true" data-location-configured="@locationConfigured.ToString().ToLowerInvariant()">
+            <input name="token" id="scan-token" type="hidden" data-qr-payload/>
             <button type="button" class="btn btn-primary" data-qr-start disabled="@(!locationConfigured)">QR okut</button>
+            <button type="submit" class="btn btn-outline-primary" data-qr-submit disabled>Okunan kodu doğrula</button>
             <button type="button" class="btn btn-outline-secondary" data-qr-stop hidden>Kamerayı kapat</button>
-            <div data-qr-camera hidden class="mt-3"><video data-qr-video playsinline muted aria-label="Fakülte QR'ını kameraya gösteriniz" style="width:100%;max-width:480px;border-radius:12px"></video></div>
+            <div data-qr-camera hidden class="mt-3"><video data-qr-video playsinline muted aria-label="Dinamik QR kodunu kameraya gösteriniz" style="width:100%;max-width:480px;border-radius:12px"></video></div>
             <p data-qr-camera-status role="status" aria-live="polite" class="mt-2"></p>
             <p data-location-status role="status" aria-live="polite"></p>
-            <p class="product-help">Kamera ve konum izni gerekir. QR okunduğunda konumunuz kontrol edilir; görüntüler ve konum koordinatlarınız kaydedilmez.</p>
+            <p class="product-help">Kamera ve konum izni gerekir. Telefon kamerası bu sayfayı açtıysa “Okunan kodu doğrula”ya basınız. Görüntüler ve konum koordinatlarınız kaydedilmez.</p>
             <noscript>QR okutmak için tarayıcınızda JavaScript açık olmalıdır.</noscript>
             </form>
-            <p class="product-help">Girişte ve çıkışta aynı QR'ı okutunuz. Sistem saat aralığına göre işlemi belirler. İki okutma tamamlandığında gün var sayılır.</p></div>
+            <p class="product-help">Giriş ve çıkış için ayrı kodlar gösterilir. İki geçerli okutma tamamlandığında gün var sayılır.</p></div>
         }
         <partial name="Workspace/_AttendanceAudit" model="Model"/>
     </section>

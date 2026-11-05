@@ -1,11 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const form = document.querySelector('[data-static-qr]');
+    const form = document.querySelector('[data-dynamic-qr]');
     if (!form) return;
     const start = form.querySelector('[data-qr-start]');
     const stopButton = form.querySelector('[data-qr-stop]');
     const camera = form.querySelector('[data-qr-camera]');
     const video = form.querySelector('[data-qr-video]');
     const payload = form.querySelector('[data-qr-payload]');
+    const submit = form.querySelector('[data-qr-submit]');
     const status = form.querySelector('[data-qr-camera-status]');
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', {willReadFrequently:true});
@@ -18,12 +19,13 @@ document.addEventListener('DOMContentLoaded', () => {
         video.srcObject = null;
         camera.hidden = true;
         stopButton.hidden = true;
-        start.disabled = Boolean(form.dataset.busy);
+        start.disabled = Boolean(form.dataset.busy) || form.dataset.locationConfigured === 'false';
     }
     start.addEventListener('click', async () => {
         if (form.dataset.busy || stream) return;
         form.querySelector('.program-feedback')?.remove();
         payload.value = '';
+        submit.disabled = true;
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
             status.textContent = 'Kamera için HTTPS bağlantısı ve kamera destekli bir tarayıcı gerekir. Telefonunuzda sitenin güvenli adresini açınız.';
             return;
@@ -44,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
             camera.hidden = false;
             await video.play();
             if (current !== generation) return;
-            status.textContent = 'Fakülteye asılan İŞKUR QR' + "'ını kameraya gösteriniz.";
+            status.textContent = 'Yetkilinin ekranındaki güncel giriş veya çıkış QR kodunu kameraya gösteriniz.';
             function read(now) {
                 if (current !== generation) return;
                 if (video.readyState >= 2 && now - lastRead >= 150) {
@@ -56,12 +58,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         const pixels = context.getImageData(0,0,canvas.width,canvas.height);
                         const code = window.jsQR(pixels.data,canvas.width,canvas.height,{inversionAttempts:'dontInvert'});
                         if (code) {
-                            if (!/^ISKUR:1:[0-9a-fA-F]{32}$/.test(code.data)) status.textContent = 'Bu kod İŞKUR fakülte QR' + "'ı değil. Doğru afişi okutunuz.";
+                            let token = code.data;
+                            try {
+                                const url = new URL(code.data);
+                                token = url.origin === location.origin && /^\/Program(?:\/Index)?\/?$/i.test(url.pathname) ? url.searchParams.get('token') : '';
+                            } catch { /* Doğrudan imzalı kod da okunabilir. */ }
+                            if (!/^[0-9a-fA-F]{32}\.[0-9]+\.[0-9a-fA-F]{64}$/.test(token || '')) status.textContent = 'Bu kod geçerli bir İŞKUR dinamik QR kodu değil.';
                             else {
                                 stop();
-                                payload.value = code.data;
+                                payload.value = token;
+                                submit.disabled = false;
                                 status.textContent = 'QR okundu. Konum ve yoklama saati kontrol ediliyor.';
-                                form.requestSubmit();
+                                form.requestSubmit(submit);
                                 return;
                             }
                         }
@@ -78,7 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : 'Kamera açılamadı. Kamerayı kullanan diğer uygulamaları kapatıp tekrar deneyiniz.';
         }
     });
-    stopButton.addEventListener('click', () => { stop(); payload.value = ''; status.textContent = 'Kamera kapatıldı.'; });
+    stopButton.addEventListener('click', () => { stop(); payload.value = ''; submit.disabled = true; status.textContent = 'Kamera kapatıldı.'; });
     window.addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 });

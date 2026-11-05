@@ -1,5 +1,5 @@
-# Sabit QR ve konum iş akışı
+# Dinamik QR ve konum iş akışı
 
-Güncel tasarım: [Fakülteye asılan sabit QR ile giriş ve çıkış](qr-giris-cikis-yerleske.md).
+Güncel uygulama: [30 saniyede yenilenen QR ile giriş ve çıkış](qr-giris-cikis-yerleske.md).
 
-Fakülte QR kodu değişmez. Öğrenci siteye kendi hesabıyla giriş yapar ve QR okut ekranından afişi okutur. Konum, plan ve giriş/çıkış saatleri sunucuda denetlenir.
+Yetkili o günün giriş ve çıkış saatlerini ayarlar ve günlük QR ekranını açar. Öğrenci kendi hesabıyla güncel kodu okutur. Sunucu kodun süresini, onaylı planı, izni, yerleşkeyi ve konumu doğrular. Eski sabit QR afişi yoklama için geçerli değildir.

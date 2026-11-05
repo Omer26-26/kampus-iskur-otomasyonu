@@ -13,7 +13,6 @@ if(args.Contains("--location-tests")){await LocationTests.Run();return;}
 if(args.Contains("--campus-tests")){CampusTests.Run();return;}
 if(args.Contains("--qr-schedule-tests")){QrScheduleTests.Run();return;}
 if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
-if(args.Contains("--export-static-qr")){StaticQrTests.Export();return;}
 
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");
 if(!string.IsNullOrWhiteSpace(configuredTestSql)&&!new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(configuredTestSql).InitialCatalog.StartsWith("IskurVerification_",StringComparison.Ordinal))
@@ -273,6 +272,12 @@ Check(await controller.Leave(p.Id,new(2026,10,20),new(2026,10,20),"İzin","Sente
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Sentetik gerekçe") is RedirectToActionResult,"Yarım gün izin başvurusu uç noktası");
 var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==.5m&&requested.State=="Bekliyor","İzin başvurusunda yarım gün ve bekleyen durum");
 Check(await controller.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Öğrenci izin onaylayamaz");
+Check(await advisorController.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Danışman izin kararı veremez");
+Check(await headApi.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Bölüm başkanı izin kararı veremez");
+Check(await advisorController.LeaveDocument(requested.Id,null!) is StatusCodeResult {StatusCode:403},"Danışman izin belgesini doğrudan indiremez");
+Check(await headApi.LeaveDocument(requested.Id,null!) is StatusCodeResult {StatusCode:403},"Bölüm başkanı izin belgesini doğrudan indiremez");
+advisorController.HttpContext.Request.QueryString=new("?view=leave");
+Check(await advisorController.Index(2026,10,null,null,null,null,null,null,null,null,null) is ViewResult{Model:ProgramDashboard advisorLeaves}&&advisorLeaves.Leaves.Any(l=>l.Id==requested.Id),"Danışman atanmış öğrencisinin izin durumunu görür");
 staff.Role="SUPER";await accounts.SaveChangesAsync();var managerAccess=new ProgramAccess(accounts);await managerAccess.Load(session);
 var managerApi=new ProgramController(db,accounts,managerAccess,new FrozenClock(now)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};managerApi.TempData=new TempDataDictionary(managerApi.HttpContext,new MemoryTempData());
 Check(await controller.MarkAttendance(plan.Days[0].Id,true,"Yetkisiz") is StatusCodeResult{StatusCode:403},"Öğrenci var/yok kararı veremez");
@@ -357,6 +362,11 @@ Check(await db.QrSchedules.CountAsync()==2,"Varsayılan ve günlük ayar ayrı t
 Check(await managerApi.StartDailyQr(new(9,0),new(17,0)) is RedirectToActionResult,"Basit iki saatten bugünün QR pencereleri üretilir");
 var dailyWindows=await db.Windows.CountAsync();
 Check(await managerApi.StartDailyQr(new(9,0),new(17,0)) is RedirectToActionResult&&await db.Windows.CountAsync()==dailyWindows,"Aynı saatlerde günlük QR tekrar açılınca yeni oturum oluşmaz");
+Check(await controller.StartDailyQr(new(9,0),new(17,0)) is StatusCodeResult{StatusCode:403},"Öğrenci günlük dinamik QR açamaz");
+Check(await managerApi.StartDailyQr(new(10,0),new(18,0)) is BadRequestObjectResult,"Kayıtlı saatten farklı günlük QR açılamaz");
+Check(await managerApi.SaveQrSchedule(new(10,0),new(18,0),20,new(2026,10,20)) is RedirectToActionResult,"Açılmış QR için gün ayarı değişikliği kaydedilir");
+Check(await managerApi.StartDailyQr(new(10,0),new(18,0)) is RedirectToActionResult&&await db.Windows.CountAsync()==dailyWindows,"Saat ayarı değişse de aynı gün ikinci QR oturumu oluşmaz");
+Check(await managerApi.DeleteQrDayOverride(new(2026,10,20)) is RedirectToActionResult,"Bugünün istisnası kaldırılınca varsayılan saate dönülür");
 Check(await managerApi.DeleteQrDayOverride(new(2026,10,21)) is RedirectToActionResult&&await db.QrSchedules.CountAsync()==1,"Güne özel ayar kaldırılıp varsayılana dönülür");
 Check(await db.Audits.AnyAsync(a=>a.Action=="QR saat ayarı"),"QR saat değişiklikleri loglanır");
 var facultyName=FacultyConstants.Faculties.First();
@@ -391,6 +401,7 @@ foreach(var role in new[]{"SUPER","FACULTY","HEAD","ADVISOR","STUDENT"})
     Check(ProgramWorkspace.Allows(role,"overview") && ProgramWorkspace.Allows(role,"calendar"),$"{role}: açılış ve takvim erişimi");
     Check(ProgramWorkspace.Allows(role,"management")== (role is "SUPER" or "FACULTY"),$"{role}: yönetim sayfası sınırı");
     Check(ProgramWorkspace.Allows(role,"assignment")== (role is "SUPER" or "FACULTY" or "HEAD"),$"{role}: danışman atama sayfası sınırı");
+    Check(ProgramWorkspace.Allows(role,"leave"),$"{role}: izin ekranı kendi kapsamı içinde görüntülenir");
     Check(ProgramWorkspace.CanAssignTask(role)==(role!="STUDENT"),$"{role}: görev atama yetkisi");
 }
 Check(!ProgramWorkspace.Allows("GUEST","calendar")&&!ProgramWorkspace.Allows("SUPER","unknown"),"Bilinmeyen rol ve sayfa reddedilir");
@@ -401,7 +412,7 @@ Check(ProgramWorkspace.HomeTitle("FACULTY","Dekan")!=ProgramWorkspace.HomeTitle(
 headApi.HttpContext.Request.QueryString=new("?view=management");
 Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı yönetim URL'sine doğrudan erişemez");
 headApi.HttpContext.Request.QueryString=new("?view=leave");
-Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Bölüm başkanı izin karar ekranına doğrudan erişemez");
+Check(await headApi.Index(2026,10,null,null,null,null,null,null,null,null,null) is ViewResult{Model:ProgramDashboard headLeaves}&&headLeaves.Leaves.Any(l=>l.Id==requested.Id),"Bölüm başkanı kendi bölümünün izinlerini görür");
 controller.HttpContext.Request.QueryString=new("?view=assignment");
 Check(await controller.Index(2026,10,null,null,null,null,null,null,null,null,null) is StatusCodeResult{StatusCode:403},"Öğrenci atama URL'sine doğrudan erişemez");
 Console.WriteLine($"RESULT: {passed} kontrol başarılı.");

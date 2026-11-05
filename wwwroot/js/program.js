@@ -156,7 +156,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         form.addEventListener('change',updateSummary);updateSummary();
     });
-    const token=query.get('token');if(token && document.getElementById('scan-token'))document.getElementById('scan-token').value=token;
+    const token=query.get('token'),scanToken=document.getElementById('scan-token');
+    if(token && scanToken){
+        scanToken.value=token;
+        root.querySelector('[data-qr-submit]').disabled=false;
+        root.querySelector('[data-qr-camera-status]').textContent='QR kodu okundu. Süresi dolmadan konum doğrulamasını tamamlayınız.';
+        const clean=new URL(location.href);clean.searchParams.delete('token');
+        history.replaceState(null,'',clean.pathname+clean.search+clean.hash);
+    }
     root.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', async event => {
         event.preventDefault();
         const submitter = event.submitter;

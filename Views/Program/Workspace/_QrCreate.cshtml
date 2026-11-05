@@ -4,9 +4,14 @@
 @if(manager){
     var hours=Model.EffectiveQrSchedule;
     <section class="card p-3 mb-3" aria-labelledby="daily-qr-heading">
-        <h2 id="daily-qr-heading" class="h5">Giriş ve çıkış saatleri</h2>
-        <p>Öğrenciler, hesaplarındaki QR okut alanından yoklamalarını tamamlar. Giriş ve çıkış için geçerli saatleri aşağıdaki ayarlardan belirleyebilirsiniz.</p>
-        <p class="product-help mt-3">Bugün: @Model.QrToday.ToString("dd.MM.yyyy") · Giriş @hours.EntryTime.ToString("HH:mm"), çıkış @hours.ExitTime.ToString("HH:mm") · Her saatten itibaren @hours.WindowMinutes dakika. Saat değişiklikleri için aşağıdaki ayarları kullanınız.</p>
+        <h2 id="daily-qr-heading" class="h5">Bugünün dinamik QR kodu</h2>
+        <p>Giriş ve çıkış kodları tanımlı saatlerde gösterilir ve 30 saniyede bir yenilenir. Öğrenciler kendi hesaplarıyla kodu okutup konumlarını doğrular.</p>
+        <p class="product-help mt-3">@Model.QrToday.ToString("dd.MM.yyyy") · Giriş @hours.EntryTime.ToString("HH:mm"), çıkış @hours.ExitTime.ToString("HH:mm") · Her okutma aralığı @hours.WindowMinutes dakika.</p>
+        <form asp-action="StartDailyQr" method="post">
+            <input type="hidden" name="entryTime" value="@hours.EntryTime.ToString("HH:mm")"/>
+            <input type="hidden" name="exitTime" value="@hours.ExitTime.ToString("HH:mm")"/>
+            <button type="submit" class="btn btn-primary">Bugünün QR ekranını aç</button>
+        </form>
     </section>
     <partial name="Workspace/_QrScheduleSettings" model="Model"/>
 }
