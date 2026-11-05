@@ -4,7 +4,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);GitHub-Kopyasi/**;Verification/**;outputs/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);App_Data/**;GitHub-Kopyasi/**;Verification/**;outputs/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
