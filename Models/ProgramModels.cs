@@ -287,6 +287,7 @@ public static class ProgramWorkspace
             ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
             ["calendar"] = ("Takvimim", "Onaylı çalışma günlerinizi, ders ve sınav beyanlarınızı tek takvimde görün."),
             ["assignment"] = ("Danışman ataması", "Güncel danışmanları ve tarihli atama geçmişini inceleyin."),
+            ["unit-assignment"] = ("Birim ataması", "Öğrencileri tek tek seçerek uygun çalışma birimine atayın."),
             ["leave"] = ("İzin işlemleri", "İzin taleplerini, belgeleri ve değerlendirme durumlarını takip edin."),
             ["attendance"] = ("Devam takibi", "Onaylı çalışma planına bağlı devam kayıtlarını ve QR işlemlerini yönetin."),
             ["tasks"] = ("Görev ve işlem takibi", "Görevleri, değerlendirmeleri ve devamsızlık bildirimlerini izleyin."),

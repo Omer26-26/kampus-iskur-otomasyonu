@@ -1,10 +1,15 @@
 @using IskurOtomasyonu.Controllers
+@using IskurOtomasyonu.Models
+@using Microsoft.Extensions.Configuration
+@using Microsoft.Extensions.Hosting
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHostEnvironment
 @inject Microsoft.Extensions.Configuration.IConfiguration AppConfiguration
 @{
     var staffSignedIn = LoginController.IsAdminLoggedIn(Context.Session);
     var studentSignedIn = IskurController.IsStudentLoggedIn(Context.Session);
     var signedIn = staffSignedIn || studentSignedIn;
+    var demoLoginEnabled = WebHostEnvironment.IsDevelopment() && AppConfiguration.GetValue<bool>("DemoLogin:Enabled");
+    var quickStudentNo = AppConfiguration["DemoLogin:QuickStudentNo"];
     var programPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Program";
     var workspacePage = signedIn || new[] { "Admin", "Uyeler", "Kayit", "Basvuru", "Ayarlar", "Program" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString());
 }
@@ -212,6 +217,12 @@
                                     <span>Oturum Aç</span>
                                 </button>
 
+                                @if (demoLoginEnabled && AccountConventions.TryParseStudentNumber(quickStudentNo, out _))
+                                {
+                                    <button type="button" class="btn btn-outline-primary w-100 mb-3" data-quick-student-no="@quickStudentNo">@quickStudentNo ile hızlı giriş</button>
+                                    <p class="small text-muted mb-3">Öğrenci numarası doldurulur; giriş için parolanızı yazın.</p>
+                                }
+
                                 <!-- Alt Bilgi Linkleri (Fotoğraf 1 Birebir) -->
                                 <div class="su-ogrposta-footer-links">
                                     <a href="https://ogrposta.selcuk.edu.tr" target="_blank" class="su-footer-link-col">
@@ -302,7 +313,7 @@
                             </form>
                         </div>
 
-                        @if (WebHostEnvironment.IsDevelopment() && AppConfiguration.GetValue<bool>("DemoLogin:Enabled"))
+                        @if (demoLoginEnabled)
                         {
                             <details class="su-demo-accounts">
                                 <summary>Demo hesaplarını göster</summary>
@@ -452,6 +463,15 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('[data-quick-student-no]').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    switchLoginRole('student');
+                    var studentNo = document.getElementById('studentLoginEmail');
+                    var password = document.getElementById('studentLoginPass');
+                    if (studentNo) studentNo.value = button.dataset.quickStudentNo || '';
+                    if (password) password.focus();
+                });
+            });
             var loginModal = document.getElementById('suLoginModal');
             if (loginModal && loginModal.dataset.openStaff === 'true') {
                 switchLoginRole('admin');

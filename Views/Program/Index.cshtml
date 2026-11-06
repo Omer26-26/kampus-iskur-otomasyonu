@@ -35,6 +35,9 @@
     @if(ProgramWorkspace.Allows(Model.Role,"assignment")){
     <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Danışman ve atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
     }
+    @if(manager){
+    <section data-workspace-section="unit-assignment" hidden="@(selected!="unit-assignment")" aria-label="Öğrenciyi çalışma birimine ata"><partial name="Workspace/_UnitAssignments" model="Model"/></section>
+    }
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
         <partial name="Workspace/_QrCreate" model="Model"/>
         <partial name="Workspace/_CampusLocations" model="Model"/>

@@ -282,6 +282,16 @@ Check(ProgramLeaveRules.CanRequest(10,balanceCases,.5m)&&!ProgramLeaveRules.CanR
 Check(await controller.ReviewLeave(requested.Id,true,"Yetkisiz") is StatusCodeResult {StatusCode:403},"Öğrenci izin onaylayamaz");
 staff.Role="SUPER";await accounts.SaveChangesAsync();var managerAccess=new ProgramAccess(accounts);await managerAccess.Load(session);
 var managerApi=new ProgramController(db,accounts,managerAccess,new FrozenClock(now)){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};managerApi.TempData=new TempDataDictionary(managerApi.HttpContext,new MemoryTempData());
+var chosenUnit=new ProgramWorkUnit{Faculty=person.Faculty,Name="Seçilen çalışma birimi"};
+var inactiveUnit=new ProgramWorkUnit{Faculty=person.Faculty,Name="Pasif çalışma birimi",Active=false};
+var wrongFacultyUnit=new ProgramWorkUnit{Faculty="Başka fakülte",Name="Başka fakülte birimi"};
+db.Units.AddRange(chosenUnit,inactiveUnit,wrongFacultyUnit);await db.SaveChangesAsync();
+Check(await controller.AssignUnit(p.Id,chosenUnit.Id) is StatusCodeResult{StatusCode:403},"Öğrenci kendisini çalışma birimine atayamaz");
+Check(await headApi.AssignUnit(p.Id,chosenUnit.Id) is StatusCodeResult{StatusCode:403},"Bölüm başkanı çalışma birimi atayamaz");
+Check(await managerApi.AssignUnit(p.Id,inactiveUnit.Id) is BadRequestObjectResult,"Pasif çalışma birimine atama reddedilir");
+Check(await managerApi.AssignUnit(p.Id,wrongFacultyUnit.Id) is BadRequestObjectResult,"Başka fakültenin çalışma birimine atama reddedilir");
+Check(await managerApi.AssignUnit(p.Id,chosenUnit.Id) is RedirectToActionResult && (await db.Participations.AsNoTracking().SingleAsync(x=>x.Id==p.Id)).UnitId==chosenUnit.Id,"Yetkili seçtiği öğrenciyi aktif birime atar ve kayıt kalıcı olur");
+Check(await db.Audits.AnyAsync(a=>a.Action=="Çalışma birimi ataması"&&a.Record==p.Id.ToString()),"Birim ataması işlem geçmişine yazılır");
 var leaveLimit = await db.Policies.SingleOrDefaultAsync();
 if(leaveLimit == null){leaveLimit=new ProgramPolicy();db.Policies.Add(leaveLimit);}
 var originalLeaveLimit = leaveLimit.LeaveDays;

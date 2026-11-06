@@ -1,0 +1,82 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Models
+@{
+    var selectedStudent = Guid.TryParse(Context.Request.Query["student"], out var studentId) ? studentId : (Guid?)null;
+    var period = selectedStudent is { } id
+        ? Model.Students.Where(p => p.StudentId == id).OrderByDescending(p => p.Start).FirstOrDefault(p => p.End == null)
+        : null;
+    var studentOptions = ((List<StudentFilterOption>)ViewBag.FilterStudents).OrderBy(s => s.Name).ToList();
+    var availableUnits = period is null
+        ? new List<ProgramWorkUnit>()
+        : Model.WorkUnits.Where(u => u.Active && u.Faculty == period.Student.Faculty).OrderBy(u => u.Name).ToList();
+}
+<section class="product-panel">
+    <div class="product-panel-heading">
+        <div><h2>Öğrenci seç</h2><p>Yalnızca yetki alanınızdaki katılım kayıtları gösterilir.</p></div>
+    </div>
+    @if (studentOptions.Count == 0)
+    {
+        <div class="product-inline-empty"><h3>Atanabilecek öğrenci bulunamadı</h3><p>Önce öğrencinin katılım kaydını açın.</p></div>
+    }
+    else
+    {
+        <form asp-action="Index" method="get" class="program-filter-grid">
+            <input type="hidden" name="view" value="unit-assignment" />
+            <label>Öğrenci
+                <select name="student" required class="form-select">
+                    <option value="">Öğrenci seçiniz</option>
+                    @foreach (var student in studentOptions)
+                    {
+                        <option value="@student.Id" selected="@(selectedStudent == student.Id)">@student.Name · @student.StudentNo</option>
+                    }
+                </select>
+            </label>
+            <div class="product-actions"><button class="btn btn-primary">Öğrenciyi göster</button></div>
+        </form>
+    }
+</section>
+@if (selectedStudent is not null)
+{
+    if (period is null)
+    {
+        <div class="product-notice" role="status">Bu öğrenci için açık bir katılım dönemi bulunamadı.</div>
+    }
+    else
+    {
+        <section class="product-panel mt-3">
+            <div class="product-panel-heading">
+                <div><h2>@period.Student.Name</h2><p>@period.Student.StudentNo · @period.Student.Faculty · @period.Student.Department</p></div>
+                <span class="product-status">@period.Start.ToString("dd.MM.yyyy") tarihinden beri</span>
+            </div>
+            <dl class="program-profile-grid">
+                <div><dt>Güncel çalışma birimi</dt><dd>@period.Unit</dd></div>
+                <div><dt>Katılım durumu</dt><dd>@(period.Student.Active ? "Aktif" : "Pasif")</dd></div>
+            </dl>
+            @if (!period.Student.Active)
+            {
+                <div class="product-notice">Pasif öğrencinin birim ataması değiştirilemez.</div>
+            }
+            else if (availableUnits.Count == 0)
+            {
+                <div class="product-notice">Öğrencinin fakültesinde aktif çalışma birimi yok. <a asp-action="Index" asp-route-view="management">Program yönetiminden birim ekleyin.</a></div>
+            }
+            else
+            {
+                <form asp-action="AssignUnit" method="post">
+                    <input type="hidden" name="id" value="@period.Id" />
+                    <label>Atanacak çalışma birimi
+                        <select name="unitId" required class="form-select">
+                            <option value="">Birim seçiniz</option>
+                            @foreach (var unit in availableUnits)
+                            {
+                                <option value="@unit.Id" selected="@(period.UnitId == unit.Id)">@unit.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <p class="product-help">Seçim yalnızca bu öğrencinin fakültesindeki aktif birimlerle sınırlıdır.</p>
+                    <button class="btn btn-primary">Birim atamasını kaydet</button>
+                </form>
+            }
+        </section>
+    }
+}

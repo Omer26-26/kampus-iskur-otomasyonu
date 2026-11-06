@@ -227,6 +227,27 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AssignUnit(Guid id, Guid unitId)
+    {
+        if (!access.Manager) return StatusCode(403);
+        var period = await Scoped.SingleOrDefaultAsync(p => p.Id == id);
+        if (period == null) return StatusCode(403);
+        if (period.End != null || !period.Student.Active) return BadRequest("Yalnızca aktif öğrencinin açık katılım dönemi için birim ataması yapılabilir.");
+        var workUnit = await db.Units.SingleOrDefaultAsync(u => u.Id == unitId && u.Faculty == period.Student.Faculty && u.Active);
+        if (workUnit == null) return BadRequest("Seçilen çalışma birimi öğrencinin fakültesinde aktif değil.");
+        if (period.UnitId != workUnit.Id)
+        {
+            var previousUnit = period.Unit;
+            period.UnitId = workUnit.Id;
+            period.Unit = workUnit.Name;
+            Audit("Çalışma birimi ataması", period.Id, $"{previousUnit} → {workUnit.Name}", period.Student.Faculty);
+            await db.SaveChangesAsync();
+        }
+        TempData["ProgramMessage"] = $"{period.Student.Name} öğrencisinin çalışma birimi {workUnit.Name} olarak kaydedildi.";
+        return RedirectToAction(nameof(Index), new { view = "unit-assignment", student = period.StudentId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Assign(Guid id, string? unit, Guid? advisor)
     {
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
