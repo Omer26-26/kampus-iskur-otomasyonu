@@ -19,7 +19,8 @@ if (!string.IsNullOrWhiteSpace(keyDirectory))
     var protection = builder.Services.AddDataProtection()
         .PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(keyDirectory, builder.Environment.ContentRootPath)))
         .SetApplicationName("IskurOtomasyonu");
-    if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
+    if (OperatingSystem.IsWindows())
+        protection.ProtectKeysWithDpapi(protectToLocalMachine: builder.Configuration.GetValue<bool>("DataProtection:ProtectKeysToLocalMachine"));
 }
 
 // Add services to the container.
