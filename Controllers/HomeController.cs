@@ -13,10 +13,14 @@ public class HomeController : Controller
         _logger = logger;
     }
 
-    public IActionResult Index()
+    public IActionResult Index(string? login = null, string? redirect = null, string? staffReturnUrl = null)
     {
         if (IskurController.IsStudentLoggedIn(HttpContext.Session) || LoginController.IsAdminLoggedIn(HttpContext.Session))
             return RedirectToAction("Index", "Program");
+        ViewBag.OpenStudentLogin = login == "student";
+        ViewBag.OpenStaffLogin = login == "staff";
+        ViewBag.Redirect = Url.IsLocalUrl(redirect) ? redirect : null;
+        ViewBag.StaffReturnUrl = Url.IsLocalUrl(staffReturnUrl) ? staffReturnUrl : null;
         return View();
     }
 

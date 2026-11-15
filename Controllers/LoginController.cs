@@ -14,7 +14,7 @@ namespace IskurOtomasyonu.Controllers
         public IActionResult Index(string? returnUrl = null)
         {
             if (IsAdminLoggedIn(HttpContext.Session)) return RedirectToAction("Index", "Program");
-            return RedirectToAction("Index", "Iskur", new { login = "staff", staffReturnUrl = returnUrl });
+            return RedirectToAction("Index", "Home", new { login = "staff", staffReturnUrl = returnUrl });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -39,7 +39,7 @@ namespace IskurOtomasyonu.Controllers
                 TempData["StaffLoginError"] = "Personel veritabanına erişilemiyor. Lütfen daha sonra tekrar deneyiniz.";
             }
             TempData["StaffLoginUsername"] = username?.Split('@')[0];
-            return RedirectToAction("Index", "Iskur", new { login = "staff", staffReturnUrl = returnUrl });
+            return RedirectToAction("Index", "Home", new { login = "staff", staffReturnUrl = returnUrl });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -72,7 +72,7 @@ namespace IskurOtomasyonu.Controllers
             {
                 logger.LogError(ex, "Demo hesabı hazırlanamadı: {DemoKey}", account.Key);
                 TempData["StaffLoginError"] = "Demo hesabı hazırlanamadı. Veritabanı bağlantısını kontrol edin.";
-                return RedirectToAction("Index", "Iskur", new { login = "staff" });
+                return RedirectToAction("Index", "Home", new { login = "staff" });
             }
         }
 

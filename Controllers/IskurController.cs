@@ -33,44 +33,15 @@ namespace IskurOtomasyonu.Controllers
 
         // GET: /Iskur
         [HttpGet]
-        public async Task<IActionResult> Index(string tab = "info", string? redirect = null, string? login = null, string? staffReturnUrl = null)
+        public IActionResult Index(string tab = "info", string? redirect = null, string? login = null, string? staffReturnUrl = null)
         {
-            if (IsStudentLoggedIn(HttpContext.Session) && tab != "login" && login != "staff")
-                return RedirectToAction("Index", "Program");
-            var vm = new IskurPageViewModel
+            return RedirectToAction("Index", "Home", new
             {
-                ActiveTab = tab
-            };
-
-            ViewBag.Faculties = FacultyConstants.Faculties;
-            ViewBag.Redirect = redirect;
-            ViewBag.OpenStaffLogin = login == "staff";
-            ViewBag.OpenStudentLogin = tab == "login";
-            ViewBag.StaffReturnUrl = !string.IsNullOrWhiteSpace(staffReturnUrl) && Url.IsLocalUrl(staffReturnUrl)
-                ? staffReturnUrl : null;
-
-            if (IsStudentLoggedIn(HttpContext.Session))
-            {
-                var email = HttpContext.Session.GetString(StudentEmailKey);
-                if (!string.IsNullOrWhiteSpace(email))
-                {
-                    vm.CurrentStudent = await _supabaseService.GetStudentByEmailAsync(email);
-                    if (vm.CurrentStudent != null && !string.IsNullOrWhiteSpace(vm.CurrentStudent.TcNo))
-                    {
-                        var participant = (await _members.GetAllAsync()).FirstOrDefault(m => m.StudentNo == vm.CurrentStudent.StudentNo && m.TcNo == vm.CurrentStudent.TcNo);
-                        if (participant != null) {
-                            var grade = (await _attendance.ReadAsync()).Profiles.FirstOrDefault(p => p.MemberId == participant.Id)?.Grade;
-                            if (grade != null) vm.CurrentStudent.Grade = grade;
-                        }
-                        var apps = await _supabaseService.GetAllApplicationsAsync();
-                        vm.ExistingApplication = apps.FirstOrDefault(a => a.TcNo == vm.CurrentStudent.TcNo);
-                    }
-                }
-            }
-
-            return View(vm);
+                login = login == "staff" ? "staff" : "student",
+                redirect = Url.IsLocalUrl(redirect) ? redirect : null,
+                staffReturnUrl = Url.IsLocalUrl(staffReturnUrl) ? staffReturnUrl : null
+            });
         }
-
         // POST: /Iskur/Login
         [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
         [HttpPost]
@@ -89,7 +60,7 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab = "login";
                 ViewBag.LoginError = "Lütfen öğrenci numaranızı ve şifrenizi giriniz.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             var student = await _supabaseService.AuthenticateStudentAsync(email, password);
@@ -97,7 +68,7 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab = "login";
                 ViewBag.LoginError = "Öğrenci numarası veya şifre hatalı! Bilgilerinizi kontrol edip tekrar deneyiniz.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             // Set student session
@@ -124,20 +95,20 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab = "register";
                 ViewBag.RegisterError = "Kayıt formu verileri alınamadı.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             if (!FacultyConstants.Faculties.Contains(reg.Faculty ?? ""))
             {
                 model.ActiveTab = "register";
                 ViewBag.RegisterError = "Listede yer alan 24 fakülteden birini seçiniz.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             // Simple validation
             if(!AccountConventions.TryParseStudentNumber(reg.StudentNo,out _)||!AccountConventions.ValidStudentPassword(reg.Password))
             {
-                model.ActiveTab="register";ViewBag.RegisterError=AccountConventions.StudentNumberMessage+" Öğrenci parolası tam 6 rakamdan oluşmalıdır.";return View("Index",model);
+                model.ActiveTab="register";ViewBag.RegisterError=AccountConventions.StudentNumberMessage+" Öğrenci parolası tam 6 rakamdan oluşmalıdır.";return View("~/Views/Home/Index.cshtml", model);
             }
             if (string.IsNullOrWhiteSpace(reg.TcNo) || reg.TcNo.Length != 11 ||
                 string.IsNullOrWhiteSpace(reg.FirstName) || string.IsNullOrWhiteSpace(reg.LastName) ||
@@ -147,14 +118,14 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab = "register";
                 ViewBag.RegisterError = "Lütfen tüm zorunlu alanları eksiksiz doldurunuz.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             if (reg.Password != reg.ConfirmPassword)
             {
                 model.ActiveTab = "register";
                 ViewBag.RegisterError = "Girilen şifreler birbiriyle eşleşmiyor.";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             var student = new StudentEntity
@@ -179,7 +150,7 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab = "register";
                 ViewBag.RegisterError = "Bu e-posta adresi, T.C. Kimlik veya Öğrenci Numarası ile daha önce kayıt yapılmış!";
-                return View("Index", model);
+                return View("~/Views/Home/Index.cshtml", model);
             }
 
             // Set session directly
