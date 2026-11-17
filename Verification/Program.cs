@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}
 
+if(args.Contains("--member-import-tests")){await MemberImportTests.Run();return;}
 if(args.Contains("--manual-registration-tests")){await ManualRegistrationTests.Run();return;}
 
 if(args.Contains("--scope-read-http")){await ScopeReadHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Sentetik test SQL gerekli."));return;}

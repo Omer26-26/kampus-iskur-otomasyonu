@@ -11,6 +11,9 @@ namespace IskurOtomasyonu.Controllers;
 
 public class UyelerController(MemberService members, RegistrationService registration, ISupabaseService storage, ProgramAccess access, ApplicationDbContext accounts) : Controller
 {
+    private async Task<bool> CanImportAsync() => await access.Load(HttpContext.Session)
+        && (access.Role == "SUPER" || access.Role == "FACULTY" && access.Title is "Dekan" or "Fakülte sekreteri")
+        && (access.Role == "SUPER" || access.Faculty == Scope && FacultyConstants.Faculties.Contains(access.Faculty));
     private string? Scope => LoginController.IsSuperAdmin(HttpContext.Session)
         ? null : LoginController.GetAdminFaculty(HttpContext.Session);
     public override void OnActionExecuting(ActionExecutingContext context)
@@ -24,6 +27,7 @@ public class UyelerController(MemberService members, RegistrationService registr
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string? state)
     {
+        ViewBag.CanImport = await CanImportAsync();
         ViewBag.CanReviewManually = await access.Load(HttpContext.Session) && (access.Role == "SUPER" || access.Role == "FACULTY" && access.Title is "Dekan" or "Fakülte sekreteri");
         var list = (await members.GetAllAsync()).Where(m => Scope == null || m.Faculty == Scope);
         if (!string.IsNullOrWhiteSpace(search))
@@ -103,20 +107,24 @@ public class UyelerController(MemberService members, RegistrationService registr
         return null;
     }
     [HttpGet]
-    public IActionResult Import()
+    public async Task<IActionResult> Import()
     {
+        if (!await CanImportAsync()) return StatusCode(403);
         ViewBag.Scope = Scope;
         return View(new MemberImportViewModel());
     }
     [HttpGet]
-    public IActionResult ImportTemplate()
+    public async Task<IActionResult> ImportTemplate(string format = "xlsx")
     {
+        if (!await CanImportAsync()) return StatusCode(403);
+        if (format != "csv") return File(MemberImportTemplate.Build(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "kazanan-ogrenciler-sablonu.xlsx");
         var text = string.Join(';', MemberImportReader.Headers) + "\r\n";
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(text)).ToArray(), "text/csv; charset=utf-8", "uye-yukleme-sablonu.csv");
     }
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<IActionResult> Import(IFormFile? file)
     {
+        if (!await CanImportAsync()) return StatusCode(403);
         ViewBag.Scope = Scope;
         var result = new MemberImportViewModel();
         var extension = Path.GetExtension(file?.FileName ?? "").ToLowerInvariant();

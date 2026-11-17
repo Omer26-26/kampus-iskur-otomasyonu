@@ -8,7 +8,7 @@
 <div class="container py-4">
     <div class="su-page-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
         <div><span class="su-page-kicker">İŞKUR / KAZANAN ÖĞRENCİLER</span><h1>Üyeleri Ekle / Düzenle</h1><p class="text-muted mb-0">İŞKUR kazanan öğrenciler · @(ViewBag.Scope ?? "Tüm fakülteler")</p></div>
-        <div class="d-flex flex-wrap gap-2"><a asp-action="Edit" class="btn btn-primary">Manuel Üye Ekle</a><a asp-action="Import" class="btn btn-outline-primary">CSV / Excel Yükle</a></div>
+        <div class="d-flex flex-wrap gap-2"><a asp-action="Edit" class="btn btn-primary">Manuel Üye Ekle</a>@if(ViewBag.CanImport == true){<a asp-action="Import" class="btn btn-outline-primary">Excel ile Toplu Öğrenci Ekle</a>}</div>
     </div>
     @if (TempData["SuccessMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
     @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
