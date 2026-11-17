@@ -1504,6 +1504,28 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.ToTable("ProgramTaskEvaluation");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.WeeklyClassDay", b =>
+                {
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AfternoonClass")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("MorningClass")
+                        .HasColumnType("bit");
+
+                    b.HasKey("StudentId", "Weekday");
+
+                    b.ToTable("ProgramWeeklyClassDay", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WeeklyClassWeekday", "[Weekday] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Data.StudentAccountLink", b =>
                 {
                     b.HasOne("IskurOtomasyonu.Models.MemberViewModel", null)
@@ -1711,6 +1733,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .IsRequired();
 
                     b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.WeeklyClassDay", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.ProgramStudent", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.MonthlyPlan", b =>

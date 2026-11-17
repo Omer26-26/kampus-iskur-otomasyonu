@@ -4,8 +4,18 @@ using IskurOtomasyonu.Models;
 namespace IskurOtomasyonu.Services;
 public static class ProgramRules
 {
+    public static string? ValidateClassSlot(PlanSelection day, IReadOnlyDictionary<int, WeeklyClassDay> schedule)
+    {
+        var weekday = (int)day.Date.DayOfWeek;
+        if (!schedule.TryGetValue(weekday, out var classes)) return "Haftalık ders formu tamamlanmadan çalışma planı oluşturulamaz.";
+        if (classes.MorningClass && classes.AfternoonClass) return $"{day.Date:dd.MM.yyyy} tam gün dersle dolu; çalışma seçilemez.";
+        if (day.Slot == "Tam" && (classes.MorningClass || classes.AfternoonClass)) return $"{day.Date:dd.MM.yyyy} için yalnız ders olmayan yarım gün seçilebilir.";
+        if (day.Slot == "Öğleden önce" && classes.MorningClass || day.Slot == "Öğleden sonra" && classes.AfternoonClass)
+            return $"{day.Date:dd.MM.yyyy} seçilen dilimde ders var.";
+        return null;
+    }
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(3)).DateTime);
-    public static string? ValidatePlan(Participation p, int year, int month, IReadOnlyList<PlanSelection> days, IEnumerable<ProgramHoliday> holidays, ProgramPolicy policy, DateTimeOffset now, bool manager, bool declaration, string? explanation,IReadOnlyCollection<DateOnly>? exams=null)
+    public static string? ValidatePlan(Participation p, int year, int month, IReadOnlyList<PlanSelection> days, IEnumerable<ProgramHoliday> holidays, ProgramPolicy policy, DateTimeOffset now, bool manager, bool declaration, string? explanation,IReadOnlyCollection<DateOnly>? exams=null, IReadOnlyDictionary<int, WeeklyClassDay>? schedule=null)
     {
         if (year < 2000 || year > 2100 || month < 1 || month > 12) return "Geçersiz ay/yıl.";
         var today = Today(now);
@@ -17,13 +27,22 @@ public static class ProgramRules
         if(exams!=null){if(exams.Any(d=>d.Year!=year||d.Month!=month))return "Sınav günleri seçili aya ait olmalıdır.";blocked.UnionWith(exams);}
         if (days.Any(d => d.Date.Year != year || d.Date.Month != month || d.Date < p.Start || p.End != null && d.Date > p.End || d.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || blocked.Contains(d.Date))) return "Günler katılım dönemi içinde olmalı; tatil ve hafta sonu seçilemez.";
         if (days.Any(d => d.Slot is not ("Tam" or "Öğleden önce" or "Öğleden sonra"))) return "Geçersiz çalışma dilimi.";
+        if (schedule != null)
+        {
+            foreach (var day in days)
+            {
+                var classError = ValidateClassSlot(day, schedule);
+                if (classError != null) return classError;
+            }
+        }
         if (days.Any(d => d.HasClass) && string.IsNullOrWhiteSpace(explanation)) return "Ders bulunan gün için gerekçe ve yetkili değerlendirmesi gerekir.";
         if (days.GroupBy(d => AttendanceService.Monday(d.Date)).Any(g => g.Count() > 3)) return "Haftada en fazla üç tarih seçilebilir; yarım gün bir tarih sayılır.";
         // Sınır haftaları komşu ayla birlikte servis katmanında kontrol edilir.
         var first = new DateOnly(year, month, 1); var last = first.AddMonths(1).AddDays(-1);
         foreach (var week in Enumerable.Range(0, last.Day).Select(n => AttendanceService.Monday(first.AddDays(n))).Distinct())
         {
-            var eligible = Enumerable.Range(0, 5).Select(n => week.AddDays(n)).Where(d => d >= first && d <= last && d >= p.Start && (p.End == null || d <= p.End) && !blocked.Contains(d));
+            var eligible = Enumerable.Range(0, 5).Select(n => week.AddDays(n)).Where(d => d >= first && d <= last && d >= p.Start && (p.End == null || d <= p.End) && !blocked.Contains(d)
+                && (schedule == null || schedule.TryGetValue((int)d.DayOfWeek, out var c) && !(c.MorningClass && c.AfternoonClass)));
             if (eligible.Any() && !days.Any(d => AttendanceService.Monday(d.Date) == week)) return "Uygun gün bulunan her hafta en az bir çalışma günü seçiniz.";
         }
         return null;
@@ -33,7 +52,7 @@ public static class ProgramRules
     {
         if (start < new TimeOnly(8, 0) || end > new TimeOnly(20, 0) || end <= start)
             return "Çalışma saati 08.00–20.00 arasında olmalı; bitiş başlangıçtan sonra gelmelidir.";
-        if (slot == "Öğleden önce" && start >= new TimeOnly(12, 0) || slot == "Öğleden sonra" && start < new TimeOnly(12, 0))
+        if (slot == "Öğleden önce" && end > new TimeOnly(12, 0) || slot == "Öğleden sonra" && start < new TimeOnly(12, 0))
             return "Seçilen yarım gün dilimiyle başlangıç saati uyuşmuyor.";
         var elapsedHours = (decimal)(end - start).TotalHours;
         if (elapsedHours < creditedHours || elapsedHours > 12)

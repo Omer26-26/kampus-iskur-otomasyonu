@@ -139,7 +139,12 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(workDate!=null)q=q.Where(p=>db.Days.Any(d=>d.Plan.ParticipationId==p.Id&&d.Date==workDate));
         if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
         var people = await q.AsNoTracking().ToListAsync(); var ids = people.Select(p => p.Id).ToList();
+        var studentIds = people.Select(p => p.StudentId).Distinct().ToList();
         var plans = await db.Plans.Include(p => p.Days).Include(p=>p.Exclusions).Where(p => ids.Contains(p.ParticipationId) && p.Year == y && p.Month == m).AsNoTracking().ToListAsync();
+        var monthStart = new DateOnly(y, m, 1);
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        var adjacentDays = await db.Days.Where(d => ids.Contains(d.Plan.ParticipationId) && (d.Date >= monthStart.AddDays(-7) && d.Date < monthStart || d.Date > monthEnd && d.Date <= monthEnd.AddDays(7)))
+            .Select(d => new AdjacentWorkDay(d.Plan.ParticipationId, d.Date)).AsNoTracking().ToListAsync();
         var academicEvents = await db.AcademicEvents.Where(e => ids.Contains(e.ParticipationId) && e.Date.Year == y && e.Date.Month == m).AsNoTracking().OrderBy(e => e.Date).ThenBy(e => e.StartTime).ToListAsync();
         var tasks = db.Tasks.Include(t => t.Evaluations).Where(t => ids.Contains(t.ParticipationId));
         if (completed != null) tasks = tasks.Where(t => t.Completed == completed);
@@ -148,6 +153,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var qrScope=access.Role=="SUPER"?"ALL":access.Faculty;
         var qrSchedules=access.Manager?await db.QrSchedules.AsNoTracking().Where(s=>s.Scope==qrScope||s.Scope=="ALL").ToListAsync():[];
         var result = new ProgramDashboard { QrToday=today, EffectiveQrSchedule=QrScheduleRules.Resolve(qrSchedules,qrScope,today), DefaultQrSchedule=QrScheduleRules.Resolve(qrSchedules.Where(s=>s.DayKey=="default"),qrScope,today), QrDayOverrides=qrSchedules.Where(s=>s.Scope==qrScope&&s.DayKey!="default").OrderBy(s=>s.DayKey).ToList(), WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans, AcademicEvents = academicEvents,
+            WeeklyClasses = await db.WeeklyClasses.AsNoTracking().Where(c => studentIds.Contains(c.StudentId)).ToListAsync(),
+            AdjacentWorkDays = adjacentDays,
             Campuses = await db.Campuses.AsNoTracking().Where(c => db.FacultyCampuses.Any(f => f.CampusId == c.Id && (access.Role == "SUPER" || f.Faculty == access.Faculty))).OrderBy(c => c.Name).ToListAsync(),
             FacultyCampuses = await db.FacultyCampuses.AsNoTracking().Where(f => access.Role == "SUPER" || f.Faculty == access.Faculty).OrderBy(f => f.Faculty).ToListAsync(),
             AttendanceAudits = access.Manager ? await db.Audits.AsNoTracking().Where(a => (access.Role == "SUPER" || a.Faculty == access.Faculty) && (a.Action.StartsWith("QR ") || a.Action.StartsWith("Devam ") || a.Action.StartsWith("Yerleşke "))).OrderByDescending(a => a.Id).Take(100).ToListAsync() : [],
@@ -309,13 +316,47 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveWeeklyClasses(Guid studentId, int[]? morningDays, int[]? afternoonDays)
+    {
+        if (access.Role != "STUDENT" || access.ProgramStudentId != studentId) return StatusCode(403);
+        morningDays ??= []; afternoonDays ??= [];
+        if (morningDays.Concat(afternoonDays).Any(day => day is < 1 or > 5)
+            || morningDays.Distinct().Count() != morningDays.Length || afternoonDays.Distinct().Count() != afternoonDays.Length)
+            return BadRequest("Ders günlerini kontrol ediniz.");
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == studentId && s.Active);
+        if (student == null) return StatusCode(403);
+        var proposed = Enumerable.Range(1, 5).Select(day => new WeeklyClassDay
+        {
+            StudentId = studentId, Weekday = day, MorningClass = morningDays.Contains(day), AfternoonClass = afternoonDays.Contains(day)
+        }).ToDictionary(day => day.Weekday);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var approvedFuture = await db.Days.Where(d => d.Plan.Participation.StudentId == studentId && d.Plan.State == "Onaylandı" && d.Date >= ProgramRules.Today(clock.GetUtcNow()))
+            .Select(d => new { d.Date, d.Slot }).ToListAsync();
+        if (approvedFuture.Any(d => ProgramRules.ValidateClassSlot(new PlanSelection(d.Date, d.Slot, false), proposed) != null))
+            return Conflict("Onaylı çalışma planıyla çakışan ders değişikliği yapılamaz. Önce planın yetkili tarafından düzeltilmesi gerekir.");
+        var previous = await db.WeeklyClasses.Where(c => c.StudentId == studentId).ToListAsync();
+        foreach (var entry in proposed.Values)
+        {
+            var existing = previous.FirstOrDefault(c => c.Weekday == entry.Weekday);
+            if (existing == null) db.WeeklyClasses.Add(entry);
+            else { existing.MorningClass = entry.MorningClass; existing.AfternoonClass = entry.AfternoonClass; }
+        }
+        Audit("Haftalık ders formu", studentId, JsonSerializer.Serialize(proposed.Values.OrderBy(c => c.Weekday).Select(c => new { c.Weekday, c.MorningClass, c.AfternoonClass })));
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        TempData["ProgramMessage"] = "Haftalık ders formu kaydedildi.";
+        return RedirectToAction(nameof(Index), new { view = "profile" });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates, string[] slots, bool[] classes, bool declaration, string? explanation,DateOnly[]? exams=null, string[]? startTimes=null, string[]? endTimes=null)
     {
         if (access.Role != "STUDENT" && !access.Manager) return StatusCode(403);
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active) return StatusCode(403);
         if (dates.Length != slots.Length || dates.Length != classes.Length || dates.Length > 31 || (explanation?.Length ?? 0) > 2000) return BadRequest();
-        var selections = dates.Select((d,i) => new PlanSelection(d, slots[i], classes[i])).ToList(); var policy = await Policy();
-        var error = ProgramRules.ValidatePlan(p,year,month,selections,await db.Holidays.ToListAsync(),policy,clock.GetUtcNow(),access.Manager,declaration,explanation,exams);
+        var weekly = await db.WeeklyClasses.AsNoTracking().Where(c => c.StudentId == p.StudentId).ToDictionaryAsync(c => c.Weekday);
+        if (weekly.Count != 5) return BadRequest("Önce profil sekmesindeki haftalık ders formunu tamamlayınız.");
+        var selections = dates.Select((d,i) => new PlanSelection(d, slots[i], weekly.TryGetValue((int)d.DayOfWeek, out var c) && (c.MorningClass || c.AfternoonClass))).ToList(); var policy = await Policy();
+        var error = ProgramRules.ValidatePlan(p,year,month,selections,await db.Holidays.ToListAsync(),policy,clock.GetUtcNow(),access.Manager,declaration,explanation,exams,weekly);
         if (error != null) return BadRequest(error);
         if (startTimes?.Length != dates.Length || endTimes?.Length != dates.Length)
             return BadRequest("Seçilen her çalışma günü için başlangıç ve bitiş saati giriniz.");
@@ -357,6 +398,14 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (plan == null) return StatusCode(403);
         if (plan.State != "Bekliyor") return Conflict("Bu plan daha önce değerlendirildi. Güncel kayıtları yenileyiniz.");
         if (await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == id)) return Conflict("Devam kaydı bulunan planın kararı değiştirilemez.");
+        if (approve)
+        {
+            var weekly = await db.WeeklyClasses.AsNoTracking().Where(c => c.StudentId == plan.Participation.StudentId).ToDictionaryAsync(c => c.Weekday);
+            if (weekly.Count != 5) return Conflict("Öğrencinin haftalık ders formu eksik.");
+            var planDays = await db.Days.AsNoTracking().Where(d => d.PlanId == id).ToListAsync();
+            if (planDays.Select(d => ProgramRules.ValidateClassSlot(new PlanSelection(d.Date, d.Slot, d.HasClass), weekly)).FirstOrDefault(error => error != null) is string classError)
+                return Conflict(classError);
+        }
         plan.State = approve ? "Onaylandı" : "Reddedildi"; plan.ApprovedBy = access.ActorId; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
         if(approve){var p=plan.Participation;plan.ProfileSnapshot=JsonSerializer.Serialize(new{p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId});}
         Audit("Plan değerlendirmesi",id,note ?? ""); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Plan değerlendirildi.");

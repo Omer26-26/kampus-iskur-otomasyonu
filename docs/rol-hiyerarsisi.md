@@ -25,4 +25,3 @@ Takvim katkısı origin/ata dalındaki 8872c8d üzerinden alınmıştır. origin
 - Sabit QR: 23 kontrol geçti.
 - JavaScript gezinme: 20 kontrol geçti.
 - Saatli plan migration'ı program-migration.sql dosyasına eklendi. Canlı veritabanı bu görevde değiştirilmedi.
-- Figma: düzenleme erişimi yok; ekranlar aktarım kaydında bekliyor.

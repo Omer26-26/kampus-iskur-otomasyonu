@@ -138,27 +138,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const target = link.hash ? document.getElementById(link.hash.slice(1)) : null;
         if (target?.tagName === 'DETAILS') target.open = true;
     }));
-    root.querySelectorAll('.exam-day').forEach(exam => exam.addEventListener('change', () => {
-        const pick = exam.closest('.col').querySelector('.pick-day');
-        pick.disabled = exam.checked;
-        if (exam.checked) pick.checked = false;
-    }));
-    root.querySelectorAll('.program-plan').forEach(form => {
-        form.querySelectorAll('.day-slot').forEach(select => select.addEventListener('change', () => {
-            const day = select.closest('.col');
-            const defaults = select.value === 'Tam' ? ['09:00', '17:00'] : ['09:00', '12:45'];
-            day.querySelector('.day-start').value = defaults[0];
-            day.querySelector('.day-end').value = defaults[1];
-        }));
-        function updateSummary() {
-            const boxes=[...form.querySelectorAll('.pick-day:checked')];
-            const fullDay=Number(form.dataset.fullDayHours || 7.5);
-            const hours=boxes.reduce((sum,box)=>sum+(box.closest('.col').querySelector('.day-slot').value==='Tam'?fullDay:fullDay/2),0);
-            const total=form.querySelector('[data-plan-hours]');const count=form.querySelector('[data-plan-days]');
-            if(total)total.textContent=hours.toLocaleString('tr-TR');if(count)count.textContent=String(boxes.length);
-        }
-        form.addEventListener('change',updateSummary);updateSummary();
-    });
     const token=query.get('token');
     if(token && document.getElementById('scan-token')) {
         document.getElementById('scan-token').value=token;
@@ -174,32 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // The plan's own submit handler creates aligned dates/slots/classes fields.
         await Promise.resolve();
         if (form.dataset.busy) return;
-        if (form.classList.contains('program-plan')) {
-            form.querySelectorAll('.generated').forEach(input => input.remove());
-            const selectedDays = [...form.querySelectorAll('.pick-day:checked')];
-            for (const box of selectedDays) {
-                const day = box.closest('.col');
-                const start = day.querySelector('.day-start').value;
-                const end = day.querySelector('.day-end').value;
-                const slot = day.querySelector('.day-slot').value;
-                const hours = slot === 'Tam' ? Number(form.dataset.fullDayHours || 7.5) : Number(form.dataset.fullDayHours || 7.5) / 2;
-                if (!start || !end || start < '08:00' || end > '20:00' || end <= start || (Number(end.slice(0,2))*60+Number(end.slice(3)) - Number(start.slice(0,2))*60-Number(start.slice(3))) < hours*60) {
-                    day.querySelector('.day-start').focus();
-                    window.alert(`${box.dataset.date} için 08.00–20.00 arasında, ${hours.toLocaleString('tr-TR')} saati karşılayan başlangıç ve bitiş saatleri girin.`);
-                    return;
-                }
-            }
-            form.querySelectorAll('.pick-day:checked').forEach(box => {
-                const day = box.closest('.col');
-                const start = day.querySelector('.day-start').value;
-                const selectedSlot = day.querySelector('.day-slot').value;
-                const slot = selectedSlot === 'Tam' ? 'Tam' : start < '12:00' ? 'Öğleden önce' : 'Öğleden sonra';
-                const values = {dates:box.dataset.date, slots:slot, classes:day.querySelector('.day-class').checked ? 'true' : 'false', startTimes:start, endTimes:day.querySelector('.day-end').value};
-                Object.entries(values).forEach(([name, value]) => {
-                    const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;input.className='generated';form.append(input);
-                });
-            });
-        }
+        if (form.classList.contains('program-plan') && !window.ProgramPlanEditor?.prepare(form)) return;
         const data = new FormData(form);
         if (submitter?.name) data.append(submitter.name, submitter.value);
         form.dataset.busy = 'true';

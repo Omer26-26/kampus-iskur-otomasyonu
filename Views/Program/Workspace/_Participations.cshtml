@@ -22,36 +22,8 @@ var entitlement=ProgramLeaveRules.Entitlement(p);var canReviewLeave=Model.Role==
 <ul>@foreach(var d in plan.Days.OrderBy(d=>d.Date)){<li>@d.Date · @(d.StartTime.HasValue && d.EndTime.HasValue ? $"{d.StartTime:HH\\:mm}–{d.EndTime:HH\\:mm}" : "Saat girilmemiş") · @d.Hours saat · @(d.HasClass?"Ders beyanı var":"Boş gün")</li>}</ul>
 @if(manager&&plan.State=="Bekliyor"){<form asp-action="ApprovePlan" method="post"><input name="id" type="hidden" value="@plan.Id"/><input name="note" maxlength="2000" aria-label="Değerlendirme notu"/><button name="approve" value="true" class="btn btn-success">Onayla</button><button name="approve" value="false" class="btn btn-danger">Reddet</button></form>}}
 @if(Model.Role=="STUDENT"||manager){
-<details open class="mt-3"><summary>Aylık takvimden plan oluştur / düzelt</summary>
-<form asp-action="Plan" method="post" class="program-plan" data-full-day-hours="@Model.Policy.DailyHours.ToString(System.Globalization.CultureInfo.InvariantCulture)"><input type="hidden" name="id" value="@p.Id"/><input type="hidden" name="year" value="@Model.Year"/><input type="hidden" name="month" value="@Model.Month"/>
-<div class="product-plan-summary"><div><span>Seçili çalışma</span><strong><span data-plan-hours>0</span> saat</strong></div><div><span>Çalışma tarihi</span><strong><span data-plan-days>0</span> gün</strong></div></div><div class="program-legend"><span>Yeşil: seçili çalışma</span><span>Sarı: ders beyanı</span><span>Kırmızı: çalışma dışı</span></div><div class="table-responsive"><div class="program-calendar">
-@foreach(var heading in new[]{"Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"}){<strong>@heading</strong>}
-@for(var blank=0;blank<((int)new DateOnly(Model.Year,Model.Month,1).DayOfWeek+6)%7;blank++){<div aria-hidden="true"></div>}
-@for(var n=1;n<=DateTime.DaysInMonth(Model.Year,Model.Month);n++){
-    var date=new DateOnly(Model.Year,Model.Month,n);
-    var holiday=Model.Holidays.FirstOrDefault(h=>h.Date==date);
-    var saved=Model.Plans.FirstOrDefault(x=>x.ParticipationId==p.Id);
-    var savedDay=saved?.Days.FirstOrDefault(d=>d.Date==date);
-    var exam=saved?.Exclusions.Any(d=>d.Date==date)==true;
-    var blocked=holiday!=null||date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday||date<p.Start||(p.End!=null&&date>p.End);
-    var slotChoice=savedDay?.Slot=="Tam"?"Tam":savedDay==null?"Tam":"Yarım";
-    var suggestedStart=savedDay?.Slot=="Öğleden sonra"?"13:00":"09:00";
-    var suggestedEnd=slotChoice=="Tam"?"17:00":savedDay?.Slot=="Öğleden sonra"?"16:45":"12:45";
-    <div class="col"><div class="border rounded p-2 @(blocked?"bg-danger-subtle":"bg-light")">
-        <label><input type="checkbox" class="pick-day" data-date="@date.ToString("yyyy-MM-dd")" disabled="@(blocked||exam)" checked="@(savedDay!=null)"/> @date.ToString("dd ddd")</label>
-        @if(blocked){<span> @(holiday?.Name??(date<p.Start||(p.End!=null&&date>p.End)?"Katılım dönemi dışında":"Hafta sonu"))</span>}
-        else{
-            <select class="day-slot form-select" aria-label="Ücretlendirilen çalışma süresi"><option value="Tam" selected="@(slotChoice=="Tam")">Tam gün</option><option value="Yarım" selected="@(slotChoice=="Yarım")">Yarım gün</option></select>
-            <div class="program-day-times">
-                <label>Başlangıç<input class="day-start" type="time" step="900" min="08:00" max="20:00" value="@(savedDay?.StartTime?.ToString("HH:mm")??suggestedStart)" aria-label="@date.ToString("dd.MM.yyyy") çalışma başlangıcı"/></label>
-                <label>Bitiş<input class="day-end" type="time" step="900" min="08:00" max="20:00" value="@(savedDay?.EndTime?.ToString("HH:mm")??suggestedEnd)" aria-label="@date.ToString("dd.MM.yyyy") çalışma bitişi"/></label>
-            </div>
-            <label><input class="day-class" type="checkbox" checked="@(savedDay?.HasClass==true)"/> Ders var</label>
-            <label><input type="checkbox" class="exam-day" checked="@exam" name="exams" value="@date.ToString("yyyy-MM-dd")"/> Sınav — plan dışı</label>
-        }
-    </div></div>
+@await Html.PartialAsync("Workspace/_PlanEditor", new IskurOtomasyonu.Models.PlanEditorViewModel(Model, p))
 }
-</div></div><p>Çalışma gününü seçip başlangıç ve bitiş saatini belirtin. Tam/yarım gün seçimi ücretlendirilen süreyi belirler; saat aralığı bu süreyi karşılamalıdır. Mola süresi ayrıca kaydedilmez. Sınav günlerini plan dışında bırakın. Yarım gün, haftalık üç tarih sınırında bir tarih sayılır.</p><label>Uygun boş gün bulunmama gerekçesi<textarea name="explanation" maxlength="2000" class="form-control">@Model.Plans.FirstOrDefault(x=>x.ParticipationId==p.Id)?.Explanation</textarea></label><label><input type="checkbox" name="declaration" value="true" required/> Öncelikle ders bulunmayan günleri seçtiğimi ve ders/sınav beyanımın doğru olduğunu onaylıyorum.</label><button class="btn btn-primary d-block mt-2">Planı kaydet</button></form></details>}
 </div><div class="program-panel" data-program-panel="leave" hidden="@(selectedView!="leave")">@if(IskurOtomasyonu.Models.ProgramWorkspace.Allows(Model.Role,"leave")){
 <p><strong>@(p.IsReserve?"Yedekten katılan":"Asil katılımcı")</strong> · @entitlement iş günü izin hakkı. Yalnızca onaylı çalışma günleri sayılır; çalışma süresinden bağımsız olarak her izinli iş günü 1 gün sayılır. Hafta sonları ve kayıtlı resmî tatiller sayılmaz.</p>
 @if(canReviewLeave){<details class="mb-3"><summary>Asil / yedek bilgisini düzenle</summary><form asp-action="ParticipationKind" method="post"><input type="hidden" name="id" value="@p.Id"/><label>Katılım türü<select name="isReserve" class="form-select"><option value="false" selected="@(!p.IsReserve)">Asil — 10 iş günü</option><option value="true" selected="@p.IsReserve">Yedek — 7 iş günü</option></select></label><label>Değişiklik gerekçesi<input name="reason" required maxlength="2000" class="form-control"/></label><button class="btn btn-outline-primary">Katılım türünü kaydet</button></form></details>}

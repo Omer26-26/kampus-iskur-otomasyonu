@@ -18,6 +18,14 @@ public class ProgramStudent
     public int RegistrationYear { get; set; }
     public bool Active { get; set; } = true;
 }
+public class WeeklyClassDay
+{
+    public Guid StudentId { get; set; }
+    public ProgramStudent Student { get; set; } = null!;
+    public int Weekday { get; set; } // 1 = Pazartesi, 5 = Cuma
+    public bool MorningClass { get; set; }
+    public bool AfternoonClass { get; set; }
+}
 public class Participation
 {
     public bool IsReserve { get; set; }
@@ -215,6 +223,8 @@ public class ProgramWorkUnit
 }
 public record StaffOption(Guid Id,string Name,string Role,string Department,string Faculty);
 public record PlanSelection(DateOnly Date, string Slot, bool HasClass);
+public record PlanEditorViewModel(ProgramDashboard Dashboard, Participation Participation);
+public record AdjacentWorkDay(Guid ParticipationId, DateOnly Date);
 public class ProgramDashboard
 {
     public string StaffTitle { get; set; } = "";
@@ -234,6 +244,8 @@ public class ProgramDashboard
     public List<Participation> Students { get; set; } = [];
     public List<MonthlyPlan> Plans { get; set; } = [];
     public List<AcademicEvent> AcademicEvents { get; set; } = [];
+    public List<WeeklyClassDay> WeeklyClasses { get; set; } = [];
+    public List<AdjacentWorkDay> AdjacentWorkDays { get; set; } = [];
     public List<ProgramLeave> Leaves { get; set; } = [];
     public List<ProgramTask> Tasks { get; set; } = [];
     public List<ProgramNotice> Notices { get; set; } = [];

@@ -1,0 +1,22 @@
+@model IskurOtomasyonu.Models.PlanEditorViewModel
+@{
+    var days = Model.Dashboard.WeeklyClasses.Where(c => c.StudentId == Model.Participation.StudentId).ToDictionary(c => c.Weekday);
+    var labels = new[] { "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma" };
+}
+<section class="weekly-classes" aria-labelledby="weekly-classes-title-@Model.Participation.Id">
+    <div class="weekly-classes-heading"><div><span>HAFTALIK SABİT PROGRAM</span><h3 id="weekly-classes-title-@Model.Participation.Id">Ders durumum</h3><p>Dersiniz bulunan yarım günleri işaretleyin. Çalışma takvimi boş dilimleri buna göre açar.</p></div><span class="weekly-classes-badge">@(days.Count == 5 ? "Kaydedildi" : "Tamamlanmadı")</span></div>
+    <form asp-controller="Program" asp-action="SaveWeeklyClasses" method="post" class="weekly-classes-form">
+        <input type="hidden" name="studentId" value="@Model.Participation.StudentId" />
+        <div class="weekly-classes-grid" role="group" aria-label="Haftalık ders günleri">
+            <span></span><strong>Öğleden önce</strong><strong>Öğleden sonra</strong>
+            @for (var i = 1; i <= 5; i++)
+            {
+                days.TryGetValue(i, out var day);
+                <strong>@labels[i - 1]</strong>
+                <label><input type="checkbox" name="morningDays" value="@i" checked="@(day?.MorningClass == true)" /><span class="visually-hidden">@labels[i - 1] öğleden önce ders var</span><span aria-hidden="true">Ders var</span></label>
+                <label><input type="checkbox" name="afternoonDays" value="@i" checked="@(day?.AfternoonClass == true)" /><span class="visually-hidden">@labels[i - 1] öğleden sonra ders var</span><span aria-hidden="true">Ders var</span></label>
+            }
+        </div>
+        <button class="btn btn-primary">Ders formunu kaydet</button>
+    </form>
+</section>

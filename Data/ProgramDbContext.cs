@@ -8,6 +8,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<EnrollmentOverride> EnrollmentOverrides => Set<EnrollmentOverride>();
     public DbSet<ProgramStudent> Students => Set<ProgramStudent>();
+    public DbSet<WeeklyClassDay> WeeklyClasses => Set<WeeklyClassDay>();
     public DbSet<AttendanceCampus> Campuses => Set<AttendanceCampus>();
     public DbSet<FacultyCampus> FacultyCampuses => Set<FacultyCampus>();
     public DbSet<Participation> Participations => Set<Participation>();
@@ -47,6 +48,8 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<ProgramStudent>().HasIndex(x => x.TcNo).IsUnique();
         b.Entity<ProgramStudent>().HasIndex(x => x.StudentNo).IsUnique();
         b.Entity<ProgramStudent>().HasIndex(x => x.Email).IsUnique();
+        b.Entity<WeeklyClassDay>().HasKey(x => new { x.StudentId, x.Weekday });
+        b.Entity<WeeklyClassDay>().ToTable("ProgramWeeklyClassDay", t => t.HasCheckConstraint("CK_WeeklyClassWeekday", "[Weekday] BETWEEN 1 AND 5"));
         b.Entity<MonthlyPlan>().HasIndex(x => new { x.ParticipationId, x.Year, x.Month }).IsUnique();
         b.Entity<PlannedDay>().HasIndex(x => new { x.PlanId, x.Date }).IsUnique();
         b.Entity<PlanExcludedDay>().HasIndex(x => new { x.PlanId, x.Date }).IsUnique();

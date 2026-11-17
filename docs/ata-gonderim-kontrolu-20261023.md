@@ -10,4 +10,3 @@
 - Program ve arşiv FK bağımlılıkları için kurulum sırası program başlangıç şeması → arşiv şeması → güncel program ilişkileri olarak düzeltildi.
 - Yerel veritabanı, yüklenmiş kişisel belgeler, yedekler ve bulut erişim anahtarları gönderime dahil edilmedi.
 - Vize raporu, Türkçe draw.io şeması ve PNG görseli, ayrıntılı Excel test planı depoya eklendi.
-- Figma: depo yönergesindeki dosyaya düzenleme erişimi sağlanamadı; eşitleme tamamlanmadı. Bekleyen ekranlar design/figma-transfer-state.json dosyasında kayıtlı.

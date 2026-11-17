@@ -1,0 +1,82 @@
+@model IskurOtomasyonu.Models.PlanEditorViewModel
+@{
+    var dashboard = Model.Dashboard;
+    var participation = Model.Participation;
+    var weekly = dashboard.WeeklyClasses.Where(c => c.StudentId == participation.StudentId).ToDictionary(c => c.Weekday);
+    var scheduleReady = weekly.Count == 5;
+    var saved = dashboard.Plans.FirstOrDefault(x => x.ParticipationId == participation.Id);
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var first = new DateOnly(dashboard.Year, dashboard.Month, 1);
+    var offset = ((int)first.DayOfWeek + 6) % 7;
+}
+<details open class="plan-editor-shell mt-3">
+    <summary>Aylık çalışma planı oluştur / düzelt</summary>
+    @if (!scheduleReady)
+    {
+        <p class="alert alert-warning" role="status">Plan oluşturmadan önce <strong>Genel bilgiler</strong> sekmesindeki haftalık ders formunu kaydedin.</p>
+    }
+    <form asp-controller="Program" asp-action="Plan" method="post" class="program-plan plan-editor" data-full-day-hours="@dashboard.Policy.DailyHours.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+        <input type="hidden" name="id" value="@participation.Id" />
+        <input type="hidden" name="year" value="@dashboard.Year" />
+        <input type="hidden" name="month" value="@dashboard.Month" />
+        <div class="plan-editor-top">
+            <div><span class="plan-editor-kicker">ÇALIŞMA TAKVİMİ</span><h3>@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture)</h3><p>Ders olmayan zamanları seçin. Gün ayrıntılarını açmak için takvimden bir güne dokunun.</p></div>
+            <div class="product-plan-summary"><div><span>Seçili çalışma</span><strong><span data-plan-hours>0</span> saat</strong></div><div><span>Çalışma tarihi</span><strong><span data-plan-days>0</span> gün</strong></div></div>
+        </div>
+        <div class="plan-editor-legend" aria-label="Takvim açıklaması">
+            <span><span aria-hidden="true">✅</span> Uygun / seçili</span><span><span aria-hidden="true">🚫</span> Resmi tatil / kapalı</span><span><span aria-hidden="true">⚠️</span> Kısmi çakışma</span><span><span aria-hidden="true">❓</span> Belirlenmemiş</span>
+        </div>
+        <div class="plan-editor-calendar" role="group" aria-label="@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture) çalışma günü seçimi">
+            @foreach (var heading in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" }) { <span class="plan-editor-weekday">@heading</span> }
+            @for (var blank = 0; blank < offset; blank++) { <span class="plan-editor-blank" aria-hidden="true"></span> }
+            @for (var n = 1; n <= DateTime.DaysInMonth(dashboard.Year, dashboard.Month); n++)
+            {
+                var date = new DateOnly(dashboard.Year, dashboard.Month, n);
+                var weekday = (int)date.DayOfWeek;
+                weekly.TryGetValue(weekday, out var classes);
+                var holiday = dashboard.Holidays.FirstOrDefault(h => h.Date == date);
+                var weekend = weekday is 0 or 6;
+                var outside = date < participation.Start || participation.End != null && date > participation.End;
+                var fullClass = classes?.MorningClass == true && classes.AfternoonClass;
+                var partialClass = classes?.MorningClass == true || classes?.AfternoonClass == true;
+                var savedDay = saved?.Days.FirstOrDefault(d => d.Date == date);
+                var exam = saved?.Exclusions.Any(d => d.Date == date) == true;
+                var blocked = holiday != null || weekend || outside || fullClass || !scheduleReady;
+                var status = holiday != null ? "Resmi tatil" : outside ? "Katılım dönemi dışında" : weekend ? "Hafta sonu" : !scheduleReady ? "Belirlenmemiş · Ders formu gerekli" : fullClass ? "Tam gün ders" : exam ? "Sınav günü" : partialClass ? "Kısmi çakışma · Açıklama gerekli" : savedDay != null ? "Uygun · Seçili" : "Uygun";
+                var state = holiday != null ? "holiday" : weekend || outside ? "closed" : fullClass ? "class-full" : !scheduleReady ? "neutral" : partialClass ? "partial" : savedDay != null ? "selected" : "available";
+                var week = IskurOtomasyonu.Services.AttendanceService.Monday(date);
+                var adjacentCount = dashboard.AdjacentWorkDays.Count(d => d.ParticipationId == participation.Id && IskurOtomasyonu.Services.AttendanceService.Monday(d.Date) == week);
+                <div class="plan-editor-day" data-date="@date.ToString("yyyy-MM-dd")" data-week="@week.ToString("yyyy-MM-dd")" data-adjacent-count="@adjacentCount" data-morning-class="@(classes?.MorningClass == true ? "true" : "false")" data-afternoon-class="@(classes?.AfternoonClass == true ? "true" : "false")" data-selected="@(savedDay != null ? "true" : "false")" data-slot="@(savedDay?.Slot ?? "")" data-start="@(savedDay?.StartTime?.ToString("HH:mm") ?? "")" data-end="@(savedDay?.EndTime?.ToString("HH:mm") ?? "")" data-state="@state">
+                    <button type="button" class="plan-editor-day-button" data-open-plan-day disabled="@(blocked || exam)" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM dddd", culture): @status@(savedDay != null ? $", {savedDay.Slot} çalışma" : "")">
+                        <span class="plan-editor-date">@date.Day</span>
+                        <span class="plan-editor-status"><span aria-hidden="true">@(holiday != null || weekend || outside || fullClass ? "🚫" : !scheduleReady ? "❓" : partialClass ? "⚠️" : "✅")</span> <span data-day-status>@status</span></span>
+                        @if (partialClass) { <small>@(classes!.MorningClass ? "Sabah ders" : "Öğleden sonra ders")</small> }
+                        <strong data-day-work>@(savedDay != null ? $"{savedDay.Slot} · {savedDay.Hours} saat" : "")</strong>
+                        @if (holiday != null) { <small>@holiday.Name</small> }
+                    </button>
+                    @if (!blocked || savedDay != null && !outside && !weekend && holiday == null)
+                    {
+                        <label class="plan-editor-exam"><input type="checkbox" class="exam-day" name="exams" value="@date.ToString("yyyy-MM-dd")" checked="@exam" /> Sınav günü</label>
+                    }
+                    @if (blocked && savedDay != null) { <button type="button" class="plan-editor-remove" data-remove-plan-day>Eski seçimi kaldır</button> }
+                </div>
+            }
+        </div>
+        <p class="plan-editor-help">Haftada en fazla üç çalışma tarihi seçilebilir. Yarım gün de bir tarih sayılır. Dersli bir günde yalnız boş olan dilim açılır.</p>
+        <label class="plan-editor-reason">Gerekli durumlarda açıklama<textarea name="explanation" maxlength="2000" class="form-control">@saved?.Explanation</textarea></label>
+        <label class="plan-editor-declaration"><input type="checkbox" name="declaration" value="true" required /> Ders ve sınav bilgilerimin doğru olduğunu onaylıyorum.</label>
+        <p class="plan-editor-validation" data-plan-validation role="alert" hidden></p>
+        <button class="btn btn-primary plan-editor-save" disabled="@(!scheduleReady)">Planı onaya gönder</button>
+        <dialog class="plan-day-dialog" aria-labelledby="plan-day-title">
+            <div class="plan-day-header"><div><small>GÜNÜN ÇALIŞMA PLANI</small><h3 id="plan-day-title" data-dialog-date></h3></div><button type="button" data-close-plan-day aria-label="Kapat">×</button></div>
+            <div class="plan-day-body">
+                <p class="plan-day-intro" data-dialog-intro></p>
+                <label class="plan-day-block"><input type="checkbox" data-block="morning" /><span><strong>Öğleden önce</strong><small>08.00 – 12.00</small></span><em data-block-note="morning"></em></label>
+                <label class="plan-day-block"><input type="checkbox" data-block="afternoon" /><span><strong>Öğleden sonra</strong><small>13.00 – 17.00</small></span><em data-block-note="afternoon"></em></label>
+                <div class="plan-day-times"><label>Başlangıç<input type="time" data-day-start min="08:00" max="20:00" step="900" /></label><label>Bitiş<input type="time" data-day-end min="08:00" max="20:00" step="900" /></label></div>
+                <p class="plan-day-error" data-dialog-error role="alert" hidden></p>
+            </div>
+            <div class="plan-day-actions"><button type="button" class="btn btn-outline-secondary" data-clear-plan-day>Seçimi kaldır</button><button type="button" class="btn btn-primary" data-save-plan-day>Günü kaydet</button></div>
+        </dialog>
+    </form>
+</details>

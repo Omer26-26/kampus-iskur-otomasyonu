@@ -137,6 +137,7 @@ if(args.Contains("--schema")){
 var passed=0;
 void Check(bool condition,string name) { if(!condition) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); passed++; }
 AcademicCalendarTests.Run(Check);
+WeeklyClassPlanTests.Run(Check);
 AccountConventionTests.Run(Check);
 DocumentFormatTests.Run(Check);
 await DocumentDownloadTests.Run(Check);
@@ -335,8 +336,9 @@ managerApi.Request.Headers["X-Requested-With"]="XMLHttpRequest";
 Check(await managerApi.Settings(10,7.5m,2,3,1,31) is JsonResult && managerApi.TempData.ContainsKey("ProgramMessage"),"Fetch kaydı başarı mesajını tüketmeden döner");
 managerApi.Request.Headers.Remove("X-Requested-With");
 var nextDates=new[]{2,9,16,23,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
+Check(await controller.SaveWeeklyClasses(p.StudentId, [], []) is RedirectToActionResult && await db.WeeklyClasses.CountAsync(c=>c.StudentId==p.StudentId)==5,"Öğrenci haftalık ders formunu kaydeder");
 Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is BadRequestObjectResult,"Saatleri eksik aylık plan reddedilir");
-Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null,startTimes:nextDates.Select(_=>"08:30").ToArray(),endTimes:nextDates.Select(_=>"12:15").ToArray()) is RedirectToActionResult,"Öğrenci aylık plan kaydı uç noktası");
+Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null,startTimes:nextDates.Select(_=>"08:15").ToArray(),endTimes:nextDates.Select(_=>"12:00").ToArray()) is RedirectToActionResult,"Öğrenci aylık plan kaydı uç noktası");
 var nextPlan=await db.Plans.Include(p=>p.Days).SingleAsync(x=>x.Year==2026&&x.Month==11);
 Check(nextPlan.Days.Sum(d=>d.Hours)==18.75m&&nextPlan.State=="Bekliyor","Yarım gün plan saatleri ve onay durumu");
 Check(await managerApi.ApprovePlan(nextPlan.Id,true,"Sentetik plan onayı") is RedirectToActionResult,"Yetkili plan onayı");
@@ -427,7 +429,7 @@ var combinedDashboard=await Dashboard(managerApi,person.Department,advisor,perso
 Check(combinedDashboard.Students.Any(x=>x.Id==p.Id)&&combinedDashboard.Students.All(x=>x.Student.Department==person.Department&&x.AdvisorId==advisor&&x.StudentId==person.Id),"BASIC TC-026: Birleşik bölüm danışman öğrenci filtreleri birlikte uygulanır");
 Check(((List<StudentFilterOption>)managerApi.ViewBag.FilterStudents).Any(x=>x.Id==otherPerson.Id),"BASIC TC-027: Filtre seçenekleri sonuca daralmaz");
 var revisedDates=new[]{3,10,17,24,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
-var revisionResult=await controller.Plan(p.Id,2026,11,revisedDates,revisedDates.Select(_=>"Öğleden önce").ToArray(),revisedDates.Select(_=>false).ToArray(),true,null,startTimes:revisedDates.Select(_=>"08:30").ToArray(),endTimes:revisedDates.Select(_=>"12:15").ToArray());
+var revisionResult=await controller.Plan(p.Id,2026,11,revisedDates,revisedDates.Select(_=>"Öğleden önce").ToArray(),revisedDates.Select(_=>false).ToArray(),true,null,startTimes:revisedDates.Select(_=>"08:15").ToArray(),endTimes:revisedDates.Select(_=>"12:00").ToArray());
 var revisedPlan=await db.Plans.AsNoTracking().Include(x=>x.Days).SingleAsync(x=>x.ParticipationId==p.Id&&x.Year==2026&&x.Month==11);
 Check(revisionResult is RedirectToActionResult&&revisedPlan.Id==nextPlan.Id&&revisedPlan.State=="Bekliyor"&&revisedPlan.Days.Select(x=>x.Date).Order().SequenceEqual(revisedDates.Order()),"BASIC TC-020: Plan düzenleme günleri değiştirir tekil planı korur ve yeniden onaya gönderir");
 Check(ProgramWorkspace.Allows("HEAD","leave") && ProgramWorkspace.Allows("ADVISOR","leave"),"Bölüm başkanı ve danışman izin görünümüne erişebilir");
