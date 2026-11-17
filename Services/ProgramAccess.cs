@@ -13,6 +13,7 @@ public class ProgramAccess(ApplicationDbContext accounts)
     public string TcNo { get; private set; } = "";
     public string StudentNo { get; private set; } = "";
     public Guid? ProgramStudentId { get; private set; }
+    public bool CanReviewLeave => Role == "SUPER" || Role == "FACULTY" && Title is "Dekan" or "Fakülte sekreteri";
     public bool Manager => Role is "SUPER" or "FACULTY";
     public async Task<bool> Load(ISession session)
     {

@@ -13,7 +13,7 @@
 <label>E-posta<input name="email" type="email" required class="form-control" maxlength="150" autocomplete="email"/></label>
 <label>Telefon<input name="phone" type="tel" required class="form-control" maxlength="30" autocomplete="tel"/></label>
 <label>IBAN<input name="iban" required class="form-control" pattern="TR[0-9]{24}" maxlength="26" placeholder="TR ile başlayan 26 karakter" aria-describedby="registration-iban-help"/><small id="registration-iban-help" class="product-help">Boşluk kullanmadan giriniz.</small></label>
-<label>Programa başlangıç tarihi<input name="start" type="date" required class="form-control"/></label>
+<label>Katılım türü<select name="isReserve" class="form-select"><option value="false">Asil — 10 iş günü</option><option value="true">Yedek — 7 iş günü</option></select></label><label>Programa başlangıç tarihi<input name="start" type="date" required class="form-control"/></label>
 <div class="product-actions"><button class="btn btn-primary">Öğrenci kaydını oluştur</button></div>
 </form></details>
 }

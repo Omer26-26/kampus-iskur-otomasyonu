@@ -7,7 +7,7 @@ var current=Model.Students.Where(p=>p.Start<=AttendanceService.Today&&(p.End==nu
 var usedLeave=ProgramRules.Used(Model.Leaves.Where(l=>l.ParticipationId==current?.Id).ToList());
 <article><span><i class="bi bi-calendar3" aria-hidden="true"></i> Planlanan çalışma</span><strong>@Model.Plans.Sum(p=>p.Days.Sum(d=>d.Hours)) <small>saat</small></strong><small>Seçili ayın çalışma planı</small></article>
 <article><span><i class="bi bi-check2-circle" aria-hidden="true"></i> Tamamlanan çalışma</span><strong>@Model.Attendance.Where(a=>a.PlannedDay.Date.Year==Model.Year&&a.PlannedDay.Date.Month==Model.Month).Sum(a=>a.Hours) <small>saat</small></strong><small>Doğrulanmış devam kayıtları</small></article>
-<article><span><i class="bi bi-calendar2-heart" aria-hidden="true"></i> Kalan izin hakkı</span><strong>@(current==null?"—":(Model.Policy.LeaveDays-usedLeave).ToString()) <small>gün</small></strong><small>Güncel katılım döneminizde</small></article>
+<article><span><i class="bi bi-calendar2-heart" aria-hidden="true"></i> Kalan izin hakkı</span><strong>@(current==null?"—":(ProgramLeaveRules.Entitlement(current)-usedLeave).ToString()) <small>gün</small></strong><small>Güncel katılım döneminizde</small></article>
 <article><span><i class="bi bi-list-check" aria-hidden="true"></i> Bekleyen görevler</span><strong>@Model.Tasks.Count(t=>!t.Completed)</strong><small>Görüntülenen katılım dönemlerinde</small></article>
 }else{
 <article><span>Öğrenci sayısı</span><strong>@Model.Students.Select(p=>p.StudentId).Distinct().Count()</strong><small>Seçili filtreler kapsamında</small></article>

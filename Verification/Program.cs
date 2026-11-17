@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}
 
+if(args.Contains("--leave-flow-tests")){await LeaveFlowTests.Run();return;}
 if(args.Contains("--member-import-tests")){await MemberImportTests.Run();return;}
 if(args.Contains("--manual-registration-tests")){await ManualRegistrationTests.Run();return;}
 
@@ -269,7 +270,7 @@ Check(await headApi.Assign(other.Id,"Yetkisiz",null) is StatusCodeResult {Status
 db.Days.Add(new(){PlanId=plan.Id,Date=new(2026,10,21),Slot="Öğleden önce",Hours=3.75m});await db.SaveChangesAsync();
 Check(await controller.Leave(p.Id,new(2026,10,20),new(2026,10,20),"İzin","Sentetik gerekçe") is BadRequestObjectResult,"Devam kaydıyla çakışan izin reddi");
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Sentetik gerekçe") is RedirectToActionResult,"Yarım gün izin başvurusu uç noktası");
-var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==.5m&&requested.State=="Bekliyor","İzin başvurusunda yarım gün ve bekleyen durum");
+var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==1m&&requested.State=="Bekliyor","İzin başvurusunda tam iş günü ve bekleyen durum");
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Kısa") is BadRequestObjectResult,"Kısa izin gerekçesi sunucuda reddedilir");
 Check(ProgramLeaveRules.ValidateReason(new string('a',501))!=null,"Uzun izin gerekçesi reddedilir");
 var balanceCases = new List<ProgramLeave> {
@@ -300,10 +301,10 @@ leaveLimit.LeaveDays = .5m;
 var balanceTestDay = new PlannedDay{PlanId=plan.Id,Date=new(2026,10,22),Slot="Tam",Hours=7.5m};
 db.Days.Add(balanceTestDay);
 await db.SaveChangesAsync();
-Check(await controller.Leave(p.Id,new(2026,10,22),new(2026,10,22),"İzin","Sentetik gerekçe") is RedirectToActionResult,"İzin sınırı aşım riski talebi otomatik reddetmez");
+Check(await controller.Leave(p.Id,new(2026,10,22),new(2026,10,22),"İzin","Sentetik gerekçe") is RedirectToActionResult,"Eski genel parametre sabit asil hakkını değiştirmez");
 leaveLimit.LeaveDays = .25m; await db.SaveChangesAsync();
 var overLimitRequest=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,22));
-Check(await managerApi.ReviewLeave(overLimitRequest.Id,true,"Yetkili gerekçeli istisna kararı") is RedirectToActionResult && overLimitRequest.State=="Onaylandı" && ProgramRules.Warning(1,0,leaveLimit,0).Contains("aşım"),"Sınır aşımında gerekçeli idari karar saklanır ve uyarı üretilir");
+Check(await managerApi.ReviewLeave(overLimitRequest.Id,true,"Yetkili gerekçeli istisna kararı") is RedirectToActionResult && overLimitRequest.State=="Onaylandı" && !ProgramRules.Warning(1,0,leaveLimit,0,ProgramLeaveRules.Entitlement(p)).Contains("aşım"),"Asil hakkı içindeki karar eski genel parametreden bağımsızdır");
 db.Leaves.Remove(overLimitRequest);
 leaveLimit.LeaveDays = originalLeaveLimit; db.Days.Remove(balanceTestDay); await db.SaveChangesAsync();
 Check(await controller.MarkAttendance(plan.Days[0].Id,true,"Yetkisiz") is StatusCodeResult{StatusCode:403},"Öğrenci var/yok kararı veremez");
@@ -327,11 +328,11 @@ Check(await scopedLocationApi.CampusLocationSettings(AttendanceCampusSeed.MainId
 Check(await scopedLocationApi.AssignFacultyCampus(person.Faculty,AttendanceCampusSeed.MainId,"Yetkisiz eşleştirme") is StatusCodeResult{StatusCode:403},"Fakülte yetkilisi yerleşke eşleştirmesini değiştiremez");
 staff.Role="SUPER"; await accounts.SaveChangesAsync();
 Check(await managerApi.ReviewLeave(requested.Id,true,"Sentetik onay") is RedirectToActionResult,"Dekanlık izin onayı uç noktası");
-Check(ProgramRules.Used(await db.Leaves.ToListAsync())==.5m,"Onay sonrası bakiye güncellemesi");
+Check(ProgramRules.Used(await db.Leaves.ToListAsync())==1m,"Onay sonrası bakiye güncellemesi");
 Check(await managerApi.ReviewLeave(requested.Id,false,"Tekrar") is ConflictResult,"İzin kararı ikinci kez uygulanamaz");
-Check(await managerApi.Settings(12,7.5m,2,3,1,31) is RedirectToActionResult&&(await db.Policies.SingleAsync()).LeaveDays==12,"Kod değiştirmeden izin parametresi güncelleme");
+Check(await managerApi.Settings(10,7.5m,2,3,1,31) is RedirectToActionResult&&(await db.Policies.SingleAsync()).LeaveDays==10,"Sabit 10/7 hakkıyla program parametreleri güncellenir");
 managerApi.Request.Headers["X-Requested-With"]="XMLHttpRequest";
-Check(await managerApi.Settings(12,7.5m,2,3,1,31) is JsonResult && managerApi.TempData.ContainsKey("ProgramMessage"),"Fetch kaydı başarı mesajını tüketmeden döner");
+Check(await managerApi.Settings(10,7.5m,2,3,1,31) is JsonResult && managerApi.TempData.ContainsKey("ProgramMessage"),"Fetch kaydı başarı mesajını tüketmeden döner");
 managerApi.Request.Headers.Remove("X-Requested-With");
 var nextDates=new[]{2,9,16,23,30}.Select(d=>new DateOnly(2026,11,d)).ToArray();
 Check(await controller.Plan(p.Id,2026,11,nextDates,nextDates.Select(_=>"Öğleden önce").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is BadRequestObjectResult,"Saatleri eksik aylık plan reddedilir");

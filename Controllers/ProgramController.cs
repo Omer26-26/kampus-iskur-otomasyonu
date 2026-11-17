@@ -170,19 +170,19 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> StartParticipation(Guid studentId,DateOnly start)
+    public async Task<IActionResult> StartParticipation(Guid studentId,DateOnly start,bool isReserve=false)
     {
         if(!access.Manager||start==default)return StatusCode(403);
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var person=await db.Students.SingleOrDefaultAsync(s=>s.Id==studentId&&(access.Role=="SUPER"||s.Faculty==access.Faculty));
         if(person==null)return NotFound();
         if(await db.Participations.AnyAsync(p=>p.StudentId==studentId))return Conflict("Bu öğrenci için katılım zaten var. Yeni dönem işlemini kullanınız.");
-        db.Participations.Add(new(){Student=person,Start=start,Decision="Yetkili tarafından başlangıç tarihi doğrulanarak açıldı."});
+        db.Participations.Add(new(){Student=person,Start=start,IsReserve=isReserve,Decision="Yetkili tarafından başlangıç tarihi doğrulanarak açıldı."});
         Audit("İlk katılım",studentId,start.ToString("yyyy-MM-dd"));await db.SaveChangesAsync();await tx.CommitAsync();return Done("Hesaba bağlı ilk katılım açıldı.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start)
+    public async Task<IActionResult> Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start, bool isReserve=false)
     {
         if (!access.Manager || access.Role != "SUPER" && faculty != access.Faculty) return StatusCode(403);
         var person = new ProgramStudent { TcNo = tcNo, StudentNo = studentNo, Name = name, Faculty = faculty, Department = department, Email = email?.Trim().ToLowerInvariant() ?? "", Phone = phone, Iban = iban?.Replace(" ", "").ToUpperInvariant() ?? "", RegistrationYear = start.Year };
@@ -193,19 +193,19 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if (await db.Students.AnyAsync(p => p.StudentNo == studentNo || p.Email == person.Email)) return Conflict("Mükerrer numara/e-posta.");
         person.AcademicDepartment=await DepartmentFor(faculty,department);
         if(!person.AcademicDepartment.Active)return BadRequest("Bölüm pasif.");
-        db.Students.Add(person); db.Participations.Add(new() { Student = person, Start = start }); Audit("Öğrenci kaydı", person.Id);
+        db.Students.Add(person); db.Participations.Add(new() { Student = person, Start = start, IsReserve = isReserve }); Audit("Öğrenci kaydı", person.Id);
         try { await db.SaveChangesAsync(); } catch (DbUpdateException) { return Conflict("Kayıt veri bütünlüğü kuralına uymuyor."); }
         return Done("Öğrenci ve ilk katılım dönemi kaydedildi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> NewPeriod(Guid id, DateOnly start)
+    public async Task<IActionResult> NewPeriod(Guid id, DateOnly start, bool isReserve=false)
     {
         if (!access.Manager || start == default) return StatusCode(403);
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await db.Participations.AnyAsync(x => x.StudentId == p.StudentId && (x.End == null || x.End >= start))) return BadRequest("Önce önceki katılımı bitiriniz; dönemler çakışamaz.");
-        db.Participations.Add(new() { StudentId = p.StudentId, Start = start }); p.Student.Active = true; Audit("Yeni katılım", p.StudentId);
+        db.Participations.Add(new() { StudentId = p.StudentId, Start = start, IsReserve = isReserve }); p.Student.Active = true; Audit("Yeni katılım", p.StudentId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Önceki kayıtlar korunarak yeni dönem açıldı.");
     }
 
@@ -332,7 +332,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var plan = await db.Plans.Include(x => x.Days).Include(x=>x.Exclusions).SingleOrDefaultAsync(x => x.ParticipationId == id && x.Year == year && x.Month == month);
         if (plan != null && await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == plan.Id)) return BadRequest("Devam kaydı bulunan plan değiştirilemez.");
-        if (plan != null && await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State != "Reddedildi" && l.Start <= new DateOnly(year,month,1).AddMonths(1).AddDays(-1) && l.End >= new DateOnly(year,month,1))) return BadRequest("Bu ayın izin talepleri varken plan değiştirilemez.");
+        if (plan != null && await db.Leaves.AnyAsync(l => l.ParticipationId == id && (l.State == "Bekliyor" || l.State == "Onaylandı") && l.Start <= new DateOnly(year,month,1).AddMonths(1).AddDays(-1) && l.End >= new DateOnly(year,month,1))) return BadRequest("Bu ayın izin talepleri varken plan değiştirilemez.");
         var other = await db.Days.Where(d => d.Plan.ParticipationId == id && (d.Plan.Year != year || d.Plan.Month != month)).Select(d => d.Date).ToListAsync();
         if (other.Concat(dates).GroupBy(AttendanceService.Monday).Any(g => g.Count() > 3)) return BadRequest("Komşu ay dahil haftada en fazla üç gün olabilir.");
         if (plan == null) { plan = new() { ParticipationId = id, Year = year, Month = month }; db.Plans.Add(plan); }
@@ -363,17 +363,53 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ParticipationKind(Guid id, bool isReserve, string reason)
+    {
+        if (!access.CanReviewLeave) return StatusCode(403);
+        if (!Text(reason)) return BadRequest("Değişiklik gerekçesi zorunludur (en fazla 2000 karakter).");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var participation = await Scoped.SingleOrDefaultAsync(p => p.Id == id);
+        if (participation == null) return StatusCode(403);
+        var leaves = await db.Leaves.Where(l => l.ParticipationId == id).ToListAsync();
+        if (ProgramLeaveRules.Available(ProgramLeaveRules.Entitlement(isReserve), leaves) < 0)
+            return Conflict("Mevcut izinler yeni hakkı aşıyor. Önce bekleyen talepleri ve izin geçmişini kontrol edin.");
+        var before = participation.IsReserve;
+        participation.IsReserve = isReserve;
+        Audit("Katılım türü", id, $"Yedek: {before} -> {isReserve}; {reason.Trim()}");
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Done("Katılım türü ve izin hakkı güncellendi.");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelLeave(Guid id)
+    {
+        if (access.Role != "STUDENT") return StatusCode(403);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var leave = await db.Leaves.SingleOrDefaultAsync(l => l.Id == id && Scoped.Select(p => p.Id).Contains(l.ParticipationId));
+        if (leave == null) return StatusCode(403);
+        if (leave.State != "Bekliyor") return Conflict("Yalnızca bekleyen talepler geri çekilebilir.");
+        leave.State = "İptal edildi";
+        Audit("İzin talebi geri çekildi", id);
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Done("Talep geri çekildi; ayrılan izin hakkı serbest bırakıldı.");
+    }
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Leave(Guid id, DateOnly start, DateOnly end, string type, string reason)
     {
         if (access.Role != "STUDENT" || type is not ("İzin" or "Sağlık raporu" or "Özel durum") || start == default || end < start || end.DayNumber-start.DayNumber > 365) return BadRequest();
         if (ProgramLeaveRules.ValidateReason(reason) is string reasonError) return BadRequest(reasonError);
-        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active || start < p.Start || p.End != null && end > p.End) return StatusCode(403);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        if (await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State != "Reddedildi" && l.Start <= end && l.End >= start)) return Conflict("Çakışan izin talebi var.");
+        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active || start < p.Start || p.End != null && end > p.End) return StatusCode(403);
+        if (await db.Leaves.AnyAsync(l => l.ParticipationId == id && (l.State == "Bekliyor" || l.State == "Onaylandı") && l.Start <= end && l.End >= start)) return Conflict("Çakışan izin talebi var.");
         var days = await db.Days.Where(d => d.Plan.ParticipationId == id && d.Plan.State == "Onaylandı" && d.Date >= start && d.Date <= end).ToListAsync();
         if (days.Count == 0) return BadRequest("Tarihlerde onaylı çalışma günü yok.");
         if (await db.Attendance.AnyAsync(a => days.Select(d => d.Id).Contains(a.PlannedDayId))) return BadRequest("Devam kaydı olan güne izin istenemez.");
-        var requestedDays = days.Sum(d => d.Slot == "Tam" ? 1m : .5m);
+        var holidays = (await db.Holidays.Where(h => h.Date >= start && h.Date <= end).Select(h => h.Date).ToListAsync()).ToHashSet();
+        var requestedDays = ProgramLeaveRules.CountDays(days, holidays);
+        if (requestedDays <= 0) return BadRequest("Tarihlerde izin kullanılabilecek iş günü yok.");
+        var existingLeaves = await db.Leaves.Where(l => l.ParticipationId == id).ToListAsync();
+        if (type == "İzin" && !ProgramLeaveRules.CanRequest(ProgramLeaveRules.Entitlement(p), existingLeaves, requestedDays))
+            return BadRequest("İzin hakkınız yetersiz. Asil katılımcılar 10, yedekten girenler 7 iş günü izin kullanabilir; bekleyen talepler de bakiyeden ayrılır.");
 
         var leave = new ProgramLeave { ParticipationId = id, Start = start, End = end, Type = type, Reason = reason.Trim(), Days = requestedDays };
         db.Leaves.Add(leave); Audit("İzin başvurusu",leave.Id); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done("Talep değerlendirmeye alındı.");
@@ -382,12 +418,29 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ReviewLeave(Guid id, bool approve, string note)
     {
-        if (!access.Manager || !Text(note)) return StatusCode(403);
+        if (!access.CanReviewLeave) return StatusCode(403);
+        if (!Text(note)) return BadRequest("Karar gerekçesi zorunludur ve en fazla 2000 karakter olabilir.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var leave = await db.Leaves.SingleOrDefaultAsync(l => l.Id == id && Scoped.Select(p => p.Id).Contains(l.ParticipationId));
         if (leave == null) return StatusCode(403); if (leave.State != "Bekliyor") return Conflict();
         if (approve && await db.Attendance.AnyAsync(a => a.PlannedDay.Plan.ParticipationId == leave.ParticipationId && a.PlannedDay.Date >= leave.Start && a.PlannedDay.Date <= leave.End)) return Conflict("Devam kaydıyla çakışıyor.");
-        leave.State = approve ? "Onaylandı" : "Reddedildi"; leave.ReviewNote = note; leave.ReviewedBy = access.ActorId; leave.ReviewedAt = clock.GetUtcNow().UtcDateTime;
+        if (approve)
+        {
+            var participation = await Scoped.SingleAsync(p => p.Id == leave.ParticipationId);
+            if (!participation.Student.Active || leave.Start < participation.Start || participation.End != null && leave.End > participation.End)
+                return Conflict("Öğrencinin güncel katılım durumu izin tarihleriyle uyuşmuyor.");
+            if (leave.Type == "Sağlık raporu" && string.IsNullOrWhiteSpace(leave.DocumentPath)) return BadRequest("Sağlık raporu onaylanmadan önce belge eklenmelidir.");
+            var planned = await db.Days.Where(d => d.Plan.ParticipationId == leave.ParticipationId && d.Plan.State == "Onaylandı" && d.Date >= leave.Start && d.Date <= leave.End).ToListAsync();
+            var holidays = (await db.Holidays.Where(h => h.Date >= leave.Start && h.Date <= leave.End).Select(h => h.Date).ToListAsync()).ToHashSet();
+            var counted = ProgramLeaveRules.CountDays(planned, holidays);
+            if (counted <= 0) return Conflict("Talep tarihlerinde onaylı iş günü kalmadı.");
+            var others = await db.Leaves.Where(l => l.ParticipationId == leave.ParticipationId && l.Id != id).ToListAsync();
+            if (others.Any(l => l.State == "Onaylandı" && l.Start <= leave.End && l.End >= leave.Start)) return Conflict("Onaylı izinle çakışıyor.");
+            if (leave.Type == "İzin" && !ProgramLeaveRules.CanRequest(ProgramLeaveRules.Entitlement(participation), others, counted))
+                return Conflict("İzin hakkı yetersiz; onaylanan ve bekleyen talepler toplamı dönem hakkını aşamaz.");
+            leave.Days = counted;
+        }
+        leave.State = approve ? "Onaylandı" : "Reddedildi"; leave.ReviewNote = note.Trim(); leave.ReviewedBy = access.ActorId; leave.ReviewedAt = clock.GetUtcNow().UtcDateTime;
         Audit("İzin değerlendirmesi",id,$"{leave.State}: {note}"); await db.SaveChangesAsync(); await tx.CommitAsync(); return Done(approve ? (leave.Type == "İzin" ? "İzin onaylandı; izin bakiyesi güncellendi." : "Talep onaylandı; normal izin bakiyesi değişmedi.") : "İzin talebi gerekçeyle reddedildi.");
     }
 
@@ -649,7 +702,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Settings([ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal leaveDays, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal dailyHours, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal warningDays, int absenceLimit, int editFromDay, int editUntilDay,int maxPlanningMonthsAhead=1)
     {
         if (access.Role != "SUPER") return StatusCode(403);
-        if (leaveDays < 0 || leaveDays > 365 || dailyHours <= 0 || dailyHours > 12 || warningDays < 0 || warningDays > leaveDays || absenceLimit < 1 || editFromDay < 1 || editUntilDay > 31 || editUntilDay < editFromDay||maxPlanningMonthsAhead<0||maxPlanningMonthsAhead>12) return BadRequest();
+        if (leaveDays != 10 || dailyHours <= 0 || dailyHours > 12 || warningDays < 0 || warningDays > leaveDays || absenceLimit < 1 || editFromDay < 1 || editUntilDay > 31 || editUntilDay < editFromDay||maxPlanningMonthsAhead<0||maxPlanningMonthsAhead>12) return BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var p = await db.Policies.SingleOrDefaultAsync(p => p.Id == 1); if (p == null) { p = new(){Id=0}; db.Policies.Add(p); }
         Audit("Önceki parametreler",1,JsonSerializer.Serialize(p)); p.LeaveDays=leaveDays; p.DailyHours=dailyHours; p.WarningDays=warningDays; p.AbsenceLimit=absenceLimit; p.EditFromDay=editFromDay; p.EditUntilDay=editUntilDay;
@@ -754,9 +807,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
             var absent=plan.State != "Onaylandı" ? 0 : days.Count(d=>(d.Date<ProgramRules.Today(clock.GetUtcNow())||attendanceRows.Any(a=>a.PlannedDayId==d.Id&&a.State=="Corrected"&&a.Hours==0))&&!done.Any(a=>a.PlannedDayId==d.Id)&&!allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date));
             using var snapshot=JsonDocument.Parse(plan.ProfileSnapshot); string Snap(string key,string fallback)=>snapshot.RootElement.TryGetProperty(key,out var value)?value.ToString():fallback;
             var own=leaves.Where(l=>l.ParticipationId==p.Id).ToList(); var used=ProgramRules.Used(own); var pending=own.Where(l=>l.Type=="İzin"&&l.State=="Bekliyor").Sum(l=>l.Days);
-            var warning=ProgramRules.Warning(used,pending,policy,absent);var total=done.Sum(a=>a.Hours);
+            var warning=ProgramRules.Warning(used,pending,policy,absent,ProgramLeaveRules.Entitlement(p));var total=done.Sum(a=>a.Hours);
             if(minHours!=null&&total<minHours||attendance=="Var"&&done.Count==0||attendance=="Yok"&&absent==0||risk&&warning=="")continue;
-            rows.Add([access.Manager||access.Role=="STUDENT"?Snap("TcNo",p.Student.TcNo):"Gizli",Snap("Name",p.Student.Name),access.Manager||access.Role=="STUDENT"?Snap("Iban",p.Student.Iban):"Gizli",Snap("Department",p.Student.Department),Snap("Unit",p.Unit),$"{plan.Year}-{plan.Month:00}",string.Join(" ",days.OrderBy(d=>d.Date).Select(d=>$"{d.Date:dd}:{d.Slot}")),string.Join(" ",done.Select(a=>a.PlannedDay.Date.ToString("dd"))),total.ToString(System.Globalization.CultureInfo.InvariantCulture),days.Where(d=>allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date&&l.Type=="İzin")).Sum(d=>d.Slot=="Tam"?1m:.5m).ToString(),absent.ToString(),used.ToString(),pending.ToString(),(policy.LeaveDays-used).ToString(),warning,Snap("AdvisorId",p.AdvisorId?.ToString()??"Atanmadı"),tasks.Count(t=>t.ParticipationId==p.Id&&!t.Completed).ToString(),tasks.Count(t=>t.ParticipationId==p.Id&&t.Completed).ToString(),p.Student.Active?"Aktif":"Pasif",plan.State]);
+            rows.Add([access.Manager||access.Role=="STUDENT"?Snap("TcNo",p.Student.TcNo):"Gizli",Snap("Name",p.Student.Name),access.Manager||access.Role=="STUDENT"?Snap("Iban",p.Student.Iban):"Gizli",Snap("Department",p.Student.Department),Snap("Unit",p.Unit),$"{plan.Year}-{plan.Month:00}",string.Join(" ",days.OrderBy(d=>d.Date).Select(d=>$"{d.Date:dd}:{d.Slot}")),string.Join(" ",done.Select(a=>a.PlannedDay.Date.ToString("dd"))),total.ToString(System.Globalization.CultureInfo.InvariantCulture),days.Where(d=>allowed.Any(l=>l.Start<=d.Date&&l.End>=d.Date&&l.Type=="İzin")).Select(d=>d.Date).Distinct().Count().ToString(),absent.ToString(),used.ToString(),pending.ToString(),(ProgramLeaveRules.Entitlement(p)-used).ToString(),warning,Snap("AdvisorId",p.AdvisorId?.ToString()??"Atanmadı"),tasks.Count(t=>t.ParticipationId==p.Id&&!t.Completed).ToString(),tasks.Count(t=>t.ParticipationId==p.Id&&t.Completed).ToString(),p.Student.Active?"Aktif":"Pasif",plan.State]);
             var events=attendanceRows.Where(a=>days.Any(d=>d.Id==a.PlannedDayId)).OrderBy(a=>a.PlannedDay.Date).ToList();
             rows[^1]=[..rows[^1],string.Join(" ",events.Where(a=>a.State=="Open").Select(a=>a.PlannedDay.Date.ToString("dd"))),
                 string.Join(" | ",events.Select(a=>$"{a.PlannedDay.Date:dd}: "+(a.WindowId==null?"Yetkili kaydı":$"Giriş {a.At.ToOffset(TimeSpan.FromHours(3)):HH:mm:ss}")+(a.CheckoutAt==null?"":$" Çıkış {a.CheckoutAt.Value.ToOffset(TimeSpan.FromHours(3)):HH:mm:ss}")+(a.State=="Open"?" (çıkış bekleniyor)":a.Hours>0?" (var)":" (yok)")))];

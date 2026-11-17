@@ -40,7 +40,7 @@ public class AttendanceService(RelationalAttendanceStore store)
         if ((status == "E" && !Training(data, member, date)) || (status == "1" && Training(data, member, date))) return "Eğitim günü için E, çalışma günü için 1 kullanınız.";
         var old = data.Entries.FirstOrDefault(e => e.MemberId == member.Id && e.Date == date);
         if (status == "İ" && !received && old?.LeaveReceivedAt == null) return "İmzalı izin dilekçesi fakülte yetkilisine teslim edilmeden izinli sayılamaz.";
-        if (status == "İ" && data.Entries.Count(e => e.MemberId == member.Id && e.Status == "İ" && e.Date != date) >= (Profile(data, member.Id)?.IsReserve == true ? 7 : 10)) return "Öğrencinin izin hakkı doldu.";
+        if (status == "İ" && data.Entries.Count(e => e.MemberId == member.Id && e.Status == "İ" && e.Date != date) >= ProgramLeaveRules.Entitlement(Profile(data, member.Id)?.IsReserve == true)) return "Öğrencinin izin hakkı doldu.";
         var before = Cell(data, member, date);
         data.Entries.RemoveAll(e => e.MemberId == member.Id && e.Date == date);
         if (status != "") data.Entries.Add(new() { MemberId = member.Id, Date = date, Status = status,

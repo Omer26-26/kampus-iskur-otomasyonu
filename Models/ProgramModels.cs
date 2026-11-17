@@ -20,6 +20,7 @@ public class ProgramStudent
 }
 public class Participation
 {
+    public bool IsReserve { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid StudentId { get; set; }
     public ProgramStudent Student { get; set; } = null!;

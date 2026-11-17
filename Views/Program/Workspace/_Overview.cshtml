@@ -5,7 +5,7 @@
     var pendingLeaves=Model.Leaves.Count(l=>l.State=="Bekliyor");
     var waitingTasks=Model.Tasks.Count(t=>!t.Completed);
     var missingAdvisor=Model.Students.Count(p=>p.AdvisorId==null);
-    var leaveRisk=Model.Students.Count(p=>Model.Leaves.Where(l=>l.ParticipationId==p.Id&&l.Type=="İzin"&&(l.State=="Bekliyor"||l.State=="Onaylandı")).Sum(l=>l.Days)>Model.Policy.LeaveDays);
+    var leaveRisk=Model.Students.Count(p=>Model.Leaves.Where(l=>l.ParticipationId==p.Id&&l.Type=="İzin"&&(l.State=="Bekliyor"||l.State=="Onaylandı")).Sum(l=>l.Days)>IskurOtomasyonu.Services.ProgramLeaveRules.Entitlement(p));
     var events=new List<(DateTime At,string Title,string Detail)>();
     events.AddRange(Model.Plans.Select(p=>(p.ChangedAt,"Aylık plan · "+p.State,$"{p.Year}-{p.Month:00}")));
     events.AddRange(Model.Leaves.Select(l=>(l.AppliedAt,"İzin talebi · "+l.State,$"{l.Start:dd.MM.yyyy} – {l.End:dd.MM.yyyy}")));

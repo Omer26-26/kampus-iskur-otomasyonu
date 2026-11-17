@@ -18,7 +18,7 @@ public class ProgramLegacyBridge(ProgramDbContext program,LegacyDbContext legacy
             var profile=profiles.SingleOrDefault(p=>p.MemberId==m.Id);
             if(profile?.StartDate==null){if(!await program.Participations.AnyAsync(p=>p.StudentId==student.Id))waiting++;continue;}
             if(await program.Participations.AnyAsync(p=>p.StudentId==student.Id))continue;
-            program.Participations.Add(new(){Student=student,Start=profile.StartDate.Value,End=profile.EndDate,Decision="SQL arşivindeki kayıtlı katılım tarihleriyle aktarıldı. Geçmiş gün durumları SQL puantaj arşivinde korunur; saat uydurulmadı."});periods++;
+            program.Participations.Add(new(){Student=student,Start=profile.StartDate.Value,End=profile.EndDate,IsReserve=profile.IsReserve,Decision="SQL arşivindeki kayıtlı katılım tarihleriyle aktarıldı. Geçmiş gün durumları SQL puantaj arşivinde korunur; saat uydurulmadı."});periods++;
         }
         await program.SaveChangesAsync();await tx.CommitAsync();return(created,periods,waiting);
     }

@@ -66,7 +66,7 @@ public static class ProgramRules
         return CryptographicOperations.FixedTimeEquals(expected, Encoding.UTF8.GetBytes(token));
     }
     public static decimal Used(IEnumerable<ProgramLeave> leaves) => leaves.Where(l => l.State == "Onaylandı" && l.Type == "İzin").Sum(l => l.Days);
-    public static string Warning(decimal used, decimal pending, ProgramPolicy p, int absent) => used > p.LeaveDays || used + pending > p.LeaveDays ? "İzin sınırı aşımı veya aşım riski — yetkili incelemesi" : absent >= p.AbsenceLimit ? "Devamsızlık incelemesi gerekli" : p.LeaveDays - used <= p.WarningDays ? "İzin sınırına yaklaşıyor" : "";
+    public static string Warning(decimal used, decimal pending, ProgramPolicy p, int absent, decimal? entitlement = null) => used > (entitlement ?? p.LeaveDays) || used + pending > (entitlement ?? p.LeaveDays) ? "İzin sınırı aşımı veya aşım riski — yetkili incelemesi" : absent >= p.AbsenceLimit ? "Devamsızlık incelemesi gerekli" : (entitlement ?? p.LeaveDays) - used <= p.WarningDays ? "İzin sınırına yaklaşıyor" : "";
     public static string Csv(string? value)
     {
         var text=value??"";var start=text.TrimStart(' ','\t','\r','\n');
