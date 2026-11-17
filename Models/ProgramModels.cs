@@ -283,6 +283,7 @@ public static class ProgramWorkspace
         new Dictionary<string, (string, string)>
         {
             ["overview"] = ("Genel bakış", "Döneminizi görün, bekleyen işlemlerinize tek yerden ulaşın."),
+            ["profile"] = ("Profilim", "Öğrenci bilgilerinizi görüntüleyin ve ders bilgisi formuna ulaşın."),
             ["registration"] = ("Öğrenci kaydı", "Profil, belge ve katılım başlangıcını ayrı ayrı takip edin."),
             ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
             ["calendar"] = ("Takvimim", "Onaylı çalışma günlerinizi, ders ve sınav beyanlarınızı tek takvimde görün."),
@@ -294,12 +295,12 @@ public static class ProgramWorkspace
             ["reports"] = ("Dönem raporları", "Planlanan çalışma, gerçekleşen devam ve izin durumlarını birlikte inceleyin."),
             ["management"] = ("Program yönetimi", "Katalogları, kullanıcıları ve program parametrelerini yönetin.")
         };
-    public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (role switch
+    public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (view != "profile" || role == "STUDENT") && (role switch
     {
         "SUPER" or "FACULTY" => true,
         "HEAD" => view is "leave" or "overview" or "calendar" or "plan" or "assignment" or "attendance" or "tasks" or "reports",
         "ADVISOR" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
-        "STUDENT" => view is "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",
+        "STUDENT" => view is "profile" or "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",
         _ => false
     });
     public static bool CanAssignTask(string role) => role is "SUPER" or "FACULTY" or "HEAD" or "ADVISOR";

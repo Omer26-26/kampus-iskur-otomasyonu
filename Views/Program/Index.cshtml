@@ -26,6 +26,9 @@
         <partial name="Workspace/_Overview" model="Model"/>
         <partial name="Workspace/_RoleHome" model="Model"/>
     </section>
+    @if(ProgramWorkspace.Allows(Model.Role,"profile")){
+    <section data-workspace-section="profile" hidden="@(selected!="profile")" aria-label="Öğrenci profili"><partial name="Workspace/_Profile" model="Model"/></section>
+    }
     <section data-workspace-section="calendar" hidden="@(selected!="calendar")" aria-label="Aylık ve haftalık takvim">
         <partial name="Workspace/_Calendar" model="Model"/>
     </section>

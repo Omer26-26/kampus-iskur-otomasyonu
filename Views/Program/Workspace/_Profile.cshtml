@@ -1,0 +1,35 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@functions {
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "Henüz tanımlanmadı" : value;
+}
+@if(Model.Role == "STUDENT")
+{
+    <div class="product-grid">
+        <section class="product-panel">
+            <div class="product-panel-heading"><h2>Öğrenci bilgilerim</h2><p>Hesabınıza kayıtlı kişisel ve akademik bilgiler.</p></div>
+            @if(Model.AccountProfile is {} account)
+            {
+                <dl class="program-profile-grid">
+                    <div><dt>Ad soyad</dt><dd>@Display(account.Name)</dd></div>
+                    <div><dt>Öğrenci numarası</dt><dd>@Display(account.StudentNo)</dd></div>
+                    <div><dt>Fakülte</dt><dd>@Display(account.Faculty)</dd></div>
+                    <div><dt>Bölüm</dt><dd>@Display(account.Department)</dd></div>
+                    <div><dt>E-posta</dt><dd>@Display(account.Email)</dd></div>
+                    <div><dt>Telefon</dt><dd>@Display(account.Phone)</dd></div>
+                    <div><dt>Kayıt yılı</dt><dd>@(account.RegistrationYear > 0 ? account.RegistrationYear.ToString() : "Henüz tanımlanmadı")</dd></div>
+                    <div><dt>Öğrenci durumu</dt><dd>@(account.Active ? "Aktif" : "Pasif")</dd></div>
+                </dl>
+            }
+            else
+            {
+                <div class="product-notice" role="status">Hesabınıza bağlı öğrenci profili henüz bulunamadı. Bilgilerinizin tanımlanması için yetkili birimle iletişime geçin.</div>
+            }
+            <a asp-action="Index" asp-route-view="registration" data-workspace-view="registration" class="btn btn-outline-primary">Kayıt ve iletişim bilgileri</a>
+        </section>
+        <section class="product-panel">
+            <div class="product-panel-heading"><h2>Ders bilgilerim</h2><p>Ders bilgilerinizi aşağıdaki form üzerinden iletebilirsiniz.</p></div>
+            <p class="product-help">Ders bilgisi formu Google Forms üzerinden yeni sekmede açılır. Forma verdiğiniz yanıtlar bu ekranda otomatik olarak gösterilmez.</p>
+            <a href="https://docs.google.com/forms/d/e/1FAIpQLSem6wwUf1wZfisKxSkh5CgXEI8UXCQeMBRmYh8OUatUrCfjQQ/viewform" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Ders bilgisi formunu aç <span class="visually-hidden">(yeni sekme)</span><i class="bi bi-box-arrow-up-right ms-2" aria-hidden="true"></i></a>
+        </section>
+    </div>
+}

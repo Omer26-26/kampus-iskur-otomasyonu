@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const viewNames = {
         overview: root.dataset.userRole === 'STUDENT' ? 'Katılımım ve işlemlerim' : 'Öğrenci kayıtları',
-        registration: 'Öğrenci kaydı', assignment: 'Danışman ataması', reports: 'Dönem raporları', management: 'Program yönetimi',
+        profile: 'Profilim', registration: 'Öğrenci kaydı', assignment: 'Danışman ataması', reports: 'Dönem raporları', management: 'Program yönetimi',
         plan: 'Çalışma planı', calendar: 'Takvimim', leave: 'İzin işlemleri', attendance: 'Devam takibi', tasks: 'Görevler'
     };
     const definitions = root.dataset.workspaceScreens ? JSON.parse(root.dataset.workspaceScreens) : null;
