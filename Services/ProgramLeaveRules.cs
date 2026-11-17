@@ -2,7 +2,7 @@ using IskurOtomasyonu.Models;
 
 namespace IskurOtomasyonu.Services;
 
-// main/LeaveService davranışını mevcut katılım ve yarım gün modeline uyarlar.
+// İzin hakkı katılım türüne bağlıdır; izinler tam iş günü olarak sayılır.
 public static class ProgramLeaveRules
 {
     public static decimal Entitlement(bool isReserve) => isReserve ? 7m : 10m;
