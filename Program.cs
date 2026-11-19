@@ -80,6 +80,7 @@ builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<RegistrationModeService>();
 builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<DemoLoginService>();
+builder.Services.AddScoped<HostedDemoLoginService>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();
