@@ -16,21 +16,28 @@ public static class ScopeReadHttpTests
         if(!database.StartsWith("IskurVerification_",StringComparison.Ordinal))throw new Exception("Synthetic database required.");
         await using var db=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options);
         await using var accounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options);
-        var advisor=await accounts.Staff.SingleAsync(s=>s.Username=="advisor_test@selcuk.edu.tr");
+        var manager=await accounts.Staff.SingleAsync(s=>s.Username=="unit_responsible_test@selcuk.edu.tr");
+        var worker=await accounts.Staff.SingleAsync(s=>s.Username=="responsible_staff_test@selcuk.edu.tr");
+        var upper=await db.Units.SingleAsync(u=>u.Code=="TEST-WEB");
+        var child=await db.Units.SingleAsync(u=>u.Code=="TEST-WEB-1");
+        var otherUnit=new ProgramWorkUnit { Faculty=ProgramRoles.ProgramFaculty,Name="Kapsam dışı sentetik birim "+Guid.NewGuid().ToString("N")[..8],Code="SCOPE-"+Guid.NewGuid().ToString("N")[..12] };
+        db.Units.Add(otherUnit);
         var marker="SCOPEREAD"+Guid.NewGuid().ToString("N")[..10];
-        var today=DateOnly.FromDateTime(DateTime.Today);
+        var today=ProgramRules.Today(DateTimeOffset.UtcNow);
         var students=new List<ProgramStudent>();var members=new List<MemberViewModel>();var applications=new List<SqlApplicationEntity>();
         for(var i=0;i<5;i++)
         {
             var number="263301"+Random.Shared.Next(100,1000);
             while(await accounts.Students.AnyAsync(s=>s.StudentNo==number)||await db.Students.AnyAsync(s=>s.StudentNo==number)||students.Any(s=>s.StudentNo==number))number="263301"+Random.Shared.Next(100,1000);
-            var faculty=i==4?"Mühendislik Fakültesi":advisor.Faculty;
-            var department=i==3?"Sentetik Başka Bölüm":advisor.Department;
+            var faculty=i==4?"Mühendislik Fakültesi":manager.Faculty;
+            var department=i==3?"Sentetik Başka Bölüm":manager.Department;
             var name=marker+"F"+i;
             var person=new ProgramStudent{StudentNo=number,TcNo="98"+number,Name=name+" Fixture",Faculty=faculty,Department=department,Email=number+"@example.invalid",Phone="05000000000",Iban="TR000000000000000000000000",RegistrationYear=today.Year};
             students.Add(person);
-            var participation=new Participation{Student=person,Start=new(today.Year,1,1),AdvisorId=i<=1?advisor.Id:null,Decision=marker};
+            var participation=new Participation{Student=person,Start=new(today.Year,1,1),Decision=marker};
             db.Participations.Add(participation);
+            if(i<=2)db.StudentUnitAssignments.Add(new(){Participation=participation,UnitId=i<=1?child.Id:otherUnit.Id,Kind="Actual",From=participation.Start,AssignedBy=manager.Id});
+            if(i==0)db.StudentStaffAssignments.Add(new(){Participation=participation,StaffId=worker.Id,From=participation.Start,AssignedBy=manager.Id});
             db.Plans.Add(new(){Participation=participation,Year=today.Year,Month=today.Month,State="Onaylandı",ProfileSnapshot="{}",Days=[new(){Date=today,Slot="Tam",Hours=7.5m}]});
             var member=new MemberViewModel{Id=Guid.NewGuid(),FirstName=name,LastName="Fixture",TcNo=person.TcNo,StudentNo=number,Faculty=faculty,Department=department,Email=person.Email,Phone=person.Phone};
             members.Add(member);db.LegacyMembers.Add(member);
@@ -48,12 +55,20 @@ public static class ScopeReadHttpTests
             Members=await db.LegacyMembers.AsNoTracking().Where(m=>memberIds.Contains(m.Id)).OrderBy(m=>m.Id).ToListAsync(),
             Applications=await accounts.Applications.AsNoTracking().Where(a=>applicationIds.Contains(a.Id)).OrderBy(a=>a.Id).ToListAsync()});
         var before=await Snapshot();var results=new List<object>();var checks=new List<bool>();
-        var roles=new[]{("Öğrenci","STUDENT",owner.StudentNo,"123456"), ("Danışman","ADVISOR","advisor_test@selcuk.edu.tr","abcdef"),("Bölüm başkanı","HEAD","head_test@selcuk.edu.tr","abcdef"),("Dekan","FACULTY","dean_test@selcuk.edu.tr","abcdef"),("Sekreter","FACULTY","secretary_test@selcuk.edu.tr","abcdef"),("Sistem yöneticisi","SUPER","super_test@selcuk.edu.tr","abcdef")};
+        var roles=new[]{("Öğrenci",ProgramRoles.Student,owner.StudentNo,"123456"),
+            ("Birim sorumlusu",ProgramRoles.UnitResponsible,"unit_responsible_test@selcuk.edu.tr","abcdef"),
+            ("Sorumlu personel",ProgramRoles.ResponsibleStaff,"responsible_staff_test@selcuk.edu.tr","abcdef"),
+            ("Sekreter",ProgramRoles.Secretary,"secretary_test@selcuk.edu.tr","abcdef"),
+            ("Teknik yönetici",ProgramRoles.TechnicalAdmin,"super_test@selcuk.edu.tr","abcdef")};
         for(var roleIndex=0;roleIndex<roles.Length;roleIndex++)
         {
             var (label,role,username,password)=roles[roleIndex];using var http=Client();
             await Login(http,username,password,role);
-            var expected=Enumerable.Range(0,5).Where(i=>role switch{"STUDENT"=>i==0,"ADVISOR"=>i<=1,"HEAD"=>i<=2,"FACULTY"=>i<=3,_=>true}).ToArray();
+            var expected=Enumerable.Range(0,5).Where(i=>role switch{
+                ProgramRoles.Student=>i==0,
+                ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff=>i<=1,
+                ProgramRoles.Secretary or ProgramRoles.TechnicalAdmin=>i<=3,
+                _=>false}).ToArray();
             async Task Observe(string caseId,string path,int[] visible,string? note=null)
             {
                 using var response=await http.GetAsync(path);var body=WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
@@ -64,26 +79,24 @@ public static class ScopeReadHttpTests
                 checks.Add(success);results.Add(new{ id=caseId,role=label,verifiedSessionRole=role,path,httpStatus=(int)response.StatusCode,expectedFixtureIndices=visible,observedFixtureIndices=actual,scopeVerified=success,status=success?"Kısmi doğrulandı":"Uyumsuz",note,limitation="Gerçek SQL fixture ve HTTP liste/filtre kapsamı doğrulandı; menü ve bütün mutasyon yetkileri bu testin dışındadır." });
                 Console.WriteLine($"{caseId} {role} {path}: {(success?"PASS":"FAIL")} expected={string.Join(',',visible)} actual={string.Join(',',actual)} HTTP {(int)response.StatusCode}");
             }
-            await Observe($"TC-{287+roleIndex:0000}","/Program",expected);
-            await Observe($"TC-{467+roleIndex:0000}",$"/Program/Report?year={today.Year}&month={today.Month}",expected);
+            await Observe($"SCOPE-{roleIndex}-PROGRAM","/Program",expected);
+            await Observe($"SCOPE-{roleIndex}-REPORT",$"/Program/Report?year={today.Year}&month={today.Month}",expected);
             // Explicit foreign student filter must not widen existing scope.
-            await Observe($"TC-{467+roleIndex:0000}",$"/Program/Report?year={today.Year}&month={today.Month}&student={students[4].Id}",role=="SUPER"?[4]:[],"Yabancı fakülte öğrenci ID filtresi");
-            if(roleIndex>=3)
+            await Observe($"SCOPE-{roleIndex}-FOREIGN",$"/Program/Report?year={today.Year}&month={today.Month}&student={students[4].Id}",[],"Program yalnız Teknoloji Fakültesini kapsar");
+            if(role==ProgramRoles.TechnicalAdmin)
             {
-                var facultyExpected=role=="SUPER"?new[]{0,1,2,3,4}:new[]{0,1,2,3};
-                await Observe($"TC-{482+roleIndex-3:0000}","/Admin/Index",facultyExpected);
-                await Observe($"TC-{482+roleIndex-3:0000}","/Admin/Index?faculty="+Uri.EscapeDataString(students[4].Faculty),role=="SUPER"?[4]:facultyExpected,"İstemcinin yabancı fakülte filtresi fakülte yetkisini genişletemez");
-                await Observe($"TC-{494+roleIndex-3:0000}","/Uyeler/Index",facultyExpected);
+                await Observe("LEGACY-SUPER-APPLICATIONS","/Admin/Index",[0,1,2,3,4]);
+                await Observe("LEGACY-SUPER-MEMBERS","/Uyeler/Index",[0,1,2,3,4]);
             }
             else
             {
                 foreach(var path in new[]{"/Admin/Index","/Uyeler/Index"})
                 {
-                    using var denied=await http.GetAsync(path);var body=await denied.Content.ReadAsStringAsync();var safe=(role=="STUDENT"?denied.StatusCode==HttpStatusCode.Redirect&&denied.Headers.Location?.OriginalString.StartsWith("/Login")==true:denied.StatusCode==HttpStatusCode.Forbidden)&&!students.Any(s=>body.Contains(s.Name));checks.Add(safe);
+                    using var denied=await http.GetAsync(path);var body=await denied.Content.ReadAsStringAsync();var safe=(role==ProgramRoles.Student?denied.StatusCode==HttpStatusCode.Redirect&&denied.Headers.Location?.OriginalString.StartsWith("/Login")==true:denied.StatusCode==HttpStatusCode.Forbidden)&&!students.Any(s=>body.Contains(s.Name));checks.Add(safe);
                     results.Add(new{id="SUPPLEMENT-LEGACY-DENIAL",role=label,path,httpStatus=(int)denied.StatusCode,location=denied.Headers.Location?.OriginalString,scopeVerified=safe});
                 }
             }
-            if(role=="STUDENT")await Observe("SUPPLEMENT-KAYIT","/Kayit",[0],"Öğrenci kayıt ekranı yalnız kendi mevcut başvurusunu gösterir");
+            if(role==ProgramRoles.Student)await Observe("SUPPLEMENT-KAYIT","/Kayit",[0],"Öğrenci kayıt ekranı yalnız kendi mevcut başvurusunu gösterir");
         }
         using(var anonymous=Client())foreach(var path in new[]{"/Program","/Program/Report?year="+today.Year,"/Admin/Index","/Uyeler/Index","/Kayit"})
         {
@@ -92,14 +105,15 @@ public static class ScopeReadHttpTests
         }
         var unchanged=before==await Snapshot();checks.Add(unchanged);
         var output=new{database,marker,fixtures=students.Select((s,i)=>new{i,s.Id,s.StudentNo,s.Name,s.Faculty,s.Department,memberId=members[i].Id,applicationId=applications[i].Id}),businessRowsUnchanged=unchanged,auditRowsExcluded=true,results,passedChecks=checks.Count(x=>x),totalChecks=checks.Count,fullExcelCasePasses=0};
-        await File.WriteAllTextAsync("outputs/test-run-20261031/role-read-scope-results.json",JsonSerializer.Serialize(output,new JsonSerializerOptions{WriteIndented=true}));
-        Console.WriteLine($"RESULT: {checks.Count(x=>x)}/{checks.Count} scope checks; 18 Excel case IDs partially verified; business rows unchanged={unchanged}; full cases=0.");
+        var reportDir=Path.GetFullPath("outputs/test-run-20261031");Directory.CreateDirectory(reportDir);
+        await File.WriteAllTextAsync(Path.Combine(reportDir,"role-read-scope-results.json"),JsonSerializer.Serialize(output,new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine($"RESULT: {checks.Count(x=>x)}/{checks.Count} scope checks; business rows unchanged={unchanged}.");
         if(checks.Any(x=>!x))throw new Exception("Scope read assertions failed; inspect evidence JSON.");
     }
     static HttpClient Client()=>new(new HttpClientHandler{AllowAutoRedirect=false,CookieContainer=new()}){BaseAddress=new Uri("http://localhost:5190")};
     static async Task Login(HttpClient http,string username,string password,string role)
     {
-        var html=await http.GetStringAsync("/Iskur");var token=WebUtility.HtmlDecode(Regex.Match(html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var html=await http.GetStringAsync("/");var token=WebUtility.HtmlDecode(Regex.Match(html,"name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
         var fields=role=="STUDENT"?new Dictionary<string,string>{{"LoginModel.Email",username},{"LoginModel.Password",password}}:new(){{"username",username},{"password",password}};
         fields["__RequestVerificationToken"]=token;using var response=await http.PostAsync(role=="STUDENT"?"/Iskur/Login":"/Login/Index",new FormUrlEncodedContent(fields));
         if(response.StatusCode!=HttpStatusCode.Redirect)throw new Exception("Fixture login failed "+role);

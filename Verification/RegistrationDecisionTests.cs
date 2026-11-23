@@ -38,7 +38,7 @@ static class RegistrationDecisionTests
         var members=new MemberService(new DecisionLegacyFactory(connection));var registration=new RegistrationService(members,store,db);
         var faculty="Teknoloji Fakültesi";
         SqlStaffEntity Staff(string username,string role,string title,string school){var value=new SqlStaffEntity{Id=Guid.NewGuid(),Username=username+"@selcuk.edu.tr",FullName=username,Role=role,Title=title,Faculty=school,Department="Test Bölümü",IsActive=true};var salt=System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);value.PasswordSalt=Convert.ToBase64String(salt);value.PasswordHash=Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("abcdef",salt,100_000,System.Security.Cryptography.HashAlgorithmName.SHA256,32));accounts.Staff.Add(value);return value;}
-        var dean=Staff("dean_test","FACULTY","Dekan",faculty);var secretary=Staff("secretary_test","FACULTY","Fakülte sekreteri",faculty);var super=Staff("super_test","SUPER","",faculty);var head=Staff("head_test","HEAD","",faculty);var advisor=Staff("advisor_test","ADVISOR","",faculty);var outsider=Staff("other_test","FACULTY","Dekan","Fen Fakültesi");await accounts.SaveChangesAsync();
+        var dean=Staff("dean_test","FACULTY","Dekan",faculty);var secretary=Staff("secretary_test",ProgramRoles.Secretary,"Fakülte sekreteri",faculty);var super=Staff("super_test",ProgramRoles.TechnicalAdmin,"",faculty);var head=Staff("head_test","HEAD","",faculty);var advisor=Staff("advisor_test","ADVISOR","",faculty);var outsider=Staff("other_test","FACULTY","Dekan","Fen Fakültesi");await accounts.SaveChangesAsync();
         var seeds=new List<(SqlStudentEntity Account,MemberViewModel Member)>();
         for(int i=1;i<=5;i++){
             var account=new SqlStudentEntity{Id=Guid.NewGuid(),StudentNo=$"23330170{i}",TcNo=$"1000000070{i}",FirstName="Test",LastName=$"Öğrenci{i}",StudentEmail=$"23330170{i}@ogr.selcuk.edu.tr",Password=StudentPassword.Hash("123456"),Faculty=faculty,Department="Test Bölümü",Phone="05000000000"};accounts.Students.Add(account);await accounts.SaveChangesAsync();await new ProgramIdentityService(db).EnsureAsync(account);var member=await registration.FindMemberAsync(account.TcNo,account.StudentNo)??throw new Exception();seeds.Add((account,member));
@@ -49,24 +49,27 @@ static class RegistrationDecisionTests
         Check(await Controller(Session(head)).StartWithoutDocuments(first.Id,start,"Test") is StatusCodeResult{StatusCode:403},"Bölüm başkanı belge atlayamaz");
         Check(await Controller(Session(advisor)).StartWithoutDocuments(first.Id,start,"Test") is StatusCodeResult{StatusCode:403},"Danışman belge atlayamaz");
         Check(await Controller(Session(outsider)).StartWithoutDocuments(first.Id,start,"Test") is StatusCodeResult{StatusCode:403},"Başka fakülte dekanı belge atlayamaz");
-        Check(await Controller(Session(dean)).StartWithoutDocuments(first.Id,start," ") is BadRequestObjectResult,"Gerekçesiz başlangıç reddi");
-        Check(await Controller(Session(dean)).StartWithoutDocuments(first.Id,default,"Test") is BadRequestObjectResult,"Tarihsiz başlangıç reddi");
-        foreach(var pair in new[]{(dean,seeds[0].Member),(secretary,seeds[1].Member),(super,seeds[2].Member)})Check(await Controller(Session(pair.Item1)).StartWithoutDocuments(pair.Item2.Id,start,"Test sürecinde belge beklemeden başlangıç") is RedirectToActionResult,pair.Item1.Title+pair.Item1.Role+" belge beklemeden başlatır");
-        Check(await Controller(Session(dean)).StartWithoutDocuments(first.Id,start,"Tekrar") is ConflictObjectResult,"Mükerrer katılım engeli");
+        Check(await Controller(Session(dean)).StartWithoutDocuments(first.Id,start,"Test") is StatusCodeResult{StatusCode:403},"Eski dekan rolü belge atlayamaz");
+        Check(await Controller(Session(secretary)).StartWithoutDocuments(first.Id,start,"Test") is StatusCodeResult{StatusCode:403},"Eski belge kararı uç noktası sekretere açık değildir");
+        Check(await Controller(Session(super)).StartWithoutDocuments(first.Id,start," ") is BadRequestObjectResult,"Gerekçesiz başlangıç reddi");
+        Check(await Controller(Session(super)).StartWithoutDocuments(first.Id,default,"Test") is BadRequestObjectResult,"Tarihsiz başlangıç reddi");
+        foreach(var member in seeds.Take(3).Select(s=>s.Member))Check(await Controller(Session(super)).StartWithoutDocuments(member.Id,start,"Test sürecinde belge beklemeden başlangıç") is RedirectToActionResult,"SUPER belge beklemeden başlatır: "+member.StudentNo);
+        Check(await Controller(Session(super)).StartWithoutDocuments(first.Id,start,"Tekrar") is ConflictObjectResult,"Mükerrer katılım engeli");
         var state=await registration.ForMemberAsync(first);Check(state.State=="BELGESIZ_BASLADI"&&state.Override?.Start==start,"Öğrenci başlangıç kararını SQL'den yeniden görüntüler");
         Check(await db.Participations.CountAsync(p=>p.Student.StudentNo==first.StudentNo)==1,"Belgesiz başlangıç gerçek program katılımı oluşturur");
-        Check(await db.Audits.CountAsync(a=>a.Action=="Belge beklemeden katılım")==3,"Üç yetkili için gerekçeli denetim kayıtları");
+        Check(await db.Audits.CountAsync(a=>a.Action=="Belge beklemeden katılım")==3,"Üç başlangıç için gerekçeli denetim kayıtları");
         var app=new ApplicationEntity{TcNo=seeds[3].Account.TcNo,StudentNo=seeds[3].Account.StudentNo,FirstName="Test",LastName="Öğrenci4",Faculty=faculty,Department="Test Bölümü",Email=seeds[3].Account.StudentEmail,Phone="05000000000",Iban="TR000000000000000000000000",ApplicationType="YURTTA_KALAN",TrackingCode="TEST-REGISTRATION-DECISION",Status="BEKLEMEDE"};
         var docs=RegistrationService.Required(app.ApplicationType).Select(r=>new ApplicationDocumentEntity{ApplicationId=app.Id,DocumentCategory=r.Key,DocumentName=r.Value,FileName="test.pdf",FilePath="/uploads/test.pdf",FileSize=20,ContentType="application/pdf"}).ToList();await store.SaveApplicationAsync(app,docs);
         Check(await registration.CompleteAsync(app),"Başlangıç belgeleri tam");
         Check(await Controller(Session(advisor)).RejectDocument(app.Id,docs[0].Id,"Test") is StatusCodeResult{StatusCode:403},"Danışman belge reddedemez");
         Check(await Controller(Session(outsider)).RejectDocument(app.Id,docs[0].Id,"Test") is StatusCodeResult{StatusCode:403},"Başka fakülte belgesine erişim reddi");
-        Check(await Controller(Session(dean)).RejectDocument(app.Id,Guid.NewGuid(),"Test") is NotFoundResult,"Başka belge kimliği reddi");
-        Check(await Controller(Session(dean)).RejectDocument(app.Id,docs[0].Id,"") is BadRequestObjectResult,"Gerekçesiz belge reddi engellenir");
-        Check(await Controller(Session(dean)).RejectDocument(app.Id,docs[0].Id,"Belge okunaksız; tekrar yükleyiniz.") is RedirectToActionResult,"Dekan belgeyi gerekçeyle reddeder");
+        Check(await Controller(Session(secretary)).RejectDocument(app.Id,docs[0].Id,"Test") is StatusCodeResult{StatusCode:403},"Eski belge kararı uç noktası sekretere açık değildir");
+        Check(await Controller(Session(super)).RejectDocument(app.Id,Guid.NewGuid(),"Test") is NotFoundResult,"Başka belge kimliği reddi");
+        Check(await Controller(Session(super)).RejectDocument(app.Id,docs[0].Id,"") is BadRequestObjectResult,"Gerekçesiz belge reddi engellenir");
+        Check(await Controller(Session(super)).RejectDocument(app.Id,docs[0].Id,"Belge okunaksız; tekrar yükleyiniz.") is RedirectToActionResult,"Teknik yönetici belgeyi gerekçeyle reddeder");
         Check(!await registration.CompleteAsync(app),"Reddedilen belge tamamlanmış sayılamaz");
         Check((await store.GetApplicationByIdAsync(app.Id))?.Status=="EKSIK_BELGE","Başvuru durumu SQL'de eksik belgeye döner");
-        Check(await Controller(Session(secretary)).RejectDocument(app.Id,docs[0].Id,"Tekrar") is ConflictObjectResult,"Aynı belge için mükerrer ret engeli");
+        Check(await Controller(Session(super)).RejectDocument(app.Id,docs[0].Id,"Tekrar") is ConflictObjectResult,"Aynı belge için mükerrer ret engeli");
         accounts.ChangeTracker.Clear(); // Yeni HTTP isteğinin yeni DbContext davranışını taklit eder.
         var session=new MemorySession();session.SetString(IskurController.StudentIdKey,seeds[3].Account.Id.ToString());session.SetString(IskurController.StudentTcNoKey,app.TcNo);session.SetString(IskurController.StudentNoKey,app.StudentNo);
         var upload=new BasvuruController(store,null!,registration){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};upload.TempData=new TempDataDictionary(upload.HttpContext,new MemoryTempData());

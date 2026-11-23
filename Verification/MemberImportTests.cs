@@ -46,9 +46,14 @@ static class MemberImportTests
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options);
         await accounts.Database.EnsureCreatedAsync();
         foreach (var (role, title, active, allowed) in new[] {
-            ("FACULTY", "Dekan", true, true), ("FACULTY", "Fakülte sekreteri", true, true),
-            ("SUPER", "", true, true), ("FACULTY", "Diğer", true, false),
-            ("HEAD", "Dekan", true, false), ("ADVISOR", "Dekan", true, false), ("FACULTY", "Dekan", false, false) })
+            ("SUPER", "Teknik yönetici", true, true),
+            ("SECRETARY", "Fakülte sekreteri", true, false),
+            ("UNIT_RESPONSIBLE", "Birim sorumlusu", true, false),
+            ("RESPONSIBLE_STAFF", "Sorumlu personel", true, false),
+            ("FACULTY", "Dekan", true, false),
+            ("HEAD", "Bölüm başkanı", true, false),
+            ("ADVISOR", "Danışman", true, false),
+            ("SUPER", "Teknik yönetici", false, false) })
         {
             var staff = new SqlStaffEntity { Id=Guid.NewGuid(), Username=Guid.NewGuid().ToString(), FullName="Test", Role=role, Title=title, Faculty="Teknoloji Fakültesi", Department="Test", IsActive=active, PasswordHash="test", PasswordSalt="test" };
             accounts.Staff.Add(staff); await accounts.SaveChangesAsync();
@@ -56,11 +61,6 @@ static class MemberImportTests
             var controller = new UyelerController(null!,null!,null!,new ProgramAccess(accounts),accounts) { ControllerContext=new(){HttpContext=new DefaultHttpContext { Session=session }} };
             var get = await controller.Import(); var post = await controller.Import(null); var template = await controller.ImportTemplate();
             Check(allowed ? get is ViewResult && post is ViewResult && template is FileContentResult : new[]{get,post,template}.All(r=>r is StatusCodeResult{StatusCode:403}), $"{role}/{title}/aktif={active}: ekran, yükleme ve şablon yetkisi");
-            if (allowed && role == "FACULTY")
-            {
-                session.SetString(LoginController.AdminFacultyKey,"Fen Fakültesi");
-                Check(await controller.Import(null) is StatusCodeResult{StatusCode:403}, "Eski veya farklı fakülte oturumu reddedilir");
-            }
         }
         Console.WriteLine($"RESULT: {checks} import checks passed.");
     }

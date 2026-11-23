@@ -1,32 +1,34 @@
 using System.Text;
 using System.Text.Json;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Http;
 
 static class ExcelFileTests
 {
     private sealed record Fixture(string Name, string Mime, byte[] Bytes);
+    private sealed record CaseRow(string Id, string Function, string Title, string Type,
+        string Data, string Expected);
 
     public static async Task Run()
     {
-        var output = Path.GetFullPath("outputs/test-run-20261031");
-        using var source = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "cases.json")));
-        var rows = source.RootElement.EnumerateArray()
-            .SelectMany(book => book.GetProperty("sheets").EnumerateArray())
-            .SelectMany(sheet => sheet.GetProperty("rows").EnumerateArray())
-            .Where(row => row.GetArrayLength() >= 18 && row[1].ValueKind == JsonValueKind.String && row[1].GetString() == "M21")
-            .ToList();
-        if (rows.Count != 42 || rows.Select(row => row[0].GetString()).Distinct().Count() != 42)
+        var repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var workbookPath = Path.Combine(repository, "docs", "testler", "Iskur_Tum_Moduller_Detayli_Test_Caseleri.xlsx");
+        var output = Path.Combine(repository, "outputs", "file-validation-tests");
+        Directory.CreateDirectory(output);
+        var rows = ReadCases(workbookPath);
+        if (rows.Count != 42 || rows.Select(row => row.Id).Distinct().Count() != 42)
             throw new InvalidDataException("Expected 42 distinct M21 case rows.");
         var results = new List<object>();
         var mismatchCount = 0;
         var calls = 0;
         foreach (var row in rows)
         {
-            var id = row[0].GetString()!;
-            var title = row[3].GetString()!;
+            var id = row.Id;
+            var title = row.Title;
             var variant = title[(title.IndexOf(':') + 1)..].Trim();
-            var expectedAccept = row[5].GetString() == "Olumlu";
+            var expectedAccept = row.Type == "Olumlu";
             var actual = new List<object>();
             var matches = true;
             foreach (var fixture in Fixtures(variant))
@@ -45,8 +47,8 @@ static class ExcelFileTests
             if (!matches) mismatchCount++;
             results.Add(new
             {
-                id, module = "M21", title, sourceTarget = row[2].GetString(), sourceData = row[8].GetString(),
-                sourceExpected = row[9].GetString(), expectedValidation = expectedAccept ? "Kabul" : "Ret",
+                id, module = "M21", title, sourceTarget = row.Function, sourceData = row.Data,
+                sourceExpected = row.Expected, expectedValidation = expectedAccept ? "Kabul" : "Ret",
                 executionStatus = "Kısmi", validationMatchesExpected = matches,
                 validationResult = matches ? "Beklentiyle uyumlu" : "Beklentiyle uyumsuz",
                 method = "RegistrationService.ValidateFile doğrudan çağrısı; gerçek uzunlukta bellek akışı",
@@ -60,7 +62,7 @@ static class ExcelFileTests
         }
         var report = new
         {
-            generatedAtUtc = DateTimeOffset.UtcNow, source = "cases.json M21 scenario rows", caseCount = rows.Count,
+            generatedAtUtc = DateTimeOffset.UtcNow, source = "docs/testler/Iskur_Tum_Moduller_Detayli_Test_Caseleri.xlsx / Test senaryoları / M21", caseCount = rows.Count,
             fullyPassedCases = 0, partiallyExecutedCases = rows.Count, validationMatches = rows.Count - mismatchCount,
             validationMismatches = mismatchCount, validatorCalls = calls,
             fixtureLimitation = "İmza ve belirtilen boyutları taşıyan sentetik bayt örnekleri kullanıldı; PDF/PNG/JPEG görüntüleyicide açılabilirlik testi yapılmadı.",
@@ -69,6 +71,39 @@ static class ExcelFileTests
         };
         await File.WriteAllTextAsync(Path.Combine(output, "file-case-results.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         Console.WriteLine($"RESULT: {rows.Count} partial scenarios, {rows.Count - mismatchCount} validation matches, {mismatchCount} mismatches, {calls} validator calls; 0 full passes.");
+    }
+
+    private static List<CaseRow> ReadCases(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("Kaynak test senaryosu çalışma kitabı bulunamadı.", path);
+        using var workbook = SpreadsheetDocument.Open(path, false);
+        var part = workbook.WorkbookPart ?? throw new InvalidDataException("Çalışma kitabı geçersiz.");
+        var workbookRoot = part.Workbook ?? throw new InvalidDataException("Çalışma kitabı kökü geçersiz.");
+        var sheet = workbookRoot.Sheets?.Elements<Sheet>()
+            .FirstOrDefault(s => s.Name?.Value?.StartsWith("Test senaryolar", StringComparison.OrdinalIgnoreCase) == true)
+            ?? throw new InvalidDataException("Test senaryoları sayfası bulunamadı.");
+        var worksheet = (WorksheetPart)part.GetPartById(sheet.Id!.Value!);
+        var worksheetRoot = worksheet.Worksheet ?? throw new InvalidDataException("Test sayfası geçersiz.");
+        var sharedStrings = part.SharedStringTablePart?.SharedStringTable?.Elements<SharedStringItem>()
+            .Select(item => item.InnerText).ToArray() ?? [];
+        string Value(Cell cell)
+        {
+            var value = cell.CellValue?.InnerText ?? cell.InlineString?.InnerText ?? "";
+            return cell.DataType?.Value == CellValues.SharedString && int.TryParse(value, out var index)
+                ? sharedStrings[index] : value;
+        }
+        var cases = new List<CaseRow>();
+        foreach (var row in worksheetRoot.Descendants<Row>())
+        {
+            var values = row.Elements<Cell>().Where(c => c.CellReference?.Value is not null)
+                .ToDictionary(c => new string(c.CellReference!.Value!.TakeWhile(char.IsLetter).ToArray()),
+                    Value, StringComparer.OrdinalIgnoreCase);
+            string Column(string name) => values.GetValueOrDefault(name) ?? "";
+            if (Column("B") != "M21") continue;
+            cases.Add(new CaseRow(Column("A"), Column("C"), Column("D"), Column("F"),
+                Column("I"), Column("J")));
+        }
+        return cases;
     }
 
     private static IEnumerable<Fixture> Fixtures(string variant)

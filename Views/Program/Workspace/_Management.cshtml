@@ -2,10 +2,10 @@
 @if(Model.Role is "SUPER" or "SECRETARY"){
 <div id="program-management" class="program-management"><h2 class="program-section-title">Yönetim işlemleri</h2>
     <div class="card p-3 mb-3"><h3>Çalışma birimleri</h3><p>Üst ve alt birimleri, dönemin sorumlusunu ve öğrencilerin fiilî çalışma yerlerini tarihli olarak yönetin.</p><a asp-controller="UnitHierarchy" asp-action="Index" class="btn btn-outline-primary">Birim ve sorumlu yönetimini aç</a></div>
+    @if(Model.Role=="SECRETARY"){
     <details class="card p-3 mb-3"><summary>Akademik bölüm kataloğu</summary>
         <form asp-action="Catalog" method="post"><input type="hidden" name="kind" value="department"/><input type="hidden" name="faculty" value="Teknoloji Fakültesi"/><label>Bölüm adı<input name="name" required maxlength="150"/></label><select name="active" aria-label="Kayıt durumu"><option value="true">Aktif</option><option value="false">Pasif</option></select><button class="btn btn-outline-primary">Kaydet</button></form>
     </details>
-    @if(Model.Role=="SUPER"){
     <details><summary>Eski kayıtları aktar</summary><form asp-action="ImportLegacy" method="post" class="mb-3"><p>SQL arşivindeki üyelerin profilleri ve kayıtlı katılım tarihleri aktarılır. Geçmiş kayıtlar kaynaklarıyla korunur.</p><button class="btn btn-outline-primary">SQL arşivinden profilleri eşleştir</button></form></details>
     }
 </div>

@@ -1,7 +1,7 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Models
 @using IskurOtomasyonu.Controllers
-@if(Model.Role is "SUPER" or "SECRETARY"){
+@if(Model.Role=="SECRETARY"){
 <details class="product-panel program-register"><summary>Yeni öğrenci kaydı ekle</summary>
 <p class="product-help">Bu form öğrenci kaydını ve ilk katılım dönemini oluşturur. Mevcut hesabı olan öğrenciler için katılım başlangıcını doğrulama alanını kullanınız. Tüm alanlar zorunludur.</p>
 <form asp-action="Register" method="post" class="program-form-grid">
