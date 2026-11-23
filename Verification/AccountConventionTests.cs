@@ -4,11 +4,20 @@ static class AccountConventionTests
 {
     public static void Run(Action<bool,string> check)
     {
-        check(DemoLoginCatalog.Accounts.Count == 10, "Beş öğrenci profili ve beş personel rolü listelenir");
-        check(DemoLoginCatalog.Accounts.Select(a => a.Key).Distinct().Count() == 10,
+        check(DemoLoginCatalog.Accounts.Count(a => a.Role == ProgramRoles.Student) == 5 &&
+            DemoLoginCatalog.Accounts.Where(a => a.Role != ProgramRoles.Student).Select(a => a.Role).ToHashSet()
+                .SetEquals([ProgramRoles.TechnicalAdmin, ProgramRoles.Secretary,
+                    ProgramRoles.UnitResponsible, ProgramRoles.ResponsibleStaff]),
+            "Beş öğrenci profili ve dört güncel personel hesabı listelenir");
+        check(DemoLoginCatalog.Accounts.Select(a => a.Key).Distinct().Count() == DemoLoginCatalog.Accounts.Count,
             "Demo hesap anahtarları benzersizdir");
         check(DemoLoginCatalog.Find("student")?.Role == "STUDENT" &&
-            DemoLoginCatalog.Find("dean")?.Title == "Dekan", "Öğrenci ve dekanlık rolleri doğru eşlenir");
+            DemoLoginCatalog.Find("secretary")?.Role == ProgramRoles.Secretary &&
+            DemoLoginCatalog.Find("unit-responsible")?.Role == ProgramRoles.UnitResponsible &&
+            DemoLoginCatalog.Find("responsible-staff")?.Role == ProgramRoles.ResponsibleStaff &&
+            DemoLoginCatalog.Find("dean") == null && DemoLoginCatalog.Find("head") == null &&
+            DemoLoginCatalog.Find("advisor") == null,
+            "Güncel program rolleri eşlenir ve eski hızlı girişler kapalıdır");
         check(DemoLoginCatalog.Find("documents-student")?.Detail.EndsWith("@example.invalid") == true,
             "Kurgusal öğrenci profilleri güvenli örnek alan adı kullanır");
         check(DemoLoginCatalog.Find("unknown") == null && DemoLoginCatalog.Find("Student") == null,

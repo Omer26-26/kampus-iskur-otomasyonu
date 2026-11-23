@@ -1,6 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using System.Globalization
-@if(Model.Role is "SUPER" or "FACULTY"){
+@if(Model.Role=="SUPER"){
 <details class="card p-3 mb-3"><summary>Çalışma birimlerinin bina konumları</summary>
 <p>Öğrenci yalnızca atandığı çalışma biriminin binasında yoklama verebilir. Her binanın merkezini haritadan doğrulayarak giriniz. Varsayılan sınır 50 metredir; bina büyüklüğüne göre 10–100 metre seçilebilir. Konumu tanımlanmayan birimde yoklama alınmaz.</p>
 @if(!Model.WorkUnits.Any()){<p>Önce Program yönetimi ekranından çalışma birimlerini oluşturunuz.</p>}

@@ -3,17 +3,18 @@
     var dashboard = Model.Dashboard;
     var participation = Model.Participation;
     var weekly = dashboard.WeeklyClasses.Where(c => c.StudentId == participation.StudentId).ToDictionary(c => c.Weekday);
-    var scheduleReady = weekly.Count == 5;
+    var hasCatalog = dashboard.CourseDeclarations.Any(d => d.ParticipationId == participation.Id);
+    var scheduleReady = weekly.Count == 5 || hasCatalog;
     var saved = dashboard.Plans.FirstOrDefault(x => x.ParticipationId == participation.Id);
     var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
     var first = new DateOnly(dashboard.Year, dashboard.Month, 1);
     var offset = ((int)first.DayOfWeek + 6) % 7;
 }
 <details open class="plan-editor-shell mt-3">
-    <summary>Aylık çalışma planı oluştur / düzelt</summary>
+    <summary>@(saved?.State == "Düzenleme İstendi" ? "Planı düzenle ve yeniden gönder" : "Aylık çalışma planı oluştur / düzelt")</summary>
     @if (!scheduleReady)
     {
-        <p class="alert alert-warning" role="status">Plan oluşturmadan önce <strong>Genel bilgiler</strong> sekmesindeki haftalık ders formunu kaydedin.</p>
+        <p class="alert alert-warning" role="status">Plan oluşturmadan önce <strong>Ders ve şube beyanı</strong> ekranından derslerinizi seçin veya haftalık ders formunu tamamlayın.</p>
     }
     <form asp-controller="Program" asp-action="Plan" method="post" class="program-plan plan-editor" data-full-day-hours="@dashboard.Policy.DailyHours.ToString(System.Globalization.CultureInfo.InvariantCulture)">
         <input type="hidden" name="id" value="@participation.Id" />
@@ -34,11 +35,14 @@
                 var date = new DateOnly(dashboard.Year, dashboard.Month, n);
                 var weekday = (int)date.DayOfWeek;
                 weekly.TryGetValue(weekday, out var classes);
+                var classEvents = hasCatalog ? dashboard.AcademicEvents.Where(e => e.ParticipationId == participation.Id && e.Kind == "Class" && e.Date == date).ToList() : [];
+                var morningClass = hasCatalog ? classEvents.Any(e => e.StartTime < new TimeOnly(12, 0) && e.EndTime > new TimeOnly(8, 0)) : classes?.MorningClass == true;
+                var afternoonClass = hasCatalog ? classEvents.Any(e => e.StartTime < new TimeOnly(17, 0) && e.EndTime > new TimeOnly(13, 0)) : classes?.AfternoonClass == true;
                 var holiday = dashboard.Holidays.FirstOrDefault(h => h.Date == date);
                 var weekend = weekday is 0 or 6;
-                var outside = date < participation.Start || participation.End != null && date > participation.End;
-                var fullClass = classes?.MorningClass == true && classes.AfternoonClass;
-                var partialClass = classes?.MorningClass == true || classes?.AfternoonClass == true;
+                var outside = date < participation.Start || participation.End != null && date > participation.End || participation.PlannedEnd != null && date > participation.PlannedEnd;
+                var fullClass = morningClass && afternoonClass;
+                var partialClass = morningClass || afternoonClass;
                 var savedDay = saved?.Days.FirstOrDefault(d => d.Date == date);
                 var exam = saved?.Exclusions.Any(d => d.Date == date) == true;
                 var blocked = holiday != null || weekend || outside || fullClass || !scheduleReady;
@@ -46,11 +50,11 @@
                 var state = holiday != null ? "holiday" : weekend || outside ? "closed" : fullClass ? "class-full" : !scheduleReady ? "neutral" : partialClass ? "partial" : savedDay != null ? "selected" : "available";
                 var week = IskurOtomasyonu.Services.AttendanceService.Monday(date);
                 var adjacentCount = dashboard.AdjacentWorkDays.Count(d => d.ParticipationId == participation.Id && IskurOtomasyonu.Services.AttendanceService.Monday(d.Date) == week);
-                <div class="plan-editor-day" data-date="@date.ToString("yyyy-MM-dd")" data-week="@week.ToString("yyyy-MM-dd")" data-adjacent-count="@adjacentCount" data-morning-class="@(classes?.MorningClass == true ? "true" : "false")" data-afternoon-class="@(classes?.AfternoonClass == true ? "true" : "false")" data-selected="@(savedDay != null ? "true" : "false")" data-slot="@(savedDay?.Slot ?? "")" data-start="@(savedDay?.StartTime?.ToString("HH:mm") ?? "")" data-end="@(savedDay?.EndTime?.ToString("HH:mm") ?? "")" data-state="@state">
+                <div class="plan-editor-day" data-date="@date.ToString("yyyy-MM-dd")" data-week="@week.ToString("yyyy-MM-dd")" data-adjacent-count="@adjacentCount" data-morning-class="@(morningClass ? "true" : "false")" data-afternoon-class="@(afternoonClass ? "true" : "false")" data-selected="@(savedDay != null ? "true" : "false")" data-slot="@(savedDay?.Slot ?? "")" data-start="@(savedDay?.StartTime?.ToString("HH:mm") ?? "")" data-end="@(savedDay?.EndTime?.ToString("HH:mm") ?? "")" data-state="@state">
                     <button type="button" class="plan-editor-day-button" data-open-plan-day disabled="@(blocked || exam)" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM dddd", culture): @status@(savedDay != null ? $", {savedDay.Slot} çalışma" : "")">
                         <span class="plan-editor-date">@date.Day</span>
                         <span class="plan-editor-status"><span aria-hidden="true">@(holiday != null || weekend || outside || fullClass ? "🚫" : !scheduleReady ? "❓" : partialClass ? "⚠️" : "✅")</span> <span data-day-status>@status</span></span>
-                        @if (partialClass) { <small>@(classes!.MorningClass ? "Sabah ders" : "Öğleden sonra ders")</small> }
+                        @if (partialClass) { <small>@(morningClass && afternoonClass ? "Tam gün ders" : morningClass ? "Sabah ders" : "Öğleden sonra ders")</small> }
                         <strong data-day-work>@(savedDay != null ? $"{savedDay.Slot} · {savedDay.Hours} saat" : "")</strong>
                         @if (holiday != null) { <small>@holiday.Name</small> }
                     </button>
@@ -66,7 +70,7 @@
         <label class="plan-editor-reason">Gerekli durumlarda açıklama<textarea name="explanation" maxlength="2000" class="form-control">@saved?.Explanation</textarea></label>
         <label class="plan-editor-declaration"><input type="checkbox" name="declaration" value="true" required /> Ders ve sınav bilgilerimin doğru olduğunu onaylıyorum.</label>
         <p class="plan-editor-validation" data-plan-validation role="alert" hidden></p>
-        <button class="btn btn-primary plan-editor-save" disabled="@(!scheduleReady)">Planı onaya gönder</button>
+        <button class="btn btn-primary plan-editor-save" disabled="@(!scheduleReady)">@(saved?.State == "Düzenleme İstendi" ? "Düzenlenen planı yeniden gönder" : "Planı onaya gönder")</button>
         <dialog class="plan-day-dialog" aria-labelledby="plan-day-title">
             <div class="plan-day-header"><div><small>GÜNÜN ÇALIŞMA PLANI</small><h3 id="plan-day-title" data-dialog-date></h3></div><button type="button" data-close-plan-day aria-label="Kapat">×</button></div>
             <div class="plan-day-body">

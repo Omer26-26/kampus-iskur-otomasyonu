@@ -102,3 +102,4 @@
 .read-calendar-dot.leave,.read-calendar-chip.leave,.read-calendar-dayview-event.leave {background:#e5f3ed;color:#15583c;}
 .read-calendar-dot.task,.read-calendar-chip.task,.read-calendar-dayview-event.task {background:#fff3cf;color:#664c00;}
 .read-calendar-dot.attendance,.read-calendar-chip.attendance,.read-calendar-dayview-event.attendance {background:#e6edf9;color:#193c75;}
+.read-calendar-dot.training{background:#7a4b9b}.read-calendar-chip.training,.read-calendar-dayview-event.training{background:#f3eafa;color:#603b7c;border-color:#bb9bd3}

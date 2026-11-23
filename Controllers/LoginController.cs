@@ -28,7 +28,6 @@ namespace IskurOtomasyonu.Controllers
                 if (staff != null)
                 {
                     SetStaffSession(HttpContext.Session, staff);
-                    if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
                     if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
                     return RedirectToAction("Index", "Program");
                 }
@@ -65,7 +64,6 @@ namespace IskurOtomasyonu.Controllers
                 var staff = await demoLogin.GetStaffAsync(account);
                 if (staff == null) return Conflict("Demo personel hesabı başka bir kayıtla çakışıyor.");
                 SetStaffSession(HttpContext.Session, staff);
-                if (staff.Role is "HEAD" or "ADVISOR") return RedirectToAction("Index", "Program");
                 if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
                 return RedirectToAction("Index", "Program");
             }

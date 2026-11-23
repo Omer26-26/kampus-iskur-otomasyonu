@@ -1,0 +1,77 @@
+@model IskurOtomasyonu.Models.ProgramSignaturePage
+@using IskurOtomasyonu.Models
+@{
+    ViewData["Title"] = "İmzalı devam föyü";
+    var selectedUnit = Model.Units.FirstOrDefault(u => u.Id == Model.SelectedUnitId);
+    var dateValue = Model.Date.ToString("yyyy-MM-dd");
+    var futureDay = Model.Date > IskurOtomasyonu.Services.ProgramRules.Today(TimeProvider.System.GetUtcNow());
+}
+<div class="program-workspace">
+    <header class="program-heading"><div>
+        <span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / FAKÜLTE DIŞI ÇALIŞMA</span>
+        <h1>İmzalı devam föyü</h1>
+        <p>Onaylı çalışma günleri için fiziksel giriş ve çıkış imzasını kaydedin. Nihai var/yok ve süre kararı ayrıca verilir.</p>
+    </div></header>
+    @if (TempData["SignatureMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
+    <section class="product-panel p-3 mb-3" aria-label="Föy seçimi">
+        <form asp-action="Index" method="get" class="d-flex flex-wrap gap-3 align-items-end">
+            <label>Tarih<input name="date" type="date" value="@dateValue" class="form-control" required /></label>
+            <label>Fiilî çalışma birimi<select name="unitId" class="form-select">
+                @foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(unit.Id == Model.SelectedUnitId)">@unit.Name</option> }
+            </select></label>
+            <button class="btn btn-primary">Günü göster</button>
+            @if (Model.Role == ProgramRoles.UnitResponsible && selectedUnit != null && Model.Rows.Count > 0) {
+                <a asp-action="Print" asp-route-unitId="@selectedUnit.Id" asp-route-date="@dateValue" class="btn btn-outline-primary"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> Word imza föyü indir</a>
+            }
+        </form>
+    </section>
+    @if (selectedUnit == null) {
+        <div class="product-panel p-3"><h2>Atanmış dış birim yok</h2><p>Bu tarihte imzalı devam yöntemi kullanan yetkili birim bulunmuyor. Atama döneminize göre kontrol edilir.</p></div>
+    } else {
+        <section class="product-panel p-3" aria-labelledby="signature-list-title">
+            <h2 id="signature-list-title">@selectedUnit.Name · @Model.Date.ToString("dd.MM.yyyy")</h2>
+            <p class="product-help">Föy no: @IskurOtomasyonu.Services.SignatureSheetDocument.Reference(selectedUnit, Model.Date) · @selectedUnit.LocationDescription</p>
+            @if (Model.Rows.Count == 0) { <p>Bu tarihte birimde onaylı planı bulunan öğrenci yok.</p> }
+            @foreach (var row in Model.Rows) {
+                var planned = row.Day.StartTime.HasValue && row.Day.EndTime.HasValue
+                    ? $"{row.Day.StartTime:HH:mm}–{row.Day.EndTime:HH:mm}"
+                    : $"{row.Day.Slot} · {row.Day.Hours:0.##} saat";
+                <article class="card p-3 mb-2">
+                    <div class="d-flex flex-wrap justify-content-between gap-2"><div>
+                        <h3 class="h5 mb-1">@row.Participation.Student.Name</h3>
+                        <p class="mb-1">Öğrenci no: @row.Participation.Student.StudentNo · Plan: @planned</p>
+                    </div><div>
+                        @if (row.Attendance != null) { <span class="badge bg-secondary">Nihai devam: @row.Attendance.State · @row.Attendance.Hours saat</span> }
+                        else if (row.Entry != null && row.Exit != null) { <span class="badge bg-success">İki imza kanıtı alındı</span> }
+                        else if (row.Entry != null) { <span class="badge bg-warning text-dark">Çıkış imzası bekleniyor</span> }
+                        else { <span class="badge bg-light text-dark">@(futureDay ? "Planlanan gün" : "İmza bekleniyor")</span> }
+                    </div></div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-6"><strong>Sabah / giriş imzası</strong>
+                            @if (row.Entry != null) { <p>@row.Entry.SignedAt.ToOffset(TimeSpan.FromHours(3)).ToString("HH:mm") · @row.Entry.Note</p> }
+                            else if (row.Attendance == null && !futureDay) {
+                                <form asp-action="Record" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="dayId" value="@row.Day.Id" /><input type="hidden" name="unitId" value="@selectedUnit.Id" /><input type="hidden" name="kind" value="Entry" />
+                                    <label>İmza saati<input type="time" name="signedTime" value="@(row.Day.StartTime?.ToString("HH:mm") ?? "08:30")" class="form-control" required /></label>
+                                    <label>Föy notu<input name="note" maxlength="500" class="form-control" /></label>
+                                    <button class="btn btn-outline-primary">Giriş imzasını doğrula</button>
+                                </form>
+                            }
+                        </div>
+                        <div class="col-md-6"><strong>Akşam / çıkış imzası</strong>
+                            @if (row.Exit != null) { <p>@row.Exit.SignedAt.ToOffset(TimeSpan.FromHours(3)).ToString("HH:mm") · @row.Exit.Note</p> }
+                            else if (row.Entry != null && row.Attendance == null && !futureDay) {
+                                <form asp-action="Record" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="dayId" value="@row.Day.Id" /><input type="hidden" name="unitId" value="@selectedUnit.Id" /><input type="hidden" name="kind" value="Exit" />
+                                    <label>İmza saati<input type="time" name="signedTime" value="@(row.Day.EndTime?.ToString("HH:mm") ?? "17:00")" class="form-control" required /></label>
+                                    <label>Föy notu<input name="note" maxlength="500" class="form-control" /></label>
+                                    <button class="btn btn-outline-primary">Çıkış imzasını doğrula</button>
+                                </form>
+                            } else if (row.Entry == null) { <p class="product-help">Önce giriş imzasını doğrulayın.</p> }
+                        </div>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</div>

@@ -1,7 +1,7 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using System.Globalization
 @using IskurOtomasyonu.Services
-@if(Model.Role is "SUPER" or "FACULTY"){
+@if(Model.Role=="SUPER"){
 <details class="card p-3 mb-3"><summary>Kampüs ve fakülte/MYO yoklama alanları</summary>
 <p>Ana kampüse bağlı okullarda kampüs sınırı; kampüs dışındaki okullarda yalnız kendi yerleşke alanı kabul edilir. Okulu tanımsız olan öğrenci otomatik olarak ana kampüse kabul edilmez.</p>
 @foreach(var campus in Model.Campuses){

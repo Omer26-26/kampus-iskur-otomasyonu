@@ -1,0 +1,113 @@
+@model IskurOtomasyonu.Models.ProgramMessagesPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Mesajlar";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+}
+<div class="container py-4 py-lg-5">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">SELÇUK ÜNİVERSİTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Mesajlar</h1>
+            <p class="text-secondary mb-0">Programdaki sorumlularınız ve öğrencilerinizle güvenli biçimde görüşün.</p>
+        </div>
+        <span class="badge rounded-pill text-bg-warning px-3 py-2">Teknoloji Fakültesi</span>
+    </header>
+
+    @if (TempData["MessageNotice"] is string notice)
+    {
+        <div class="alert alert-success" role="status">@notice</div>
+    }
+
+    <div class="row g-4">
+        <section class="col-12 col-xl-5" aria-labelledby="compose-title">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h2 id="compose-title" class="h5 fw-bold mb-3">Yeni mesaj</h2>
+                    @if (Model.Destinations.Count == 0)
+                    {
+                        <p class="text-secondary mb-0">Şu anda yazabileceğiniz aktif bir alıcı bulunmuyor. Birim veya personel atamasını kontrol edin.</p>
+                    }
+                    else
+                    {
+                        <form asp-action="Send" method="post" class="d-grid gap-3">
+                            @Html.AntiForgeryToken()
+                            <div>
+                                <label for="message-destination" class="form-label">Alıcı</label>
+                                <select id="message-destination" name="destination" class="form-select" required>
+                                    <option value="">Alıcı seçin</option>
+                                    @foreach (var candidate in Model.Destinations)
+                                    {
+                                        <option value="@candidate.Key">@candidate.Label</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <label for="message-subject" class="form-label">Konu</label>
+                                <input id="message-subject" name="subject" class="form-control" maxlength="150" minlength="3" required />
+                            </div>
+                            <div>
+                                <label for="message-body" class="form-label">Mesaj</label>
+                                <textarea id="message-body" name="body" class="form-control" rows="7" maxlength="4000" required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary justify-self-start">
+                                <i class="bi bi-send me-1" aria-hidden="true"></i> Mesajı gönder
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="col-12 col-xl-7" aria-labelledby="inbox-title">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h2 id="inbox-title" class="h5 fw-bold mb-3">Gelen ve gönderilenler</h2>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <p class="text-secondary mb-0">Henüz mesaj yok.</p>
+                    }
+                    else
+                    {
+                        <div class="d-grid gap-2">
+                            @foreach (var item in Model.Items)
+                            {
+                                var unread = item.Incoming && item.Message.ReadAt is null;
+                                <article class="border rounded-3 p-3 @(unread ? "border-primary bg-primary-subtle" : "")">
+                                    <details>
+                                        <summary class="d-flex flex-wrap align-items-center gap-2" style="cursor:pointer">
+                                            <span class="badge @(item.Incoming ? "text-bg-primary" : "text-bg-secondary")">@(item.Incoming ? "Gelen" : "Gönderilen")</span>
+                                            @if (unread) { <span class="badge text-bg-warning">Okunmadı</span> }
+                                            <strong>@item.Message.Subject</strong>
+                                            <span class="text-secondary small ms-auto">@item.Message.SentAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd MMM yyyy HH:mm", culture)</span>
+                                        </summary>
+                                        <div class="pt-3">
+                                            <p class="small text-secondary mb-2">@(item.Incoming ? "Gönderen" : "Alıcı"): @item.OtherParty</p>
+                                            <p class="mb-3" style="white-space:pre-wrap">@item.Message.Body</p>
+                                            @if (item.Message.RelatedKind is not null)
+                                            {
+                                                <p class="small text-secondary mb-2">İlgili kayıt: @item.Message.RelatedKind · @item.Message.RelatedRecordId</p>
+                                            }
+                                            @if (unread)
+                                            {
+                                                <form asp-action="MarkRead" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.Message.Id" />
+                                                    <button class="btn btn-outline-primary btn-sm" type="submit">Okundu olarak işaretle</button>
+                                                </form>
+                                            }
+                                            else if (item.Incoming)
+                                            {
+                                                <span class="small text-secondary">Okundu: @item.Message.ReadAt?.ToOffset(TimeSpan.FromHours(3)).ToString("dd MMM yyyy HH:mm", culture)</span>
+                                            }
+                                        </div>
+                                    </details>
+                                </article>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

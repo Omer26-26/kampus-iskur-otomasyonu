@@ -1,0 +1,148 @@
+@model IskurOtomasyonu.Models.ProgramCoursesPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Ders ve şube kataloğu";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var currentTerm = Model.Today.Month >= 9
+        ? $"{Model.Today.Year}-{Model.Today.Year + 1} Güz"
+        : $"{Model.Today.Year - 1}-{Model.Today.Year} Bahar";
+}
+<div class="container py-4 py-lg-5">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">SELÇUK ÜNİVERSİTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Ders ve şube kataloğu</h1>
+            <p class="text-secondary mb-0">Şubenizin gerçek haftalık saatlerini seçerek ders programınızı beyan edin.</p>
+        </div>
+        <span class="badge rounded-pill text-bg-warning px-3 py-2">Teknoloji Fakültesi</span>
+    </header>
+
+    @if (TempData["CourseMessage"] is string message)
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+    @if (!Model.IsSecretary)
+    {
+        <div class="alert alert-info" role="note">Eski haftalık sabah/öğleden sonra işaretleri saatli derse otomatik dönüştürülmez. Dersin gerçek saatleri yalnız seçtiğiniz katalog şubesinden alınır.</div>
+    }
+
+    @if (Model.IsSecretary)
+    {
+        <section class="card border-0 shadow-sm mb-4" aria-labelledby="new-course-title">
+            <div class="card-body p-4">
+                <h2 id="new-course-title" class="h5 fw-bold">Dönem dersi oluştur</h2>
+                <form asp-action="CreateCourse" method="post" class="row g-3 mt-1">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12 col-md-4"><label for="course-term" class="form-label">Dönem</label><input id="course-term" name="term" class="form-control" maxlength="30" value="@currentTerm" placeholder="2026-2027 Güz" required /></div>
+                    <div class="col-6 col-md-4"><label for="course-start" class="form-label">Başlangıç</label><input id="course-start" name="startsOn" type="date" class="form-control" required /></div>
+                    <div class="col-6 col-md-4"><label for="course-end" class="form-label">Bitiş</label><input id="course-end" name="endsOn" type="date" class="form-control" required /></div>
+                    <div class="col-12 col-md-4"><label for="course-department" class="form-label">Bölüm</label><select id="course-department" name="departmentId" class="form-select"><option value="">Fakülte ortak dersi</option>@foreach (var department in Model.Departments) { <option value="@department.Id">@department.Name</option> }</select></div>
+                    <div class="col-12 col-md-3"><label for="course-code" class="form-label">Ders kodu</label><input id="course-code" name="code" class="form-control" maxlength="30" placeholder="BMU401" required /></div>
+                    <div class="col-12 col-md-5"><label for="course-name" class="form-label">Ders adı</label><input id="course-name" name="name" class="form-control" maxlength="150" required /></div>
+                    <div class="col-12"><button class="btn btn-primary" type="submit">Dersi kaydet</button></div>
+                </form>
+            </div>
+        </section>
+    }
+    else if (Model.OwnParticipation is null)
+    {
+        <div class="alert alert-warning" role="status">Aktif program katılımınız bulunmadığı için ders şubesi beyan edemezsiniz. Geçmiş kayıtlarınız korunur.</div>
+    }
+
+    <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2 align-items-end mb-4">
+        <div><label for="catalog-term" class="form-label">Döneme göre filtrele</label><input id="catalog-term" name="term" class="form-control" maxlength="30" placeholder="2026-2027 Güz" value="@Context.Request.Query["term"]" /></div>
+        <button type="submit" class="btn btn-outline-primary">Göster</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Tüm dönemler</a>
+    </form>
+
+    @if (Model.Courses.Count == 0)
+    {
+        <div class="card border-0 shadow-sm"><div class="card-body p-5 text-center"><i class="bi bi-journal-bookmark fs-1 text-secondary" aria-hidden="true"></i><h2 class="h5 mt-3">Ders bulunamadı</h2><p class="text-secondary mb-0">Dönem filtresini değiştirin veya sekreterliğin katalog duyurusunu bekleyin.</p></div></div>
+    }
+    else
+    {
+        <div class="d-grid gap-4">
+            @foreach (var course in Model.Courses)
+            {
+                var sections = Model.Sections.Where(s => s.CourseId == course.Id).ToList();
+                <section class="card border-0 shadow-sm" aria-labelledby="course-@course.Id">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                            <div><span class="text-uppercase small fw-bold text-secondary">@course.Code · @course.Term</span><h2 id="course-@course.Id" class="h5 fw-bold mt-1 mb-1">@course.Name</h2><p class="text-secondary small mb-0">@course.StartsOn.ToString("dd MMM yyyy", culture) – @course.EndsOn.ToString("dd MMM yyyy", culture) · @(Model.Departments.FirstOrDefault(d => d.Id == course.DepartmentId)?.Name ?? "Fakülte ortak dersi")</p></div>
+                            @if (!course.Active) { <span class="badge text-bg-secondary">Pasif</span> }
+                        </div>
+
+                        @if (Model.IsSecretary)
+                        {
+                            <form asp-action="CreateSection" method="post" class="row g-2 align-items-end border rounded-3 p-3 mb-3">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="courseId" value="@course.Id" />
+                                <div class="col-12 col-sm-4"><label class="form-label" for="section-code-@course.Id">Yeni şube kodu</label><input id="section-code-@course.Id" name="code" class="form-control" maxlength="20" placeholder="A" required /></div>
+                                <div class="col-12 col-sm-5"><label class="form-label" for="section-type-@course.Id">Öğretim türü</label><select id="section-type-@course.Id" name="educationCode" class="form-select"><option value="01">Normal öğretim</option><option value="11">İkinci öğretim</option></select></div>
+                                <div class="col-12 col-sm-3"><button class="btn btn-outline-primary w-100" type="submit">Şube ekle</button></div>
+                            </form>
+                        }
+
+                        @if (sections.Count == 0)
+                        {
+                            <p class="small text-secondary mb-0">Bu ders için henüz şube ve ders saati yok.</p>
+                        }
+                        else
+                        {
+                            <div class="row g-3">
+                                @foreach (var section in sections)
+                                {
+                                    var sessions = Model.Sessions.Where(s => s.SectionId == section.Id).ToList();
+                                    var declaration = Model.Declarations.FirstOrDefault(d => d.SectionId == section.Id);
+                                    <div class="col-12 col-lg-6">
+                                        <div class="border rounded-3 h-100 p-3">
+                                            <div class="d-flex justify-content-between align-items-center gap-2"><h3 class="h6 fw-bold mb-0">Şube @(section.Code)</h3><span class="badge @(section.EducationCode == "11" ? "text-bg-info" : "text-bg-light")">@(section.EducationCode == "11" ? "İkinci öğretim" : "Normal öğretim")</span></div>
+                                            @if (sessions.Count == 0) { <p class="small text-secondary mt-3 mb-0">Saatler henüz girilmedi.</p> }
+                                            else
+                                            {
+                                                <ul class="list-unstyled mt-3 mb-2 d-grid gap-1">
+                                                    @foreach (var session in sessions)
+                                                    {
+                                                        <li class="small"><i class="bi bi-clock me-1" aria-hidden="true"></i>@(new[] { "", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" }[session.Weekday]) · @session.StartTime.ToString("HH:mm")–@session.EndTime.ToString("HH:mm") @(!string.IsNullOrWhiteSpace(session.Place) ? "· " + session.Place : "")</li>
+                                                    }
+                                                </ul>
+                                            }
+                                            @if (Model.IsSecretary)
+                                            {
+                                                <form asp-action="AddSession" method="post" class="row g-2 mt-2">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="sectionId" value="@(section.Id)" />
+                                                    <div class="col-12 col-sm-5"><label class="visually-hidden" for="weekday-@(section.Id)">Haftanın günü</label><select id="weekday-@(section.Id)" name="weekday" class="form-select form-select-sm" aria-label="Haftanın günü">@for (var day = 1; day <= 7; day++) { <option value="@day">@(new[] { "", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" }[day])</option> }</select></div>
+                                                    <div class="col-6 col-sm-3"><label class="visually-hidden" for="start-@(section.Id)">Başlangıç saati</label><input id="start-@(section.Id)" name="startTime" type="time" class="form-control form-control-sm" aria-label="Başlangıç saati" required /></div>
+                                                    <div class="col-6 col-sm-3"><label class="visually-hidden" for="end-@(section.Id)">Bitiş saati</label><input id="end-@(section.Id)" name="endTime" type="time" class="form-control form-control-sm" aria-label="Bitiş saati" required /></div>
+                                                    <div class="col-12 col-sm-8"><label class="visually-hidden" for="place-@(section.Id)">Ders yeri</label><input id="place-@(section.Id)" name="place" class="form-control form-control-sm" maxlength="100" placeholder="Derslik (isteğe bağlı)" /></div>
+                                                    <div class="col-12 col-sm-4"><button class="btn btn-outline-primary btn-sm w-100" type="submit">Saat ekle</button></div>
+                                                </form>
+                                            }
+                                            else if (Model.OwnParticipation is not null)
+                                            {
+                                                @if (declaration is null)
+                                                {
+                                                    <form asp-action="DeclareSection" method="post" class="mt-3">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="participationId" value="@Model.OwnParticipation.Id" />
+                                                        <input type="hidden" name="sectionId" value="@(section.Id)" />
+                                                        <button class="btn btn-primary btn-sm" type="submit" disabled="@(sessions.Count == 0)">Bu şubeyi beyan et</button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3"><span class="badge text-bg-success">Seçili şubeniz</span><form asp-action="Withdraw" method="post">@Html.AntiForgeryToken()<input type="hidden" name="declarationId" value="@declaration.Id" /><button class="btn btn-outline-danger btn-sm" type="submit">Beyanı geri çek</button></form></div>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>

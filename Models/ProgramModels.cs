@@ -14,7 +14,12 @@ public class ProgramStudent
     public ProgramDepartment? AcademicDepartment { get; set; }
     [Required, EmailAddress, MaxLength(150)] public string Email { get; set; } = "";
     [Required, Phone, MaxLength(30)] public string Phone { get; set; } = "";
-    [Required, RegularExpression(@"^TR[0-9]{24}$")] public string Iban { get; set; } = "";
+    [Required, RegularExpression(@"^TR[0-9]{8}[A-Z0-9]{16}$")] public string Iban { get; set; } = "";
+    [MaxLength(200)] public string IbanOwnerName { get; set; } = "";
+    [MaxLength(20)] public string IbanVerificationStatus { get; set; } = "Unverified";
+    [MaxLength(300)] public string IbanVerificationSource { get; set; } = "";
+    public DateTimeOffset? IbanVerifiedAt { get; set; }
+    public Guid? IbanVerifiedBy { get; set; }
     public int RegistrationYear { get; set; }
     public bool Active { get; set; } = true;
 }
@@ -29,10 +34,12 @@ public class WeeklyClassDay
 public class Participation
 {
     public bool IsReserve { get; set; }
+    public decimal? LeaveEntitlement { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid StudentId { get; set; }
     public ProgramStudent Student { get; set; } = null!;
     public DateOnly Start { get; set; }
+    public DateOnly? PlannedEnd { get; set; }
     public DateOnly? End { get; set; }
     [MaxLength(200)] public string Unit { get; set; } = "Atanmadı";
     public Guid? UnitId { get; set; }
@@ -52,6 +59,7 @@ public class AdvisorAssignment
 public class MonthlyPlan
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public int Version { get; set; } = 1;
     public Guid ParticipationId { get; set; }
     public Participation Participation { get; set; } = null!;
     public int Year { get; set; }
@@ -117,6 +125,8 @@ public class ProgramLeave
 public class QrWindow
 {
     public Guid? GroupId { get; set; }
+    public Guid? UnitId { get; set; }
+    public ProgramWorkUnit? WorkUnit { get; set; }
     [MaxLength(10)] public string Operation { get; set; } = "Entry";
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CreatedBy { get; set; }
@@ -214,8 +224,17 @@ public class ProgramDepartment
 public class ProgramWorkUnit
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public int? Capacity { get; set; }
     [MaxLength(200)] public string Faculty { get; set; } = "";
     [MaxLength(200)] public string Name { get; set; } = "";
+    [MaxLength(50)] public string Code { get; set; } = "";
+    public Guid? ParentUnitId { get; set; }
+    public ProgramWorkUnit? ParentUnit { get; set; }
+    public Guid? AcademicDepartmentId { get; set; }
+    [MaxLength(20)] public string LocationType { get; set; } = "Inside";
+    [MaxLength(20)] public string AttendanceMethod { get; set; } = "QR";
+    public bool OutsideFaculty { get; set; }
+    [MaxLength(300)] public string LocationDescription { get; set; } = "";
     public bool Active { get; set; } = true;
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
@@ -229,9 +248,6 @@ public class ProgramDashboard
 {
     public string StaffTitle { get; set; } = "";
     public DateOnly QrToday { get; set; }
-    public QrSchedule EffectiveQrSchedule { get; set; } = new();
-    public QrSchedule DefaultQrSchedule { get; set; } = new();
-    public List<QrSchedule> QrDayOverrides { get; set; } = [];
     public List<AttendanceCampus> Campuses { get; set; } = [];
     public List<FacultyCampus> FacultyCampuses { get; set; } = [];
     public List<ProgramAudit> AttendanceAudits { get; set; } = [];
@@ -243,13 +259,17 @@ public class ProgramDashboard
     public string Role { get; set; } = "";
     public List<Participation> Students { get; set; } = [];
     public List<MonthlyPlan> Plans { get; set; } = [];
+    public List<ProgramPlanReviewNote> PlanReviewNotes { get; set; } = [];
+    public List<ProgramPlanChangeRequest> PlanChangeRequests { get; set; } = [];
     public List<AcademicEvent> AcademicEvents { get; set; } = [];
+    public List<ProgramCourseDeclaration> CourseDeclarations { get; set; } = [];
     public List<WeeklyClassDay> WeeklyClasses { get; set; } = [];
     public List<AdjacentWorkDay> AdjacentWorkDays { get; set; } = [];
     public List<ProgramLeave> Leaves { get; set; } = [];
     public List<ProgramTask> Tasks { get; set; } = [];
     public List<ProgramNotice> Notices { get; set; } = [];
     public List<ProgramAttendance> Attendance { get; set; } = [];
+    public List<ProgramTraining> Trainings { get; set; } = [];
     public List<ProgramHoliday> Holidays { get; set; } = [];
     public ProgramPolicy Policy { get; set; } = new();
     public int Year { get; set; }
@@ -261,9 +281,9 @@ public class QrSchedule
     public Guid Id { get; set; } = Guid.NewGuid();
     [MaxLength(200)] public string Scope { get; set; } = "ALL";
     [MaxLength(10)] public string DayKey { get; set; } = "default";
-    public TimeOnly EntryTime { get; set; } = new(9,0);
-    public TimeOnly ExitTime { get; set; } = new(17,0);
-    public int WindowMinutes { get; set; } = 15;
+    public TimeOnly EntryTime { get; set; } = new(8,30);
+    public TimeOnly ExitTime { get; set; } = new(16,30);
+    public int WindowMinutes { get; set; } = 30;
 }
 
 public class AttendanceCampus
@@ -300,8 +320,8 @@ public static class ProgramWorkspace
             ["registration"] = ("Öğrenci kaydı", "Profil, belge ve katılım başlangıcını ayrı ayrı takip edin."),
             ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
             ["calendar"] = ("Takvimim", "Onaylı çalışma günlerinizi, ders ve sınav beyanlarınızı tek takvimde görün."),
-            ["assignment"] = ("Danışman ataması", "Güncel danışmanları ve tarihli atama geçmişini inceleyin."),
-            ["unit-assignment"] = ("Birim ataması", "Öğrencileri tek tek seçerek uygun çalışma birimine atayın."),
+            ["assignment"] = ("Önceki danışman atamaları", "Eski dönemlerdeki danışman atamalarını salt okunur olarak inceleyin."),
+            ["unit-assignment"] = ("Birim ataması", "Öğrencileri çalışma birimlerine tarihli olarak atayın."),
             ["leave"] = ("İzin işlemleri", "İzin taleplerini, belgeleri ve değerlendirme durumlarını takip edin."),
             ["attendance"] = ("Devam takibi", "Onaylı çalışma planına bağlı devam kayıtlarını ve QR işlemlerini yönetin."),
             ["tasks"] = ("Görev ve işlem takibi", "Görevleri, değerlendirmeleri ve devamsızlık bildirimlerini izleyin."),
@@ -310,28 +330,29 @@ public static class ProgramWorkspace
         };
     public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (view != "profile" || role == "STUDENT") && (role switch
     {
-        "SUPER" or "FACULTY" => true,
-        "HEAD" => view is "leave" or "overview" or "calendar" or "plan" or "assignment" or "attendance" or "tasks" or "reports",
-        "ADVISOR" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
+        "SUPER" => true,
+        "SECRETARY" => view is not ("assignment" or "unit-assignment"),
+        "UNIT_RESPONSIBLE" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
+        "RESPONSIBLE_STAFF" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
         "STUDENT" => view is "profile" or "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",
         _ => false
     });
-    public static bool CanAssignTask(string role) => role is "SUPER" or "FACULTY" or "HEAD" or "ADVISOR";
+    public static bool CanAssignTask(string role) => role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
     public static string HomeTitle(string role, string title) => role switch
     {
         "SUPER" => "Bilgi işlem yönetim paneli",
-        "FACULTY" => title == "Dekan" ? "Dekanlık çalışma alanı" : title == "Fakülte sekreteri" ? "Fakülte sekreterliği çalışma alanı" : "Fakülte çalışma alanı",
-        "HEAD" => "Bölüm başkanlığı çalışma alanı",
-        "ADVISOR" => "Danışman çalışma alanı",
+        "SECRETARY" => "Fakülte sekreterliği çalışma alanı",
+        "UNIT_RESPONSIBLE" => "Birim sorumlusu çalışma alanı",
+        "RESPONSIBLE_STAFF" => "Sorumlu personel çalışma alanı",
         "STUDENT" => "Öğrenci çalışma alanı",
         _ => "Çalışma alanı"
     };
     public static string ScopeDescription(string role) => role switch
     {
         "SUPER" => "Üniversite genelindeki kullanıcıları, birimleri ve program ayarlarını yönetin.",
-        "FACULTY" => "Fakültenizin başvuru, belge, plan, izin ve devam kararlarını yönetin; öğrencilere görev atayın.",
-        "HEAD" => "Bölümünüzün öğrencilerini izleyin, danışman ve görev atayın; bildirimleri dekanlığa iletin.",
-        "ADVISOR" => "Size atanmış öğrencilerin planlarını ve devamını izleyin; görev verip değerlendirin.",
+        "SECRETARY" => "Teknoloji Fakültesi programındaki birimleri, atamaları ve kayıtları yönetin.",
+        "UNIT_RESPONSIBLE" => "Tarihli birim atamanızın kapsamındaki öğrencileri ve işlemleri yönetin.",
+        "RESPONSIBLE_STAFF" => "Size atanmış öğrencilerin devamını ve görevlerini takip edin.",
         _ => "Kendi profilinizi, belgelerinizi, çalışma planınızı ve QR yoklamanızı takip edin."
     };
     public static string Normalize(string? value) => value != null && Screens.ContainsKey(value) ? value : "overview";

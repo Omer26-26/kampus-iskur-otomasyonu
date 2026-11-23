@@ -1,0 +1,85 @@
+@model IskurOtomasyonu.Models.AccountingPreview
+@using System.Globalization
+@{
+    ViewData["Title"] = "Ay kapanışı ve muhasebe";
+    var label = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", CultureInfo.GetCultureInfo("tr-TR"));
+}
+<div class="container py-4 py-lg-5">
+    <header class="d-flex flex-wrap justify-content-between gap-3 align-items-start mb-4">
+        <div><span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span><h1 class="h2 fw-bold mt-2 mb-1">Ay kapanışı ve muhasebe</h1><p class="text-secondary mb-0">Doğrulanmış günleri, açık kanıtları ve banka bilgisini inceleyip sürümlü puantajı kilitleyin.</p></div>
+        <span class="badge text-bg-warning px-3 py-2">Ödeme tutarı teyit bekliyor</span>
+    </header>
+
+    @if (TempData["AccountingMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
+    @if (ViewBag.AccountingError is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <div class="alert alert-info" role="note">Eğitimin ücret karşılığı ve ödeme tutarı kesinleşmediği için CSV’de tutar boş bırakılır. Kilitli puantaj, ödeme hazır onayı anlamına gelmez.</div>
+
+    <section class="card border-0 shadow-sm mb-4" aria-labelledby="accounting-period-title"><div class="card-body p-4">
+        <h2 id="accounting-period-title" class="h5 fw-bold">Ay seçimi</h2>
+        <form asp-action="Index" method="get" class="row g-3 align-items-end">
+            <div class="col-sm-4 col-md-3"><label for="accounting-year" class="form-label">Yıl</label><input id="accounting-year" name="year" type="number" class="form-control" min="2000" max="2100" value="@Model.Year" required /></div>
+            <div class="col-sm-4 col-md-3"><label for="accounting-month" class="form-label">Ay</label><select id="accounting-month" name="month" class="form-select">@for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m==Model.Month)">@(new DateTime(2026,m,1).ToString("MMMM",CultureInfo.GetCultureInfo("tr-TR")))</option> }</select></div>
+            <div class="col-sm-4 col-md-2"><button class="btn btn-primary w-100" type="submit">İncele</button></div>
+        </form>
+    </div></section>
+
+    <section class="card border-0 shadow-sm mb-4" aria-labelledby="accounting-preview-title"><div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-3"><div><h2 id="accounting-preview-title" class="h5 fw-bold mb-1 text-capitalize">@label canlı önizlemesi</h2><p class="text-secondary small mb-0">@Model.Rows.Count katılım · @Model.Issues.Count kapanış engeli</p></div><span class="badge @(Model.CanLock ? "text-bg-success" : "text-bg-danger")">@(Model.CanLock ? "Kilitlenebilir" : "Kontrol gerekli")</span></div>
+        @if (Model.Issues.Count > 0)
+        {
+            <div class="alert alert-warning" role="alert"><strong>Kapanıştan önce giderilecekler</strong><ul class="mb-0 mt-2">@foreach (var issue in Model.Issues) { <li>@(string.IsNullOrEmpty(issue.StudentName) ? "Genel" : issue.StudentName): @issue.Message</li> }</ul></div>
+        }
+        @if (Model.Rows.Count == 0) { <p class="text-secondary mb-0">Seçili ayda program katılımı yok.</p> }
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Öğrenci</th><th>Çalışma</th><th>Eğitim</th><th>İzin / gelmedi</th><th>Fiilî birim / sorumlu</th><th>IBAN</th><th>Kontrol</th></tr></thead><tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr><td><strong>@row.StudentName</strong><br /><small class="text-secondary">@row.StudentNo · @row.AcademicDepartment</small></td>
+                    <td>@row.VerifiedWorkDates gün<br /><small>@row.VerifiedWorkMinutes dakika</small></td><td>@row.VerifiedTrainingDates doğrulandı<br /><small>@row.TrainingExcuseDates mazeret</small></td><td>@row.LeaveDates İ · @row.AbsentDates G</td>
+                    <td>@row.ActualUnitNames<br /><small class="text-secondary">@row.ResponsibleNames</small></td><td>@row.IbanVerificationStatus</td><td>@row.ControlState</td></tr>
+                <tr><td colspan="7" class="pt-0"><details><summary class="small text-primary">Günlük kodları göster</summary><div class="d-flex flex-wrap gap-2 mt-2">@foreach (var day in row.Days.OrderBy(d=>d.Date)) { <span class="badge border text-dark bg-light">@day.Date.ToString("dd.MM") · @(day.WorkCode==""?"Plan yok":day.WorkCode)@(day.TrainingVerified?" · Eğitim":"")@(day.TrainingExcuse?" · Mazeret":"")</span> }</div></details></td></tr>
+            }
+            </tbody></table></div>
+        }
+        @if (Model.CanLock)
+        {
+            <form asp-action="Lock" method="post" class="border-top pt-3 mt-3 d-grid gap-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="year" value="@Model.Year" /><input type="hidden" name="month" value="@Model.Month" />
+                <label for="accounting-reason" class="form-label mb-0">Kapanış gerekçesi</label><textarea id="accounting-reason" name="reason" class="form-control" minlength="10" maxlength="1000" rows="2" placeholder="Kaynakların kontrol edildiği ve varsa düzeltme nedeni" required></textarea>
+                <button class="btn btn-primary justify-self-start" type="submit">Yeni kilitli puantaj sürümü oluştur</button>
+            </form>
+        }
+    </div></section>
+
+    <section class="card border-0 shadow-sm mb-4" aria-labelledby="accounting-versions-title"><div class="card-body p-4">
+        <h2 id="accounting-versions-title" class="h5 fw-bold">Kilitli sürümler</h2>
+        @if (Model.Versions.Count == 0) { <p class="text-secondary mb-0">Bu ay için kilitli sürüm bulunmuyor.</p> }
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Sürüm</th><th>Kilit zamanı</th><th>Gerekçe</th><th>Kaynak özeti</th><th>İşlem</th></tr></thead><tbody>
+            @foreach (var close in Model.Versions)
+            {
+                <tr><td><strong>v@close.Version</strong></td><td>@close.LockedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm")</td><td>@close.Reason</td><td><code>@close.SourceSha256[..12]…</code></td><td><a class="btn btn-outline-primary btn-sm" asp-action="Index" asp-route-year="@Model.Year" asp-route-month="@Model.Month" asp-route-versionId="@close.Id">Görüntüle</a> <a class="btn btn-outline-secondary btn-sm" asp-action="Csv" asp-route-id="@close.Id">Muhasebe CSV</a> <a class="btn btn-outline-secondary btn-sm" asp-action="Excel" asp-route-id="@close.Id">Puantaj Excel</a></td></tr>
+            }
+            </tbody></table></div>
+        }
+    </div></section>
+
+    @if (Model.SelectedLocked is { } locked)
+    {
+        <section class="card border-0 shadow-sm" aria-labelledby="locked-detail-title"><div class="card-body p-4">
+            <h2 id="locked-detail-title" class="h5 fw-bold">@Model.Year-@Model.Month.ToString("00") · kilitli v@locked.Version</h2>
+            <p class="text-secondary small">Bu görünüm kilit anındaki öğrenci, birim, sorumlu, IBAN ve günlük kodları saklar. Sonraki düzeltmeler yeni sürüm oluşturur.</p>
+            @foreach (var row in locked.Rows.OrderBy(r=>r.StudentNo))
+            {
+                <details class="border-top py-3"><summary><strong>@row.StudentName</strong> · @row.StudentNo · @row.VerifiedWorkDates çalışma · @row.VerifiedTrainingDates eğitim</summary>
+                    <p class="small mt-2 mb-1">T.C.: @row.TcNo · IBAN: @row.Iban · @row.IbanVerificationStatus</p>
+                    <p class="small mb-2">@row.ActualUnitNames · @row.ResponsibleNames · @row.ControlState</p>
+                    <div class="d-flex flex-wrap gap-2">@foreach (var day in row.Days.OrderBy(d=>d.Date)) { <span class="badge border text-dark bg-light">@day.Date.ToString("dd.MM") · @(day.WorkCode==""?"—":day.WorkCode)@(day.TrainingVerified?" · Eğitim":"")</span> }</div>
+                </details>
+            }
+        </div></section>
+    }
+</div>

@@ -1,0 +1,173 @@
+@model IskurOtomasyonu.Models.TrainingPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Ortak eğitimler";
+    var month = new DateOnly(Model.Year, Model.Month, 1);
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var previous = month.AddMonths(-1).ToString("yyyy-MM");
+    var next = month.AddMonths(1).ToString("yyyy-MM");
+    var current = month.ToString("yyyy-MM");
+    var draftDate = Model.DraftDate?.ToString("yyyy-MM-dd") ?? "";
+}
+<div class="container py-4 py-lg-5 training-page">
+    <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">SELÇUK ÜNİVERSİTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Ortak eğitimler</h1>
+            <p class="text-secondary mb-0">Duyurulan zorunlu eğitimleri, katılımı ve mazeret kayıtlarını buradan takip edin.</p>
+        </div>
+        <span class="badge rounded-pill text-bg-warning px-3 py-2">Teknoloji Fakültesi</span>
+    </header>
+
+    @if (TempData["TrainingMessage"] is string message)
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <a class="btn btn-outline-secondary" asp-action="Index" asp-route-month="@previous" aria-label="Önceki ay"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                <strong class="text-capitalize px-2">@month.ToString("MMMM yyyy", culture)</strong>
+                <a class="btn btn-outline-secondary" asp-action="Index" asp-route-month="@next" aria-label="Sonraki ay"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </div>
+            <form asp-action="Index" method="get" class="d-flex gap-2 align-items-center">
+                <label for="training-month" class="visually-hidden">Ay seç</label>
+                <input id="training-month" class="form-control" type="month" name="month" value="@current" required />
+                <button class="btn btn-outline-primary" type="submit">Göster</button>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.IsSecretary)
+    {
+        <section class="card border-0 shadow-sm mb-4" aria-labelledby="new-training-title">
+            <div class="card-body p-4">
+                <h2 id="new-training-title" class="h5 fw-bold">Ortak eğitim ilan et</h2>
+                <p class="text-secondary small">Eğitim, tarihinde programa dahil olan bütün aktif Teknoloji Fakültesi öğrencilerine zorunlu görünür.</p>
+                <form asp-action="Preview" method="get" class="row g-2 align-items-end mb-3" aria-label="Eğitim tarihi çakışma önizlemesi">
+                    <div class="col-12 col-sm-5 col-lg-4">
+                        <label class="form-label" for="training-preview-date">İlan öncesi tarih kontrolü</label>
+                        <input id="training-preview-date" name="date" type="date" class="form-control" value="@draftDate" data-training-date required />
+                    </div>
+                    <div class="col-12 col-sm-auto"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i> Plan ve izinleri önizle</button></div>
+                </form>
+                <p class="text-secondary small">Önizleme aynı gün için onaylı çalışma ve izinleri gösterir. Eğitim ilanını otomatik olarak engellemez veya öğrencinin planını değiştirmez.</p>
+                <form asp-action="Create" method="post" class="row g-3">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12 col-md-4"><label class="form-label" for="training-date">Eğitim tarihi</label><input id="training-date" name="date" type="date" class="form-control" value="@draftDate" data-training-date required /></div>
+                    <div class="col-12 col-md-8"><label class="form-label" for="training-title">Başlık</label><input id="training-title" name="title" class="form-control" maxlength="150" required /></div>
+                    <div class="col-12"><label class="form-label" for="training-announcement">Duyuru</label><textarea id="training-announcement" name="announcement" class="form-control" rows="2" maxlength="2000"></textarea></div>
+                    <div class="col-12"><button class="btn btn-primary" type="submit"><i class="bi bi-megaphone me-1" aria-hidden="true"></i> Eğitimi ilan et</button></div>
+                </form>
+            </div>
+        </section>
+    }
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card border-0 shadow-sm"><div class="card-body p-5 text-center"><i class="bi bi-calendar2-event fs-1 text-secondary" aria-hidden="true"></i><h2 class="h5 mt-3">Bu ay eğitim kaydı yok</h2><p class="text-secondary mb-0">Başka bir ay seçebilir veya yeni duyuruyu bekleyebilirsiniz.</p></div></div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-12 col-xl-4">
+                <h2 class="h5 fw-bold mb-3">@Model.Items.Count eğitim</h2>
+                <div class="d-grid gap-3">
+                @foreach (var item in Model.Items)
+                {
+                    var selected = Model.IsSecretary && Model.SelectedTraining?.Id == item.Training.Id;
+                    <article class="card shadow-sm @(selected ? "border-primary" : "border-0")">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between gap-2 mb-2"><time class="fw-semibold" datetime="@item.Training.Date.ToString("yyyy-MM-dd")">@item.Training.Date.ToString("dd MMMM yyyy, dddd", culture)</time><span class="badge text-bg-warning">Zorunlu</span></div>
+                            <h3 class="h6 fw-bold">@item.Training.Title</h3>
+                            @if (!string.IsNullOrWhiteSpace(item.Training.Announcement)) { <p class="text-secondary small mb-2">@item.Training.Announcement</p> }
+                            @if (Model.IsSecretary)
+                            {
+                                <a class="btn btn-sm @(selected ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-month="@current" asp-route-trainingId="@item.Training.Id">Katılımı görüntüle</a>
+                            }
+                            else
+                            {
+                                <p class="mb-0 small">
+                                    @if (item.Attendance is not null) { <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Katılım doğrulandı</span> }
+                                    else if (item.Excuse is not null) { <span class="text-warning-emphasis fw-semibold"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Mazeret beyanı kayıtlı</span> }
+                                    else { <span class="text-secondary"><i class="bi bi-clock" aria-hidden="true"></i> Katılım bekleniyor</span> }
+                                </p>
+                                @if (item.Excuse is not null)
+                                {
+                                    <div class="border-top mt-3 pt-3 small"><strong>Beyanınız</strong><p class="mb-1">@item.Excuse.Explanation</p>
+                                        @if (item.Excuse.StoredFileName is not null) { <a asp-action="ExcuseDocument" asp-route-id="@item.Excuse.Id">Yüklenen raporu indir</a> }
+                                    </div>
+                                }
+                                else if (item.CanSubmitExcuse && item.ParticipationId is Guid participationId)
+                                {
+                                    <details class="border-top mt-3 pt-3"><summary class="fw-semibold">Mazeret bildir</summary>
+                                        <form asp-action="SubmitExcuse" method="post" enctype="multipart/form-data" class="mt-3 d-grid gap-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="trainingId" value="@item.Training.Id" />
+                                            <input type="hidden" name="participationId" value="@participationId" />
+                                            <label class="form-label mb-0" for="excuse-@item.Training.Id">Açıklama</label>
+                                            <textarea id="excuse-@item.Training.Id" name="explanation" class="form-control" rows="3" minlength="10" maxlength="1000" required></textarea>
+                                            <label class="form-label mb-0" for="report-@item.Training.Id">Destekleyici rapor (isteğe bağlı)</label>
+                                            <input id="report-@item.Training.Id" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <small class="text-secondary">PDF/JPG/PNG, en çok 10 MB. Sağlık tanısı yazmayın. Beyan, otomatik katılım doğrulaması sağlamaz.</small>
+                                            <button class="btn btn-outline-primary btn-sm" type="submit">Mazereti kaydet</button>
+                                        </form>
+                                    </details>
+                                }
+                            }
+                        </div>
+                    </article>
+                }
+                </div>
+            </div>
+            @if (Model.IsSecretary && Model.SelectedTraining is not null)
+            {
+                <section class="col-12 col-xl-8" aria-labelledby="training-roster-title">
+                    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                        <h2 id="training-roster-title" class="h5 fw-bold">@Model.SelectedTraining.Title katılımı</h2>
+                        <p class="text-secondary small">@Model.SelectedTraining.Date.ToString("dd.MM.yyyy") · Aktif katılımcılar: @Model.Participants.Count. Mazeret kaydı ve doğrulanmış katılım ayrı tutulur.</p>
+                        @if (Model.Participants.Count == 0) { <div class="alert alert-light border">Bu eğitim tarihinde aktif katılımcı bulunmuyor.</div> }
+                        else
+                        {
+                            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Öğrenci</th><th>Durum</th><th>Mazeret</th><th>İşlem</th></tr></thead><tbody>
+                            @foreach (var row in Model.Participants)
+                            {
+                                <tr>
+                                    <td><strong>@row.Participation.Student.Name</strong><br /><small class="text-secondary">@row.Participation.Student.StudentNo</small></td>
+                                    <td>@if (row.Attendance is not null) { <span class="badge text-bg-success">Doğrulandı</span> } else { <span class="badge text-bg-secondary">Bekliyor</span> }</td>
+                                    <td>@if (row.Excuse is not null) { <span class="badge text-bg-warning">Beyan var</span><div class="small mt-1">@row.Excuse.Explanation</div>@if (row.Excuse.StoredFileName is not null) { <a class="small" asp-action="ExcuseDocument" asp-route-id="@row.Excuse.Id">Raporu indir</a> } } else { <span class="text-secondary">—</span> }</td>
+                                    <td>
+                                    @if (row.Attendance is null)
+                                    {
+                                        <form asp-action="Verify" method="post" class="d-flex flex-wrap gap-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="trainingId" value="@Model.SelectedTraining.Id" />
+                                            <input type="hidden" name="participationId" value="@row.Participation.Id" />
+                                            <input name="note" class="form-control form-control-sm" maxlength="500" aria-label="@row.Participation.Student.Name için isteğe bağlı not" placeholder="Not (isteğe bağlı)" />
+                                            <button class="btn btn-sm btn-primary" type="submit">Katılımı doğrula</button>
+                                        </form>
+                                    }
+                                    else { <small class="text-secondary">@row.Attendance.VerifiedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm")</small> }
+                                    </td>
+                                </tr>
+                            }
+                            </tbody></table></div>
+                        }
+                    </div></div>
+                </section>
+            }
+        </div>
+    }
+</div>
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-training-date]').forEach(input => {
+            input.addEventListener('input', () => {
+                document.querySelectorAll('[data-training-date]').forEach(other => {
+                    if (other !== input) other.value = input.value;
+                });
+            });
+        });
+    </script>
+}

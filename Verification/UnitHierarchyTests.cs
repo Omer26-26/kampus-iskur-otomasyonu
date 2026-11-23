@@ -1,0 +1,338 @@
+using IskurOtomasyonu.Controllers;
+using IskurOtomasyonu.Data;
+using IskurOtomasyonu.Models;
+using IskurOtomasyonu.Models.Sql;
+using IskurOtomasyonu.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Security.Cryptography;
+
+internal static class UnitHierarchyTests
+{
+    public static async Task Run()
+    {
+        var checks = 0;
+        void Check(bool condition, string name)
+        {
+            if (!condition) throw new Exception("FAIL: " + name);
+            Console.WriteLine("PASS: " + name);
+            checks++;
+        }
+        var instant = new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero);
+        var clock = new FrozenClock(instant);
+        var today = ProgramRules.Today(instant);
+        await using var programConnection = new SqliteConnection("Data Source=:memory:");
+        await programConnection.OpenAsync();
+        await using var accountConnection = new SqliteConnection("Data Source=:memory:");
+        await accountConnection.OpenAsync();
+        await using var db = new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>()
+            .UseSqlite(programConnection).Options);
+        await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlite(accountConnection).Options);
+        await db.Database.EnsureCreatedAsync();
+        await accounts.Database.EnsureCreatedAsync();
+
+        SqlStaffEntity Staff(string name, string role, string faculty = ProgramRoles.ProgramFaculty) => new()
+        {
+            Id = Guid.NewGuid(), Username = name + "_test@selcuk.edu.tr", FullName = name,
+            Role = role, Faculty = faculty,
+            PasswordSalt = Convert.ToBase64String(new byte[16]),
+            PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(
+                "abcdef", new byte[16], 100_000, HashAlgorithmName.SHA256, 32)), IsActive = true
+        };
+        var secretary = Staff("secretary", ProgramRoles.Secretary);
+        var managerA = Staff("managera", ProgramRoles.UnitResponsible);
+        var managerB = Staff("managerb", ProgramRoles.UnitResponsible);
+        var workerA = Staff("workera", ProgramRoles.ResponsibleStaff);
+        var workerB = Staff("workerb", ProgramRoles.ResponsibleStaff);
+        var oldHead = Staff("oldhead", "HEAD");
+        var oldDean = Staff("olddean", "FACULTY");
+        var foreignSecretary = Staff("foreign", ProgramRoles.Secretary, "Edebiyat Fakültesi");
+        accounts.Staff.AddRange(secretary, managerA, managerB, workerA, workerB, oldHead, oldDean, foreignSecretary);
+        await accounts.SaveChangesAsync();
+
+        var upperA = new ProgramWorkUnit { Name = "Teknoloji Birimi A", Code = "A", Faculty = ProgramRoles.ProgramFaculty, Capacity = 2 };
+        var childA = new ProgramWorkUnit { Name = "Teknoloji Alt A", Code = "A-1", Faculty = ProgramRoles.ProgramFaculty, ParentUnitId = upperA.Id };
+        var upperB = new ProgramWorkUnit { Name = "Teknoloji Birimi B", Code = "B", Faculty = ProgramRoles.ProgramFaculty };
+        var childB = new ProgramWorkUnit { Name = "Teknoloji Alt B", Code = "B-1", Faculty = ProgramRoles.ProgramFaculty, ParentUnitId = upperB.Id };
+        db.Units.AddRange(upperA, childA, upperB, childB);
+        ProgramStudent Student(string name, string faculty) => new()
+        {
+            Id = Guid.NewGuid(), Name = name, TcNo = Guid.NewGuid().ToString("N")[..11],
+            StudentNo = "260101001", Faculty = faculty, Department = "Bilgisayar Mühendisliği",
+            Email = name + "@ogr.selcuk.edu.tr", Phone = "05000000000",
+            Iban = "TR000000000000000000000000"
+        };
+        var studentA = Student("StudentA", ProgramRoles.ProgramFaculty);
+        var studentB = Student("StudentB", ProgramRoles.ProgramFaculty);
+        var studentC = Student("StudentC", ProgramRoles.ProgramFaculty);
+        var foreign = Student("ForeignStudent", "Edebiyat Fakültesi");
+        studentB.StudentNo = "260101002";
+        studentC.StudentNo = "260101004";
+        foreign.StudentNo = "260101003";
+        db.Students.AddRange(studentA, studentB, studentC, foreign);
+        var participationA = new Participation { StudentId = studentA.Id, Start = new(2026, 10, 1), UnitId = childA.Id, Unit = childA.Name };
+        var participationB = new Participation { StudentId = studentB.Id, Start = new(2026, 10, 1), UnitId = childB.Id, Unit = childB.Name };
+        var participationC = new Participation { StudentId = studentC.Id, Start = new(2026, 10, 1), UnitId = childB.Id, Unit = childB.Name };
+        var foreignParticipation = new Participation { StudentId = foreign.Id, Start = new(2026, 10, 1), UnitId = childA.Id, Unit = childA.Name };
+        db.Participations.AddRange(participationA, participationB, participationC, foreignParticipation);
+        db.UnitStaffAssignments.AddRange(
+            new ProgramUnitStaffAssignment { UnitId = upperA.Id, StaffId = managerA.Id, Role = ProgramRoles.UnitResponsible, Period = "2026-2027", From = new(2026, 10, 1) },
+            new ProgramUnitStaffAssignment { UnitId = upperB.Id, StaffId = managerB.Id, Role = ProgramRoles.UnitResponsible, Period = "2026-2027", From = new(2026, 10, 1) },
+            new ProgramUnitStaffAssignment { UnitId = childA.Id, StaffId = workerA.Id, Role = ProgramRoles.ResponsibleStaff, Period = "2026-2027", From = new(2026, 10, 1), Until = new(2026, 11, 30) });
+        db.StudentUnitAssignments.AddRange(
+            new ProgramStudentUnitAssignment { ParticipationId = participationA.Id, UnitId = childA.Id, Kind = "Actual", From = new(2026, 10, 1) },
+            new ProgramStudentUnitAssignment { ParticipationId = participationB.Id, UnitId = childB.Id, Kind = "Actual", From = new(2026, 10, 1) },
+            new ProgramStudentUnitAssignment { ParticipationId = participationC.Id, UnitId = childB.Id, Kind = "Actual", From = new(2026, 10, 1) },
+            new ProgramStudentUnitAssignment { ParticipationId = foreignParticipation.Id, UnitId = childA.Id, Kind = "Actual", From = new(2026, 10, 1) });
+        await db.SaveChangesAsync();
+
+        MemorySession Session(Guid id)
+        {
+            var s = new MemorySession();
+            s.SetString(LoginController.AdminSessionKey, "true");
+            s.SetString("StaffId", id.ToString());
+            return s;
+        }
+        async Task<ProgramAccess> Access(Guid id)
+        {
+            var a = new ProgramAccess(accounts, db, clock);
+            Check(await a.Load(Session(id)), "Rol oturumu açıldı: " + id);
+            return a;
+        }
+        var secretaryAccess = await Access(secretary.Id);
+        Check(secretaryAccess.Manager && !secretaryAccess.CanReviewLeave, "Sekreter kapsam ve doğrudan izin kuralı");
+        Check(await secretaryAccess.Scope(db.Participations).CountAsync() == 3,
+            "Sekreter yalnız Teknoloji Fakültesi öğrencilerini görür");
+        var managerAccess = await Access(managerA.Id);
+        var managerVisible = await managerAccess.Scope(db.Participations, today).Select(p => p.Id).ToListAsync();
+        Check(managerVisible.SequenceEqual([participationA.Id]), "Birim Sorumlusu başka birim ve fakülteyi göremez");
+        var workerAccess = await Access(workerA.Id);
+        Check(await workerAccess.Scope(db.Participations, today).Select(p => p.Id).SingleAsync() == participationA.Id,
+            "Sorumlu Personel yalnız atandığı öğrenciyi görür");
+        Check(!await workerAccess.Scope(db.Participations, new DateOnly(2026, 12, 1)).AnyAsync(),
+            "Personel ataması bitince kapsam kapanır");
+        Check(!await new ProgramAccess(accounts, db, clock).Load(Session(oldHead.Id)) &&
+            !await new ProgramAccess(accounts, db, clock).Load(Session(oldDean.Id)) &&
+            !await new ProgramAccess(accounts, db, clock).Load(Session(foreignSecretary.Id)),
+            "Eski ve fakülte dışı roller programa giremez");
+        var staffService = new StaffService(accounts, NullLogger<StaffService>.Instance);
+        Check(await staffService.AuthenticateAsync(secretary.Username, "abcdef") != null &&
+            await staffService.AuthenticateAsync(oldHead.Username, "abcdef") == null &&
+            await staffService.AuthenticateAsync(foreignSecretary.Username, "abcdef") == null,
+            "Yerel giriş yalnız güncel ve Teknoloji Fakültesi personel rolünü kabul eder");
+        var accountingHttp = new DefaultHttpContext { Session = Session(secretary.Id) };
+        accountingHttp.Request.Method = HttpMethods.Get;
+        var accountingRoute = new RouteData();
+        accountingRoute.Values["controller"] = "ProgramAccounting";
+        var accountingAction = new ActionContext(accountingHttp, accountingRoute, new ActionDescriptor());
+        var accountingFilters = new List<IFilterMetadata>();
+        var accountingContext = new ActionExecutingContext(accountingAction, accountingFilters,
+            new Dictionary<string, object?>(), new object());
+        var auditCountBeforeGet = await db.Audits.CountAsync();
+        var accountingNextCalled = false;
+        await new LegacyRoleFilter(accounts, db).OnActionExecutionAsync(accountingContext, () =>
+        {
+            accountingNextCalled = true;
+            return Task.FromResult(new ActionExecutedContext(accountingAction, accountingFilters, new object()));
+        });
+        Check(accountingNextCalled && accountingContext.Result == null &&
+            await db.Audits.CountAsync() == auditCountBeforeGet,
+            "Sekreter muhasebe GET yoluna erişir; okuma audit yazmaz");
+
+        UnitHierarchyController Controller(ProgramAccess a, Guid id)
+        {
+            var context = new DefaultHttpContext { Session = Session(id) };
+            var c = new UnitHierarchyController(db, accounts, a, clock,
+                NullLogger<UnitHierarchyController>.Instance)
+            { ControllerContext = new ControllerContext { HttpContext = context } };
+            c.TempData = new TempDataDictionary(context, new MemoryTempData());
+            return c;
+        }
+        var managerController = Controller(managerAccess, managerA.Id);
+        Check(await managerController.CreateChildUnit(upperB.Id, "Yetkisiz", "X-1", "Adres", "2026-2027") is StatusCodeResult { StatusCode: 403 },
+            "Birim Sorumlusu başka üst birimde alt birim açamaz");
+        Check(await managerController.AssignStudent(participationB.Id, childB.Id, "2026-2027", today) is StatusCodeResult { StatusCode: 403 },
+            "Birim Sorumlusu başka birimin öğrencisini atayamaz");
+        Check(await managerController.CreateChildUnit(upperA.Id, "Yeni Alt Birim", "A-2", "Fakülte 2. kat", "2026-2027")
+            is RedirectToActionResult, "Birim Sorumlusu kendi üst biriminde alt birim açar");
+        var newChild = await db.Units.SingleAsync(u => u.Code == "A-2");
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerA.Id, "2026-2027", today, null)
+            is RedirectToActionResult && await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == newChild.Id && a.StaffId == workerA.Id),
+            "Birim Sorumlusu alt birime personel atar");
+        Check(await managerController.AssignStudent(participationA.Id, newChild.Id, "2026-2027", today)
+            is RedirectToActionResult && await db.StudentUnitAssignments.AnyAsync(a =>
+                a.ParticipationId == participationA.Id && a.UnitId == newChild.Id && a.From == today),
+            "Birim Sorumlusu kendi kapsamındaki öğrenciyi alt birime atar");
+        Check(await db.StudentUnitAssignments.AnyAsync(a => a.ParticipationId == participationA.Id &&
+            a.UnitId == childA.Id && a.Until == today.AddDays(-1)),
+            "Önceki fiilî birim atamasının bitiş tarihi korunur");
+        Check(await managerController.AssignStudentStaff(participationA.Id, workerA.Id, "2026-2027", today)
+            is RedirectToActionResult && await db.StudentStaffAssignments.AnyAsync(a =>
+                a.ParticipationId == participationA.Id && a.StaffId == workerA.Id),
+            "Öğrencinin bireysel Sorumlu Personeli yalnız kendi fiilî biriminden seçilir");
+        Check(await managerController.AssignStudent(participationB.Id, newChild.Id, "2026-2027", today)
+            is StatusCodeResult { StatusCode: 403 }, "Başka birimin öğrencisi kendi alt birimine çekilemez");
+        Check(await managerController.PreviewBulk([participationB.Id, participationC.Id], newChild.Id,
+            "2026-2027", today) is StatusCodeResult { StatusCode: 403 },
+            "Çoklu önizleme başka birimin öğrencisini açığa çıkarmaz");
+        var secretaryController = Controller(secretaryAccess, secretary.Id);
+        upperA.Capacity = 1;
+        await db.SaveChangesAsync();
+        var beforeSingle = await db.StudentUnitAssignments.CountAsync();
+        Check(await secretaryController.AssignStudent(participationB.Id, upperA.Id, "2026-2027", today)
+            is RedirectToActionResult &&
+            secretaryController.TempData["UnitError"]?.ToString()?.Contains("kapasite") == true &&
+            await db.StudentUnitAssignments.CountAsync() == beforeSingle,
+            "Tekli atama da kapasiteyi aşınca kayıt yazmaz");
+        upperA.Capacity = 2;
+        await db.SaveChangesAsync();
+        var selected = new[] { participationB.Id, participationC.Id };
+        var beforeBulk = await db.StudentUnitAssignments.CountAsync();
+        var preview = await secretaryController.PreviewBulk(selected, upperA.Id, "2026-2027", today);
+        Check(preview is ViewResult view &&
+            view.Model is UnitHierarchyBulkPreview { Participants.Count: 2, Errors.Count: > 0, ProjectedOccupancy: 3 } &&
+            await db.StudentUnitAssignments.CountAsync() == beforeBulk,
+            "Kapasite aşıldığında önizleme yalnız okunur ve iki öğrenciyi doğrular");
+        Check(await secretaryController.AssignBulk(selected, upperA.Id, "2026-2027", today)
+            is ConflictObjectResult && await db.StudentUnitAssignments.CountAsync() == beforeBulk,
+            "Kapasite hatasında toplu atama hiçbir öğrenciye yazılmaz");
+        upperA.Capacity = 3;
+        await db.SaveChangesAsync();
+        Check(await secretaryController.AssignBulk(selected, upperA.Id, "2026-2027", today)
+            is RedirectToActionResult &&
+            await db.StudentUnitAssignments.CountAsync(a => a.UnitId == upperA.Id &&
+                selected.Contains(a.ParticipationId) && a.From == today) == 2,
+            "Kapasite uygunsa iki öğrenci tek işlemde atanır");
+        Check(await db.StudentUnitAssignments.CountAsync(a => a.UnitId == childB.Id &&
+            selected.Contains(a.ParticipationId) && a.Until == today.AddDays(-1)) == 2,
+            "Çoklu atama önceki iki fiilî birim tarihçesini kapatır");
+        var oldPlan = new MonthlyPlan
+        {
+            ParticipationId = participationB.Id, Year = 2026, Month = 10,
+            State = "Onaylandı", ProfileSnapshot = "{}",
+            Days = [new PlannedDay { Date = new(2026, 10, 20), Slot = "Tam", Hours = 7.5m }]
+        };
+        var newPlan = new MonthlyPlan
+        {
+            ParticipationId = participationB.Id, Year = 2026, Month = 11,
+            State = "Onaylandı", ProfileSnapshot = "{}",
+            Days = [new PlannedDay { Date = today, Slot = "Tam", Hours = 7.5m }]
+        };
+        var beforeTransfer = today.AddDays(-2);
+        var mixedPlan = new MonthlyPlan
+        {
+            ParticipationId = participationC.Id, Year = 2026, Month = 11,
+            State = "Onaylandı", ProfileSnapshot = "{}",
+            Days =
+            [
+                new PlannedDay { Date = beforeTransfer, Slot = "Tam", Hours = 7.5m },
+                new PlannedDay { Date = today, Slot = "Tam", Hours = 7.5m }
+            ]
+        };
+        db.Plans.AddRange(oldPlan, newPlan, mixedPlan);
+        db.AcademicEvents.AddRange(
+            new AcademicEvent { ParticipationId = participationC.Id, Date = beforeTransfer,
+                Kind = "Class", Title = "Eski birim dersi", StartTime = new(17, 30), EndTime = new(18, 30) },
+            new AcademicEvent { ParticipationId = participationC.Id, Date = today,
+                Kind = "Class", Title = "Yeni birim dersi", StartTime = new(17, 30), EndTime = new(18, 30) });
+        db.Attendance.AddRange(
+            new ProgramAttendance { PlannedDayId = mixedPlan.Days[0].Id, State = "Legacy",
+                At = new DateTimeOffset(2026, 11, 20, 8, 30, 0, TimeSpan.FromHours(3)), Hours = 7.5m },
+            new ProgramAttendance { PlannedDayId = mixedPlan.Days[1].Id, State = "Legacy",
+                At = new DateTimeOffset(2026, 11, 22, 8, 30, 0, TimeSpan.FromHours(3)), Hours = 7.5m });
+        await db.SaveChangesAsync();
+        var previousManagerAccess = await Access(managerB.Id);
+        ProgramController ReportController(ProgramAccess a, Guid id)
+        {
+            var context = new DefaultHttpContext { Session = Session(id) };
+            var c = new ProgramController(db, accounts, a, clock)
+            { ControllerContext = new ControllerContext { HttpContext = context } };
+            c.TempData = new TempDataDictionary(context, new MemoryTempData());
+            return c;
+        }
+        var previousReports = ReportController(previousManagerAccess, managerB.Id);
+        var currentReports = ReportController(managerAccess, managerA.Id);
+        Check(await previousReports.PrintDocument(participationB.Id, 2026, 10, "plan") is ViewResult &&
+            await previousReports.PrintDocument(participationB.Id, 2026, 11, "plan") is StatusCodeResult { StatusCode: 403 } &&
+            await currentReports.PrintDocument(participationB.Id, 2026, 10, "plan") is StatusCodeResult { StatusCode: 403 } &&
+            await currentReports.PrintDocument(participationB.Id, 2026, 11, "plan") is ViewResult,
+            "Birim değişiminden önceki ve sonraki belge çıktıları tarihsel yetkiyi uygular");
+        var oldReport = await previousReports.Report(2026, 10, null, null, null, null) as ViewResult;
+        var oldReportCount = (oldReport?.Model as List<string[]>)?.Count;
+        var deniedReport = await previousReports.Report(2026, 11, null, null, null, null) as ViewResult;
+        var deniedReportCount = (deniedReport?.Model as List<string[]>)?.Count;
+        var currentReport = await currentReports.Report(2026, 11, null, null, null, null) as ViewResult;
+        Check(oldReportCount == 1 && deniedReportCount == 0 &&
+            currentReport?.Model is List<string[]> { Count: 1 },
+            "Rapor satırı birim değişim tarihine göre görünür ve diğer birime sızmaz");
+        var previousIndex = (ViewResult)await previousReports.Index(2026, 11, studentC.Id,
+            null, null, null, null, null, null, null, null);
+        var previousDashboard = (ProgramDashboard)previousIndex.Model!;
+        var previousDates = previousDashboard.Plans.Single(p => p.Id == mixedPlan.Id)
+            .Days.Select(d => d.Date).ToArray();
+        var previousClassDates = previousDashboard.AcademicEvents.Select(e => e.Date).ToArray();
+        var previousAttendanceDates = previousDashboard.Attendance
+            .Select(a => a.PlannedDay.Date).ToArray();
+        var currentIndex = (ViewResult)await currentReports.Index(2026, 11, studentC.Id,
+            null, null, null, null, null, null, null, null);
+        var currentDashboard = (ProgramDashboard)currentIndex.Model!;
+        Check(previousDates.SequenceEqual([beforeTransfer]) &&
+            previousClassDates.SequenceEqual([beforeTransfer]) &&
+            previousAttendanceDates.SequenceEqual([beforeTransfer]) &&
+            currentDashboard.Plans.Single(p => p.Id == mixedPlan.Id).Days.Select(d => d.Date).SequenceEqual([today]) &&
+            currentDashboard.AcademicEvents.Select(e => e.Date).SequenceEqual([today]) &&
+            currentDashboard.Attendance.Select(a => a.PlannedDay.Date).SequenceEqual([today]),
+            "Aynı ay birim değişiminde eski ve yeni personel yalnız kendi tarihli plan, ders ve devamını görür");
+        var workerController = Controller(workerAccess, workerA.Id);
+        Check(await workerController.CreateChildUnit(upperA.Id, "Yetkisiz", "X-2", "Adres", "2026-2027") is StatusCodeResult { StatusCode: 403 },
+            "Sorumlu Personel birim açamaz");
+        var managerAssignment = await db.UnitStaffAssignments.SingleAsync(a => a.UnitId == upperA.Id &&
+            a.StaffId == managerA.Id && a.Role == ProgramRoles.UnitResponsible);
+        var managerUntil = today.AddDays(7);
+        managerAssignment.Until = managerUntil;
+        await db.SaveChangesAsync();
+        var workerBAssignments = await db.UnitStaffAssignments.CountAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id);
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerB.Id, "2026-2027",
+                today.AddDays(-1), today.AddDays(1)) is StatusCodeResult { StatusCode: 403 } &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id) == workerBAssignments,
+            "Birim Sorumlusu geçmişe personel atayamaz");
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerB.Id, "2026-2027",
+                today.AddDays(1), managerUntil.AddDays(1)) is StatusCodeResult { StatusCode: 403 } &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id) == workerBAssignments,
+            "Personel ataması Birim Sorumlusunun yetki bitişini aşamaz");
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerB.Id, "2026-2027",
+                today.AddDays(1), null) is StatusCodeResult { StatusCode: 403 } &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id) == workerBAssignments,
+            "Süreli Birim Sorumlusu açık uçlu personel ataması yapamaz");
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerB.Id, "2026-2027",
+                managerUntil.AddDays(1), managerUntil.AddDays(1)) is StatusCodeResult { StatusCode: 403 } &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id) == workerBAssignments,
+            "Personel ataması yetki bittikten sonra başlayamaz");
+        Check(await managerController.AssignUnitStaff(newChild.Id, workerB.Id, "2026-2027",
+                today.AddDays(1), managerUntil) is RedirectToActionResult &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == newChild.Id && a.StaffId == workerB.Id &&
+                a.From == today.AddDays(1) && a.Until == managerUntil),
+            "Personel ataması Birim Sorumlusunun yetki aralığı içinde yapılabilir");
+        var historicalUpper = new ProgramWorkUnit { Name = "Tarihsel Düzeltme Birimi", Code = "HIST-1",
+            Faculty = ProgramRoles.ProgramFaculty };
+        db.Units.Add(historicalUpper);
+        await db.SaveChangesAsync();
+        Check(await secretaryController.AssignUnitStaff(historicalUpper.Id, managerB.Id, "2026-2027",
+                today.AddDays(-1), today.AddDays(-1)) is RedirectToActionResult &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == historicalUpper.Id &&
+                a.StaffId == managerB.Id && a.From == today.AddDays(-1)),
+            "Sekreterin tarihsel personel düzeltme yetkisi korunur");
+        Check(!ProgramWorkspace.Allows("HEAD", "tasks") && !ProgramWorkspace.Allows("ADVISOR", "plan") &&
+            !ProgramWorkspace.Allows(ProgramRoles.Secretary, "assignment"),
+            "Eski rol ve atama ekranları kapalı");
+        Console.WriteLine($"RESULT: {checks} unit hierarchy checks passed.");
+    }
+}

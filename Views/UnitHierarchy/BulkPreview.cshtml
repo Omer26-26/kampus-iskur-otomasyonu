@@ -1,0 +1,33 @@
+@model IskurOtomasyonu.Models.UnitHierarchyBulkPreview
+@{
+    ViewData["Title"] = "Çoklu atama önizlemesi";
+    var target = Model.TargetUnit;
+}
+<div class="program-workspace">
+    <header class="program-heading"><div><span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / BİRİM YÖNETİMİ</span>
+        <h1>Çoklu atama önizlemesi</h1><p>Onaydan önce seçilen tüm öğrencileri ve hedef kapasitesini kontrol edin.</p></div></header>
+    <section class="product-panel p-3 mb-3">
+        <p><strong>Dönem:</strong> @Model.Period · <strong>Başlangıç:</strong> @Model.From.ToString("dd.MM.yyyy")</p>
+        <p><strong>Hedef:</strong> @(target?.Name ?? "Belirlenmedi") · <strong>Dönemde öngörülen en yüksek doluluk:</strong> @Model.ProjectedOccupancy @(Model.Capacity.HasValue ? $"/ {Model.Capacity}" : "(sınır tanımlı değil)")</p>
+        @if (Model.Errors.Count > 0) {
+            <div class="alert alert-danger" role="alert"><strong>Atama yapılamaz</strong><ul>@foreach (var error in Model.Errors) { <li>@error</li> }</ul></div>
+        }
+        @if (Model.Participants.Count > 0) {
+            <div class="table-responsive"><table class="table product-table"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Akademik bölüm</th><th>Mevcut birim</th></tr></thead><tbody>
+                @foreach (var person in Model.Participants) { <tr><td>@person.Student.StudentNo</td><td>@person.Student.Name</td><td>@person.Student.Department</td><td>@person.Unit</td></tr> }
+            </tbody></table></div>
+        }
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Index" asp-route-period="@Model.Period" class="btn btn-outline-secondary">Seçime dön</a>
+            @if (Model.Errors.Count == 0 && target != null && Model.Participants.Count > 0) {
+                <form asp-action="AssignBulk" method="post">
+                    @Html.AntiForgeryToken()<input type="hidden" name="unitId" value="@target.Id" />
+                    <input type="hidden" name="period" value="@Model.Period" />
+                    <input type="hidden" name="from" value="@Model.From.ToString("yyyy-MM-dd")" />
+                    @foreach (var person in Model.Participants) { <input type="hidden" name="participationIds" value="@person.Id" /> }
+                    <button class="btn btn-primary">@Model.Participants.Count öğrenciyi birlikte ata</button>
+                </form>
+            }
+        </div>
+    </section>
+</div>

@@ -1,0 +1,48 @@
+@model IskurOtomasyonu.Models.TrainingPreviewViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Eğitim tarihi önizlemesi";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+}
+<div class="container py-4 py-lg-5 training-page">
+    <nav aria-label="Sayfa konumu" class="mb-3"><a asp-action="Index" asp-route-month="@Model.Date.ToString("yyyy-MM")" asp-route-draftDate="@Model.Date.ToString("yyyy-MM-dd")">Ortak eğitimler</a> <span aria-hidden="true">/</span> Tarih önizlemesi</nav>
+    <header class="mb-4">
+        <span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / ORTAK EĞİTİM</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">@Model.Date.ToString("dd MMMM yyyy, dddd", culture) için önizleme</h1>
+        <p class="text-secondary mb-0">Aktif katılımcıların mevcut çalışma planı ve izin kayıtları gösterilir.</p>
+    </header>
+
+    <div class="row g-3 mb-4" aria-label="Tarih özeti">
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><span class="text-secondary small d-block">Aktif katılımcı</span><strong class="fs-3">@Model.ActiveParticipantCount</strong></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><span class="text-secondary small d-block">Onaylı çalışma günü</span><strong class="fs-3">@Model.ApprovedWorkCount</strong></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><span class="text-secondary small d-block">Onaylı izin</span><strong class="fs-3">@Model.ApprovedLeaveCount</strong></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><span class="text-secondary small d-block">Etkilenen öğrenci</span><strong class="fs-3">@Model.AffectedParticipantCount</strong></div></div></div>
+    </div>
+
+    @if (Model.AffectedParticipantCount > 0)
+    {
+        <div class="alert alert-warning" role="status"><strong>Çakışma incelemesi gerekli.</strong> Eğitim tarihindeki plan ve izin kayıtlarını duyurudan önce değerlendirin. İki sayı aynı öğrenciyi içerebilir; ilan işlemi bu önizlemeyle engellenmez.</div>
+    }
+    else
+    {
+        <div class="alert alert-success" role="status">Bu tarihte onaylı çalışma veya izin kaydı görünmüyor. Bu bilgi ilan için otomatik onay anlamına gelmez.</div>
+    }
+
+    @if (Model.Students.Count > 0)
+    {
+        <section class="card border-0 shadow-sm mb-4" aria-labelledby="training-preview-list">
+            <div class="card-body p-4">
+                <h2 id="training-preview-list" class="h5 fw-bold">İncelenecek öğrenciler</h2>
+                <p class="text-secondary small">En çok 50 öğrenci listelenir. T.C. kimlik ve IBAN bilgileri bu ekranda yer almaz.</p>
+                <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Öğrenci</th><th>Onaylı çalışma</th><th>Onaylı izin</th></tr></thead><tbody>
+                @foreach (var student in Model.Students)
+                {
+                    <tr><td><strong>@student.Name</strong><br /><small class="text-secondary">@student.StudentNo</small></td><td>@(student.HasApprovedWork ? "Var" : "—")</td><td>@(student.HasApprovedLeave ? "Var" : "—")</td></tr>
+                }
+                </tbody></table></div>
+                @if (Model.UnlistedCount > 0) { <p class="text-secondary small mb-0">@Model.UnlistedCount öğrenci daha listede gösterilmedi.</p> }
+            </div>
+        </section>
+    }
+    <a class="btn btn-primary" asp-action="Index" asp-route-month="@Model.Date.ToString("yyyy-MM")" asp-route-draftDate="@Model.Date.ToString("yyyy-MM-dd")">Seçili tarihle ilan formuna dön</a>
+</div>

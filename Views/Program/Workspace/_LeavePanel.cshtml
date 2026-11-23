@@ -1,0 +1,97 @@
+@model IskurOtomasyonu.Models.PlanEditorViewModel
+@using IskurOtomasyonu.Services
+@{
+    var dashboard = Model.Dashboard;
+    var participation = Model.Participation;
+    var entitlement = ProgramLeaveRules.Entitlement(participation);
+    var leaves = dashboard.Leaves.Where(l => l.ParticipationId == participation.Id).OrderByDescending(l => l.Start).ToList();
+    var remaining = ProgramLeaveRules.Available(entitlement, leaves);
+    var today = dashboard.QrToday;
+    var planned = dashboard.Plans.Where(p => p.ParticipationId == participation.Id && p.State == "Onaylandı")
+        .SelectMany(p => p.Days).OrderBy(d => d.Date).ToList();
+    var availableDates = planned.Where(d => d.Date >= today && !leaves.Any(l => l.State is "Bekliyor" or "Onaylandı" && l.Start <= d.Date && l.End >= d.Date)).ToList();
+}
+<div class="leave-balance-strip" aria-label="İzin hakkı">
+    <div><span>Dönem hakkı</span><strong>@entitlement <small>gün</small></strong></div>
+    <div><span>Kullanılan</span><strong>@(entitlement - remaining) <small>gün</small></strong></div>
+    <div><span>Kalan</span><strong>@remaining <small>gün</small></strong></div>
+</div>
+<p class="product-help">İzin yalnız onaylı çalışma planındaki bir tarih için alınır. Uygun işlem anında geçerli olur; yetkili onayı beklemez. Yarım günlük çalışma tarihi izin hakkından şimdilik bir gün düşer.</p>
+@if (dashboard.Role == "SECRETARY")
+{
+    <details class="mt-3">
+        <summary>Katılımın planlanan bitişini belirle</summary>
+        <p class="product-help">Son ay izin kuralı bu tarihle uygulanır. Henüz tarih girilmediyse son ay otomatik saptanamaz.</p>
+        <form asp-action="SetPlannedEnd" method="post">
+            <input name="id" type="hidden" value="@participation.Id" />
+            <label>Planlanan bitiş <input name="plannedEnd" type="date" min="@participation.Start.ToString("yyyy-MM-dd")" value="@participation.PlannedEnd?.ToString("yyyy-MM-dd")" required class="form-control" /></label>
+            <label>Gerekçe <textarea name="reason" maxlength="2000" required class="form-control"></textarea></label>
+            <button class="btn btn-outline-primary">Bitişi kaydet</button>
+        </form>
+    </details>
+    <details class="mt-3">
+        <summary>Öğrencinin izin kotasını düzenle</summary>
+        <form asp-action="SetLeaveEntitlement" method="post">
+            <input name="id" type="hidden" value="@participation.Id" />
+            <label>Toplam dönem hakkı <input name="days" type="number" min="0" max="140" step="1" value="@entitlement" required class="form-control" /></label>
+            <label>Gerekçe <textarea name="reason" minlength="10" maxlength="500" required class="form-control"></textarea></label>
+            <button class="btn btn-outline-primary">Kotayı kaydet</button>
+        </form>
+    </details>
+}
+@if (dashboard.Role == "STUDENT" && participation.Student.Active && participation.End is null)
+{
+    <details open class="mt-3">
+        <summary>Plan gününden izin al</summary>
+        @if (availableDates.Count == 0) { <p>Bu ay izin alınabilecek gelecekteki onaylı plan günü yok.</p> }
+        else
+        {
+            <form asp-action="TakeLeave" method="post">
+                <input name="id" type="hidden" value="@participation.Id" />
+                <label>Çalışma günü
+                    <select name="date" class="form-select" required>
+                        @foreach (var day in availableDates) { <option value="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy") · @day.Slot · @day.Hours saat</option> }
+                    </select>
+                </label>
+                <label>Gerekçe <textarea name="reason" minlength="10" maxlength="500" required class="form-control"></textarea></label>
+                <button class="btn btn-primary">İzni al</button>
+            </form>
+        }
+    </details>
+}
+@if (dashboard.Role is "SECRETARY" or "UNIT_RESPONSIBLE" && leaves.Count(l => l.State == "Onaylandı" && l.Start == l.End) >= 3)
+{
+    <details class="mt-3">
+        <summary>Üç izinli çalışma gününü düzelt</summary>
+        <p>Bir izin günü korunur, aynı haftadaki diğer iki izinli tarih plandan çıkarılır ve iki izin günü iade edilir.</p>
+        <form asp-action="ResolveThreeLeaveWeek" method="post">
+            <input name="participationId" type="hidden" value="@participation.Id" />
+            <label>Korunacak izin tarihi
+                <select name="keepDate" class="form-select" required>
+                    @foreach (var leave in leaves.Where(l => l.State == "Onaylandı" && l.Start == l.End)) { <option value="@leave.Start.ToString("yyyy-MM-dd")">@leave.Start.ToString("dd.MM.yyyy")</option> }
+                </select>
+            </label>
+            <label>Gerekçe <textarea name="reason" minlength="10" maxlength="500" required class="form-control"></textarea></label>
+            <button class="btn btn-outline-primary">Haftayı düzelt</button>
+        </form>
+    </details>
+}
+<details open class="program-history mt-3">
+    <summary>İzin geçmişi (@leaves.Count)</summary>
+    @if (leaves.Count == 0) { <p class="panel-empty-small">Henüz izin kaydı yok.</p> }
+    @foreach (var leave in leaves)
+    {
+        <article class="border-bottom py-2">
+            <strong>@leave.Start.ToString("dd.MM.yyyy") · @leave.Days gün · @leave.State</strong>
+            @if (dashboard.Role is "STUDENT" or "SECRETARY") { <p>@leave.Reason</p> }
+            @if (dashboard.Role == "STUDENT" && (leave.State == "Bekliyor" || leave.State == "Onaylandı" && leave.Start >= today))
+            {
+                <form asp-action="CancelLeave" method="post"><input name="id" type="hidden" value="@leave.Id" /><button class="btn btn-outline-secondary btn-sm">İzni iptal et</button></form>
+            }
+            @if (leave.DocumentPath is not null && dashboard.Role is "STUDENT" or "SECRETARY")
+            {
+                <a asp-action="LeaveDocument" asp-route-id="@leave.Id">Ekli belgeyi görüntüle</a>
+            }
+        </article>
+    }
+</details>

@@ -12,7 +12,10 @@ public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts
         if(LoginController.IsAdminLoggedIn(session)){
             if(!Guid.TryParse(session.GetString("StaffId"),out var id)){context.Result=new StatusCodeResult(401);return;}
             var staff=await accounts.Staff.FindAsync(id);
-            if(staff==null||!staff.IsActive||staff.Role is not ("SUPER" or "FACULTY" or "HEAD" or "ADVISOR")){session.Clear();context.Result=new StatusCodeResult(401);return;}
+            if(staff==null||!staff.IsActive||
+                (staff.Role != IskurOtomasyonu.Models.ProgramRoles.TechnicalAdmin &&
+                 (!IskurOtomasyonu.Models.ProgramRoles.IsProgramStaff(staff.Role) ||
+                  staff.Faculty != IskurOtomasyonu.Models.ProgramRoles.ProgramFaculty))){session.Clear();context.Result=new StatusCodeResult(401);return;}
             session.SetString(LoginController.AdminRoleKey,staff.Role);session.SetString(LoginController.AdminFacultyKey,staff.Faculty);
         }
         else if(IskurController.IsStudentLoggedIn(session)){
@@ -23,12 +26,17 @@ public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts
         }
         var role = LoginController.GetAdminRole(context.HttpContext.Session);
         var controller = context.RouteData.Values["controller"]?.ToString();
-        if (role is "HEAD" or "ADVISOR" && controller is not ("Program" or "Login" or "Home")) context.Result = new StatusCodeResult(403);
+        if (role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" &&
+            controller is not ("Program" or "UnitHierarchy" or "ProgramReadApi" or "ProgramContractRead" or "ProgramDirectLeaveApi" or "Training" or "ProgramArchive" or "ProgramMessages" or "ProgramIban" or "ProgramSignature" or "ProgramCourses" or "ProgramAccounting" or "Login" or "Home"))
+            context.Result = new StatusCodeResult(403);
         if(controller=="Ayarlar"&&role!="SUPER")context.Result=new StatusCodeResult(403);
         if(context.Result==null){
             var result=await next();
             var actor=session.GetString("StaffId")??session.GetString(IskurController.StudentIdKey);
-            if(controller!="Program"&&actor!=null&&result.Exception==null){auditDb.Audits.Add(new(){Actor=actor,Action="Eski modül işlemi",Record=$"{controller}/{context.RouteData.Values["action"]}",Detail=context.HttpContext.Request.Method});await auditDb.SaveChangesAsync();}
+            if(controller is not ("Program" or "UnitHierarchy" or "ProgramReadApi" or "ProgramContractRead" or "ProgramDirectLeaveApi" or "Training" or "ProgramArchive" or "ProgramMessages" or "ProgramIban" or "ProgramSignature" or "ProgramCourses" or "ProgramAccounting") &&
+                actor!=null && result.Exception==null &&
+                !HttpMethods.IsGet(context.HttpContext.Request.Method) && !HttpMethods.IsHead(context.HttpContext.Request.Method))
+            {auditDb.Audits.Add(new(){Actor=actor,Action="Eski modül işlemi",Record=$"{controller}/{context.RouteData.Values["action"]}",Detail=context.HttpContext.Request.Method});await auditDb.SaveChangesAsync();}
         }
     }
 }

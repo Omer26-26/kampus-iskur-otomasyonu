@@ -45,6 +45,9 @@ public static class ProgramCalendarService
         foreach (var holiday in dashboard.Holidays.Where(h => h.Date.Year == dashboard.Year && h.Date.Month == dashboard.Month))
             events.Add(new(holiday.Date, "holiday", holiday.Name, "Resmî tatil"));
 
+        foreach (var training in dashboard.Trainings.Where(t => participations.Values.Any(p => TrainingRules.IsEligible(p, t.Date))))
+            events.Add(new(training.Date, "training", training.Title, "Zorunlu ortak eğitim · katılım yetkili tarafından doğrulanır"));
+
         foreach (var plan in dashboard.Plans
             .Where(p => participations.ContainsKey(p.ParticipationId) && p.Year == dashboard.Year && p.Month == dashboard.Month)
             .GroupBy(p => p.ParticipationId)

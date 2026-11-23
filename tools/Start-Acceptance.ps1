@@ -1,8 +1,7 @@
 $ErrorActionPreference='Stop'
 if([string]::IsNullOrWhiteSpace($env:ISKUR_TEST_SQL)){throw 'ISKUR_TEST_SQL ile IskurVerification_ önekli sentetik veritabanını belirtiniz.'}
-$connection=[System.Data.Common.DbConnectionStringBuilder]::new()
-$connection.ConnectionString=$env:ISKUR_TEST_SQL
-$database=if($connection.ContainsKey('Database')){[string]$connection['Database']}elseif($connection.ContainsKey('Initial Catalog')){[string]$connection['Initial Catalog']}else{''}
+$connection=[System.Data.SqlClient.SqlConnectionStringBuilder]::new($env:ISKUR_TEST_SQL)
+$database=$connection.InitialCatalog
 if(!$database.StartsWith('IskurVerification_',[StringComparison]::Ordinal)){throw 'Yalnız IskurVerification_ önekli sentetik veritabanı kullanılabilir.'}
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $testRoot=Join-Path $projectRoot 'Verification/AcceptanceWebRoot'

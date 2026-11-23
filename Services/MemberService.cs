@@ -48,7 +48,15 @@ public class MemberService
             if(existing!=null)db.Entry(existing).CurrentValues.SetValues(member);else db.Members.Add(member);
             await db.SaveChangesAsync();
             if(db.Database.IsSqlServer()){
-                await db.Database.ExecuteSqlInterpolatedAsync($@"UPDATE p SET Name={member.FirstName+" "+member.LastName},TcNo={member.TcNo},StudentNo={member.StudentNo},Faculty={member.Faculty},Department={member.Department},DepartmentId=NULL,Email={member.Email},Phone={member.Phone} FROM ProgramProgramStudent p JOIN StudentAccountLink l ON l.ProgramStudentId=p.Id WHERE l.MemberId={member.Id};
+                // The legacy member editor also updates an existing program profile.
+                // Keep its academic department FK in sync; clearing it breaks course catalog scope.
+                await db.Database.ExecuteSqlInterpolatedAsync($@"
+IF {member.Faculty} = N'Teknoloji Fakültesi'
+   AND EXISTS (SELECT 1 FROM StudentAccountLink l WHERE l.MemberId={member.Id})
+   AND NOT EXISTS (SELECT 1 FROM ProgramProgramDepartment d WHERE d.Faculty={member.Faculty} AND d.Name={member.Department})
+    INSERT INTO ProgramProgramDepartment (Id,Faculty,Name,Active)
+    VALUES (NEWID(),{member.Faculty},{member.Department},1);
+UPDATE p SET Name={member.FirstName+" "+member.LastName},TcNo={member.TcNo},StudentNo={member.StudentNo},Faculty={member.Faculty},Department={member.Department},DepartmentId=(SELECT TOP (1) d.Id FROM ProgramProgramDepartment d WHERE d.Faculty={member.Faculty} AND d.Name={member.Department}),Email={member.Email},Phone={member.Phone} FROM ProgramProgramStudent p JOIN StudentAccountLink l ON l.ProgramStudentId=p.Id WHERE l.MemberId={member.Id};
 UPDATE s SET FirstName={member.FirstName},LastName={member.LastName},TcNo={member.TcNo},StudentNo={member.StudentNo},Faculty={member.Faculty},Department={member.Department},StudentEmail={member.Email},Phone={member.Phone} FROM Students s JOIN StudentAccountLink l ON l.AccountId=s.Id WHERE l.MemberId={member.Id};");
             }
             await tx.CommitAsync();

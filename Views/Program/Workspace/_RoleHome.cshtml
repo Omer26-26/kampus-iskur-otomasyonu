@@ -2,10 +2,10 @@
 @using IskurOtomasyonu.Models
 @{
     var actions = Model.Role switch {
-        "SUPER" => new[]{("management","Kullanıcılar ve sistem ayarları"),("registration","Öğrenci ve katılım kayıtları"),("reports","Üniversite raporları")},
-        "FACULTY" => new[]{("registration","Fakülte öğrenci kayıtları"),("plan","Plan onayları"),("leave","İzin kararları"),("attendance","Devam ve QR ayarları"),("tasks","Görev atama ve takip")},
-        "HEAD" => new[]{("assignment","Danışman atamaları"),("leave","Bölüm izin talepleri"),("tasks","Görevler ve dekanlığa bildirimler"),("calendar","Bölüm takvimi")},
-        "ADVISOR" => new[]{("leave","Öğrencilerimin izin durumları"),("tasks","Görev atama ve değerlendirme"),("attendance","Öğrencilerimin devamı"),("calendar","Öğrencilerimin takvimi")},
+        "SUPER" => new[]{("management","Sistem ayarları"),("registration","Öğrenci ve katılım kayıtları"),("reports","Teknoloji Fakültesi raporları")},
+        "SECRETARY" => new[]{("registration","Öğrenci kayıtları"),("plan","Çalışma planları"),("attendance","Devam ve QR"),("tasks","Görev takibi"),("reports","Dönem raporları")},
+        "UNIT_RESPONSIBLE" => new[]{("plan","Birim çalışma planları"),("leave","Birim izinleri"),("tasks","Birim görevleri"),("calendar","Birim takvimi")},
+        "RESPONSIBLE_STAFF" => new[]{("tasks","Öğrenci görevleri"),("attendance","Günlük devam"),("calendar","Öğrenci takvimi")},
         _ => new[]{("profile","Profilim ve ders bilgilerim"),("registration","Kayıt durumum"),("plan","Çalışma planımı hazırla"),("calendar","Takvimim"),("attendance","QR okut"),("leave","İzin talebim"),("tasks","Bana atanan görevler")}
     };
 }
@@ -14,6 +14,6 @@
     <ul class="workspace-shortcut-grid">
     @foreach(var action in actions){<li><a asp-action="Index" asp-route-view="@action.Item1" data-workspace-view="@action.Item1"><span>@action.Item2</span><span aria-hidden="true">↗</span></a></li>}
     </ul>
-    <p class="product-help">@Model.Students.Count katılım · @Model.Plans.Count(p=>p.State=="Bekliyor") bekleyen plan · @Model.Tasks.Count(t=>!t.Completed) açık görev</p>
-    @if(Model.Role=="FACULTY") {<p class="product-help">Dekan ve fakülte sekreteri farklı hesaplarla aynı fakülte yetkilerini kullanır. Her karar işlemi yapan hesapla kaydedilir.</p>}
+    <p class="product-help">@Model.Students.Count katılım · @(Model.Plans.Count(p=>p.State=="Bekliyor")+Model.PlanChangeRequests.Count) bekleyen plan veya düzeltme · @Model.Tasks.Count(t=>!t.Completed) açık görev</p>
+    @if(Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE") {<p class="mt-3 mb-0"><a asp-controller="UnitHierarchy" asp-action="Index" class="btn btn-outline-primary">Birim ve sorumlu yönetimini aç</a></p>}
 </section>

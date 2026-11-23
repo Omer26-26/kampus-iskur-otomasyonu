@@ -27,6 +27,7 @@ namespace IskurOtomasyonu.Data
                 entity.ToTable("Staff");
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => e.Username).IsUnique();
+                entity.HasIndex(e => e.PersonnelNumber).IsUnique().HasFilter("[PersonnelNumber] IS NOT NULL");
             });
 
             modelBuilder.Entity<SqlApplicationEntity>(entity =>

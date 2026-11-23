@@ -69,8 +69,21 @@ public static class RelationalTests
         var memberStore=new MemberService(factory);var edited=RelationalAttendanceStore.Copy<MemberViewModel>(member);edited.FirstName="Güncel ad";edited.Phone="05000000009";
         Check(await memberStore.SaveAsync(edited,"Başka fakülte")!=null,"Üye güncellemesi fakülte kapsamı dışında reddedilir");
         Check(await memberStore.SaveAsync(edited,member.Faculty)==null,"Üye güncellemesi SQL'e kaydedilir");
-        await using(var currentProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options))
-            Check((await currentProgram.Students.SingleAsync(s=>s.Id==programStudentId)).Name=="Güncel ad "+member.LastName,"Üye değişikliği bağlı program profiline yansır");
+        await using(var currentProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options)){
+            var programProfile=await currentProgram.Students.SingleAsync(s=>s.Id==programStudentId);
+            Check(programProfile.Name=="Güncel ad "+member.LastName,"Üye değişikliği bağlı program profiline yansır");
+            Check(programProfile.DepartmentId!=null && await currentProgram.Departments.AnyAsync(d=>d.Id==programProfile.DepartmentId&&d.Name==member.Department),
+                "Üye eşitlemesi akademik bölüm bağlantısını sıfırlamaz");
+        }
+        edited.Department="Yeni Sentetik Bölüm";
+        Check(await memberStore.SaveAsync(edited,member.Faculty)==null,"Üye bölümü SQL üzerinde güncellenir");
+        await using(var changedProgram=new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>().UseSqlServer(connection).Options)){
+            var changedProfile=await changedProgram.Students.SingleAsync(s=>s.Id==programStudentId);
+            Check(changedProfile.Department==edited.Department && changedProfile.DepartmentId!=null
+                  && await changedProgram.Departments.AnyAsync(d=>d.Id==changedProfile.DepartmentId&&d.Name==edited.Department)
+                  && await changedProgram.Departments.AnyAsync(d=>d.Name==member.Department),
+                "Yeni bölüm eşlemesi oluşturulur; eski katalog kaydı korunur");
+        }
         await using(var currentAccounts=new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options))
             Check((await currentAccounts.Students.SingleAsync(s=>s.Id==account.Id)).Phone==edited.Phone,"Üye değişikliği bağlı giriş hesabına yansır");
         Check(Sheet(source)==Sheet(await store.ReadAsync()),"Güncel profil değişikliği geçmiş Excel raporunu değiştirmez");

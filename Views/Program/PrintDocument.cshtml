@@ -52,7 +52,7 @@
     <h1>@title</h1><p class="subtitle">@period · Onaylı aylık plan</p>
     <section class="meta" aria-label="Öğrenci ve plan bilgileri">
         <div><small>Öğrenci</small><strong>@Model.StudentName</strong></div><div><small>Öğrenci numarası</small><strong>@student.StudentNo</strong></div><div><small>Fakülte / MYO</small><strong>@student.Faculty</strong></div>
-        <div><small>Bölüm</small><strong>@Model.Department</strong></div><div><small>Çalışma birimi</small><strong>@Model.Unit</strong></div><div><small>Danışman</small><strong>@Model.AdvisorName</strong></div>
+        <div><small>Bölüm</small><strong>@Model.Department</strong></div><div><small>Plan kaydındaki birim</small><strong>@Model.Unit</strong></div><div><small>Önceki danışman kaydı</small><strong>@Model.AdvisorName</strong></div>
         <div><small>Planı onaylayan</small><strong>@Model.ApprovedByName</strong></div><div><small>Onay tarihi</small><strong>@Model.Plan.ChangedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", tr)</strong></div><div><small>Plan durumu</small><strong>@Model.Plan.State</strong></div>
     </section>
     <table>
@@ -68,8 +68,8 @@
     </table>
     @if(Model.Plan.Exclusions.Count > 0){<p><strong>Sınav nedeniyle plan dışı:</strong> @string.Join(", ", Model.Plan.Exclusions.OrderBy(day => day.Date).Select(day => day.Date.ToString("dd.MM.yyyy", tr)))</p>}
     @if(!string.IsNullOrWhiteSpace(Model.Plan.Explanation)){<p><strong>Plan açıklaması:</strong> @Model.Plan.Explanation</p>}
-    <p class="note">@(Model.IsTimesheet ? "Bu çizelge oluşturulduğu andaki kayıtları gösterir. QR giriş ve çıkışından sonra plan saati sisteme işlenir; giriş-çıkış arasındaki gerçek süre ayrıca hesaplanmaz. Açık girişler ve ilerideki günler kesinleşmiş puantaj sayılmaz. Son kontrol ve imza yetkili birime aittir." : "Bu form sistemde onaylanmış çalışma günlerini gösterir. Ders/sınav ve fiili devam kayıtları ayrıca değerlendirilir. İmza alanları fiziksel onay içindir.")</p>
-    <section class="signatures" aria-label="İmza alanları"><div><span>Öğrenci · Ad soyad / imza</span></div><div><span>Danışman · Ad soyad / imza</span></div><div><span>Birim / fakülte yetkilisi · Ad soyad / imza</span></div></section>
+    <p class="note">@(Model.IsTimesheet ? "Bu çizelge oluşturulduğu andaki kayıtları gösterir. QR veya imza giriş ve çıkışı devam kanıtıdır; gerçekleşen süre ve günlük var/yok kararı yetkili personel tarafından kaydedilir. Açık kanıtlar ve ilerideki günler kesinleşmiş puantaj sayılmaz." : "Bu form sistemde onaylanmış çalışma günlerini gösterir. Ders/sınav ve fiilî devam kayıtları ayrıca değerlendirilir. İmza alanları fiziksel onay içindir.")</p>
+    <section class="signatures" aria-label="İmza alanları"><div><span>Öğrenci · Ad soyad / imza</span></div><div><span>Sorumlu personel · Ad soyad / imza</span></div><div><span>Birim sorumlusu · Ad soyad / imza</span></div></section>
     <p class="foot">Bu çıktı elektronik sistem kayıtlarının yazdırılabilir görünümüdür; ıslak imza veya kurumun ayrıca belirlediği onay işlemi tamamlanmadan resmî onay yerine geçmez.</p>
 </body>
 </html>

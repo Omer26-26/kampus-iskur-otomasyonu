@@ -20,10 +20,9 @@ public static class DemoLoginCatalog
         new("documents-student", "Eksik belgeli · Selin", "demo.student5@example.invalid", Guid.Parse("a1000000-0000-0000-0000-000000000005"), "STUDENT"),
         new("rejected-student", "Reddedilen başvuru · Cem", "demo.student6@example.invalid", Guid.Parse("a1000000-0000-0000-0000-000000000006"), "STUDENT"),
         new("manager", "Yönetici", "demo_yonetici@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910002"), "SUPER"),
-        new("advisor", "Danışman", "demo_danisman@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910003"), "ADVISOR"),
-        new("head", "Bölüm başkanı", "demo_bolum@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910004"), "HEAD"),
-        new("secretary", "Fakülte sekreterliği", "demo_sekreter@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910005"), "FACULTY", "Fakülte sekreteri"),
-        new("dean", "Dekanlık", "demo_dekan@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910006"), "FACULTY", "Dekan")
+        new("unit-responsible", "Birim Sorumlusu", "demo_birim_sorumlusu@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910003"), ProgramRoles.UnitResponsible),
+        new("responsible-staff", "Sorumlu Personel", "demo_sorumlu_personel@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910004"), ProgramRoles.ResponsibleStaff),
+        new("secretary", "Fakülte sekreteri", "demo_sekreter@selcuk.edu.tr", Guid.Parse("df1ec769-7bda-4ad7-a77e-5d39c3910005"), ProgramRoles.Secretary, "Fakülte sekreteri")
     ];
 
     public static DemoLoginAccount? Find(string? key) => Accounts.FirstOrDefault(a =>
@@ -77,7 +76,7 @@ public sealed class DemoLoginService(ApplicationDbContext db, ProgramIdentitySer
                 Id = account.Id, Username = account.Detail, FullName = "Demo " + account.Label,
                 Role = account.Role, Title = account.Title ?? account.Label,
                 Faculty = account.Role == "SUPER" ? "ALL" : "Teknoloji Fakültesi",
-                Department = account.Role is "HEAD" or "ADVISOR" ? "Bilgisayar Mühendisliği" : "",
+                Department = "",
                 PasswordSalt = Convert.ToBase64String(salt),
                 PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(
                     RandomNumberGenerator.GetBytes(24), salt, 100_000, HashAlgorithmName.SHA256, 32))

@@ -4,13 +4,13 @@
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
-    var manager=Model.Role is "SUPER" or "FACULTY";
+    var manager=Model.Role is "SUPER" or "SECRETARY";
     var selected=Model.SelectedView;
     var screen=ProgramWorkspace.Screens[selected];
     if(selected=="overview") screen=(ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle),ProgramWorkspace.ScopeDescription(Model.Role));
     if(selected=="calendar" && Model.Role!="STUDENT") screen=("Birim takvimi","Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri.");
     ViewData["Title"]=screen.Title;
-    var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","ADVISOR"=>"Danışman öğretim elemanı","HEAD"=>"Bölüm başkanı","FACULTY"=>string.IsNullOrEmpty(Model.StaffTitle)?"Fakülte yetkilisi":Model.StaffTitle,_=>"Sistem yöneticisi"};
+    var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","RESPONSIBLE_STAFF"=>"Sorumlu personel","UNIT_RESPONSIBLE"=>"Birim sorumlusu","SECRETARY"=>"Fakülte sekreteri",_=>"Sistem yöneticisi"};
     var recordViews=new[]{"registration","plan","leave","attendance","tasks"};
     var descriptions=System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.Where(x=>ProgramWorkspace.Allows(Model.Role,x.Key)).ToDictionary(x=>x.Key,x=>new{Title=x.Key=="overview"?ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle):x.Key=="calendar"&&Model.Role!="STUDENT"?"Birim takvimi":x.Value.Title,Description=x.Key=="overview"?ProgramWorkspace.ScopeDescription(Model.Role):x.Key=="calendar"&&Model.Role!="STUDENT"?"Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri.":x.Value.Description}));
 }
@@ -36,29 +36,29 @@
     <section data-workspace-section="registration" hidden="@(selected!="registration")" aria-label="Öğrenci kayıt işlemleri"><partial name="Workspace/_Registration" model="Model"/></section>
     }
     @if(ProgramWorkspace.Allows(Model.Role,"assignment")){
-    <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Danışman ve atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
+    <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Önceki danışman atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
     }
     @if(manager){
     <section data-workspace-section="unit-assignment" hidden="@(selected!="unit-assignment")" aria-label="Öğrenciyi çalışma birimine ata"><partial name="Workspace/_UnitAssignments" model="Model"/></section>
     }
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
-        <partial name="Workspace/_QrCreate" model="Model"/>
-        <partial name="Workspace/_CampusLocations" model="Model"/>
+        @if(Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
+            <partial name="Workspace/_QrCreate" model="Model"/>
+        }
         @if(Model.Role=="STUDENT"){
             <section class="product-panel qr-scan-panel">
                 <div class="product-panel-heading"><h2>QR ile devam doğrula</h2><p>Yetkilinin ekranındaki güncel kodu telefonunuzla okutun.</p></div>
-                <form asp-action="Scan" method="post" data-dynamic-qr data-location-required="true">
+                <form asp-action="Scan" method="post" data-dynamic-qr>
                     <button type="button" class="btn btn-primary qr-scan-primary" data-qr-start><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Kamerayı aç ve QR okut</button>
                     <button type="button" class="btn btn-outline-secondary" data-qr-stop hidden>Kamerayı kapat</button>
                     <div data-qr-camera hidden><video data-qr-video playsinline muted aria-label="Dinamik QR okuyucu" style="width:100%;max-width:480px"></video></div>
                     <p data-qr-camera-status role="status" aria-live="polite"></p>
-                    <p data-location-status role="status" aria-live="polite"></p>
                     <details class="qr-manual" data-qr-manual><summary>Kodu telefon kamerasıyla açtım</summary>
                         <label>Devam doğrulama kodu<input id="scan-token" name="token" data-qr-payload required maxlength="200" autocomplete="off" class="form-control"/></label>
-                        <button type="submit" class="btn btn-outline-primary">Konumla doğrula</button>
+                        <button type="submit" class="btn btn-outline-primary">QR kanıtını gönder</button>
                     </details>
                 </form>
-                <p class="product-help">Konum izni ve bugün için onaylı çalışma planı gerekir. Kodun süresi dolarsa yeni kodu okutun.</p>
+                <p class="product-help">Bugün için onaylı çalışma planı ve biriminizin güncel kodu gerekir. QR okutma günlük çalışma kararının kanıtıdır; yetkili personel devamı ayrıca değerlendirir.</p>
             </section>
         }
         <partial name="Workspace/_AttendanceAudit" model="Model"/>
@@ -68,7 +68,7 @@
     <section data-workspace-section="registration plan leave attendance tasks" hidden="@(!recordViews.Contains(selected))">
         <h2 id="program-records" class="program-section-title" tabindex="-1"><span data-workspace-title>@screen.Title</span><span>@Model.Students.Count katılım dönemi</span></h2>
         @if(!Model.Students.Any()){
-            <div class="program-empty"><i class="bi bi-folder2-open" aria-hidden="true"></i><h3 data-workspace-empty-title>@screen.Title için katılım kaydı bulunamadı</h3><p>@(Model.Role=="STUDENT"?"Katılım başlangıcınız yetkili birim tarafından doğrulandığında plan, izin ve görev işlemleriniz burada açılır.":Model.Role=="ADVISOR"?"Size atanmış katılım kaydı bulunmuyor veya seçili filtrelerde sonuç yok. Atamalarınızı yetkili birimle kontrol edin.":"Seçili filtrelerde veya yetki alanınızda katılım kaydı bulunamadı. Dönem ve kayıt filtrelerini kontrol edin.")</p></div>
+            <div class="program-empty"><i class="bi bi-folder2-open" aria-hidden="true"></i><h3 data-workspace-empty-title>@screen.Title için katılım kaydı bulunamadı</h3><p>@(Model.Role=="STUDENT"?"Katılım başlangıcınız yetkili birim tarafından doğrulandığında plan, izin ve görev işlemleriniz burada açılır.":"Seçili filtrelerde veya yetki alanınızda katılım kaydı bulunamadı. Dönem ve kayıt filtrelerini kontrol edin.")</p></div>
         }
         <partial name="Workspace/_Participations" model="Model"/>
     </section>
