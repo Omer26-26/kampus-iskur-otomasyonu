@@ -22,7 +22,7 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         IF COL_LENGTH(N'dbo.Staff', N'PersonnelNumber') IS NULL
                             ALTER TABLE dbo.Staff ADD PersonnelNumber nvarchar(30) NULL;
                         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Staff') AND name = N'IX_Staff_PersonnelNumber')
-                            CREATE UNIQUE INDEX IX_Staff_PersonnelNumber ON dbo.Staff(PersonnelNumber) WHERE PersonnelNumber IS NOT NULL;
+                            EXEC(N'CREATE UNIQUE INDEX IX_Staff_PersonnelNumber ON dbo.Staff(PersonnelNumber) WHERE PersonnelNumber IS NOT NULL');
                         DECLARE @roleChecks nvarchar(max) = N'';
                         SELECT @roleChecks += N'ALTER TABLE dbo.Staff DROP CONSTRAINT ' + QUOTENAME(name) + N';'
                         FROM sys.check_constraints
