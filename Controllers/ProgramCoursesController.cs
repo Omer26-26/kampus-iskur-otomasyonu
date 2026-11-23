@@ -80,23 +80,16 @@ public sealed class ProgramCoursesController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateSection(Guid courseId, string code, string educationCode)
     {
-        if (!Secretary) return StatusCode(StatusCodes.Status403Forbidden);
-        code = code?.Trim().ToUpperInvariant() ?? "";
-        if (!Regex.IsMatch(code, "^[A-Z0-9-]{1,20}$") || educationCode is not ("01" or "11"))
-            return BadRequest("Şube kodu veya öğretim türü geçersiz.");
-        var course = await db.Set<ProgramCourse>().AsNoTracking().SingleOrDefaultAsync(c =>
-            c.Id == courseId && c.Faculty == ProgramRoles.ProgramFaculty && c.Active);
-        if (course is null) return NotFound();
-        if (await db.Set<ProgramCourseSection>().AnyAsync(s => s.CourseId == courseId &&
-            s.Code == code && s.EducationCode == educationCode))
-            return Conflict("Bu dersin şubesi zaten kayıtlı.");
-        var section = new ProgramCourseSection { CourseId = courseId, Code = code,
-            EducationCode = educationCode };
-        db.Set<ProgramCourseSection>().Add(section);
-        Audit("Ders şubesi kaydı", section.Id, new { courseId, code, educationCode });
-        await db.SaveChangesAsync();
-        TempData["CourseMessage"] = "Şube oluşturuldu; haftalık oturum saatlerini ekleyin.";
-        return RedirectToAction(nameof(Index), new { course.Term });
+        try
+        {
+            var result = await new ProgramCourseSectionService(db, access, clock)
+                .CreateAsync(courseId, null, code, educationCode, [],
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["CourseMessage"] = "Şube oluşturuldu; haftalık oturum saatlerini ekleyin.";
+            return RedirectToAction(nameof(Index), new { term = result.Term });
+        }
+        catch (ProgramCourseSectionFailure error)
+        { return SectionFailure(error); }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -158,6 +151,16 @@ public sealed class ProgramCoursesController(
     }
 
     private IActionResult CourseFailure(ProgramCourseSelectionFailure error) =>
+        error.StatusCode switch
+        {
+            StatusCodes.Status400BadRequest => BadRequest(error.Message),
+            StatusCodes.Status403Forbidden => StatusCode(StatusCodes.Status403Forbidden),
+            StatusCodes.Status404NotFound => NotFound(),
+            StatusCodes.Status409Conflict => Conflict(error.Message),
+            _ => StatusCode(error.StatusCode, error.Message)
+        };
+
+    private IActionResult SectionFailure(ProgramCourseSectionFailure error) =>
         error.StatusCode switch
         {
             StatusCodes.Status400BadRequest => BadRequest(error.Message),

@@ -3,6 +3,7 @@ using IskurOtomasyonu.Models;
 using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 
 namespace IskurOtomasyonu.Controllers;
 
@@ -30,17 +31,25 @@ public sealed class ProgramCourseSelectionApiController(
 
     [HttpGet("ders-subeleri")]
     public async Task<IActionResult> Sections([FromQuery] string? donem,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, [FromQuery] Guid? bolumKimligi = null)
     {
         if (string.IsNullOrWhiteSpace(donem))
             return BadRequest("Akademik dönem zorunludur.");
+        if (bolumKimligi.HasValue && !await db.Departments.AsNoTracking().AnyAsync(d =>
+                d.Id == bolumKimligi && d.Faculty == ProgramRoles.ProgramFaculty && d.Active,
+                cancellationToken))
+            return NotFound();
         try
         {
             var catalog = await new ProgramCourseSelectionService(db, access, clock)
                 .CatalogAsync(donem.Trim(), cancellationToken);
             if (access.Role == ProgramRoles.Student && catalog.OwnParticipation is null)
                 return NotFound();
-            var courses = catalog.Courses.ToDictionary(c => c.Id);
+            if (bolumKimligi.HasValue && access.Role == ProgramRoles.Student &&
+                catalog.OwnParticipation!.Student.DepartmentId != bolumKimligi)
+                return NotFound();
+            var courses = catalog.Courses.Where(c =>
+                !bolumKimligi.HasValue || c.DepartmentId == bolumKimligi).ToDictionary(c => c.Id);
             var sessions = catalog.Sessions.GroupBy(s => s.SectionId)
                 .ToDictionary(g => g.Key, g => g.ToArray());
             var selected = catalog.Declarations.Select(d => d.SectionId).ToHashSet();
@@ -48,7 +57,7 @@ public sealed class ProgramCourseSelectionApiController(
             {
                 Donem = donem.Trim(),
                 KatilimKimligi = catalog.OwnParticipation?.Id,
-                Subeler = catalog.Sections.Select(s => new
+                Subeler = catalog.Sections.Where(s => courses.ContainsKey(s.CourseId)).Select(s => new
                 {
                     s.Id, s.CourseId, DersKodu = courses[s.CourseId].Code,
                     DersAdi = courses[s.CourseId].Name,

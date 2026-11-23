@@ -29,6 +29,7 @@ if(args.Contains("--training-announcement-api-tests")){await TrainingAnnouncemen
 if(args.Contains("--training-verification-api-tests")){await TrainingVerificationApiTests.Run();return;}
 if(args.Contains("--calendar-read-tests")){await ProgramCalendarReadTests.Run();return;}
 if(args.Contains("--course-selection-api-tests")){await CourseSelectionApiTests.Run();return;}
+if(args.Contains("--course-sections-api-tests")){await ProgramCourseSectionsApiTests.Run();return;}
 if(args.Contains("--notification-api-tests")){await ProgramNotificationsApiTests.Run();return;}
 if(args.Contains("--plan-edit-request-tests")){await PlanEditRequestTests.Run();return;}
 if(args.Contains("--archive-import-tests")){await ArchiveImportTests.Run();return;}
