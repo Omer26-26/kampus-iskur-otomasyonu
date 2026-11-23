@@ -780,16 +780,21 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SetLeaveEntitlement(Guid id, decimal days, string reason)
     {
-        if(access.Role!="SECRETARY")return StatusCode(403);
-        if(days<0||days>140||days!=decimal.Truncate(days))return BadRequest("İzin hakkı 0–140 arasında tam gün olmalıdır.");
-        if(ProgramLeaveRules.ValidateReason(reason) is string error)return BadRequest(error);
-        var p=await Scoped.SingleOrDefaultAsync(p=>p.Id==id);
-        if(p==null)return StatusCode(403);
-        var previous=ProgramLeaveRules.Entitlement(p);
-        p.LeaveEntitlement=days;
-        Audit("Öğrenci izin kotası",id,JsonSerializer.Serialize(new{Previous=previous,Current=days,Reason=reason.Trim()}));
-        await db.SaveChangesAsync();
-        return Done("Öğrencinin izin kotası gerekçeyle güncellendi.");
+        try
+        {
+            await new ProgramLeaveEntitlementService(db, access, clock).UpdateAsync(
+                id, days, reason, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            return Done("Öğrencinin izin kotası gerekçeyle güncellendi.");
+        }
+        catch (LeaveEntitlementFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]

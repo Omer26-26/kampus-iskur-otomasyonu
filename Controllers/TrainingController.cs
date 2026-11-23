@@ -169,24 +169,22 @@ public sealed class TrainingController(ProgramDbContext db, ProgramAccess access
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(DateOnly date, string title, string? announcement)
     {
-        if (!IsSecretary) return StatusCode(403);
-        title = title?.Trim() ?? "";
-        announcement = announcement?.Trim() ?? "";
-        if (date == default || date.Year is < 2000 or > 2100 || title.Length is < 3 or > 150
-            || announcement.Length > 2000) return BadRequest("Tarih, başlık veya duyuru geçersiz.");
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        if (await db.Set<ProgramTraining>().AnyAsync(t => t.Faculty == TrainingRules.ProgramFaculty && t.Date == date))
-            return Conflict("Bu tarihte ortak eğitim zaten kayıtlı.");
-        var training = new ProgramTraining
+        try
         {
-            Faculty = TrainingRules.ProgramFaculty, Date = date, Title = title,
-            Announcement = announcement, CreatedBy = access.ActorId, CreatedAt = clock.GetUtcNow()
-        };
-        db.Set<ProgramTraining>().Add(training);
-        Audit("Ortak eğitim ilanı", training.Id, new { training.Date, training.Title });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Done(date, training.Id, "Ortak eğitim tüm aktif Teknoloji Fakültesi katılımcılarına duyuruldu.");
+            var training = await new ProgramTrainingAnnouncementService(db, access, clock).CreateAsync(
+                date, title, announcement, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            return Done(training.Date, training.Id,
+                "Ortak eğitim tüm aktif Teknoloji Fakültesi katılımcılarına duyuruldu.");
+        }
+        catch (TrainingAnnouncementFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]

@@ -34,6 +34,12 @@ builder.Services.AddControllersWithViews(options =>
         Location = Microsoft.AspNetCore.Mvc.ResponseCacheLocation.None
     });
 }).AddRazorRuntimeCompilation();
+// Keep the development contract focused on the versioned program API.
+builder.Services.AddOpenApi("v1", options =>
+{
+    options.ShouldInclude = description => description.RelativePath?.StartsWith(
+        "api/v1/", StringComparison.OrdinalIgnoreCase) == true;
+});
 
 // MSSQL Entity Framework Core DbContext
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -104,6 +110,9 @@ app.UseRateLimiter();
 app.UseSession();
 
 app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
 
 app.MapControllerRoute(
     name: "default",

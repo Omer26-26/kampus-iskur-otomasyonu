@@ -14,6 +14,7 @@ if(args.Contains("--leave-flow-tests")){await LeaveFlowTests.Run();return;}
 if(args.Contains("--leave-rules-tests")){LeaveRulesTests.Run();return;}
 if(args.Contains("--leave-notification-tests")){var count=0;await LeaveNotificationTests.Run((ok,name)=>{if(!ok)throw new Exception(name);count++;});Console.WriteLine($"Leave notification: {count}/{count}");return;}
 if(args.Contains("--direct-leave-api-tests")){await DirectLeaveApiTests.Run();return;}
+if(args.Contains("--leave-entitlement-api-tests")){await LeaveEntitlementApiTests.Run();return;}
 if(args.Contains("--training-rules-tests")){TrainingRulesTests.Run();return;}
 if(args.Contains("--training-document-tests")){await TrainingDocumentFilesTests.Run();return;}
 if(args.Contains("--unit-hierarchy-tests")){await UnitHierarchyTests.Run();return;}
@@ -21,7 +22,10 @@ if(args.Contains("--program-write-scope-tests")){await ProgramWriteScopeTests.Ru
 if(args.Contains("--signature-flow-tests")){await SignatureFlowTests.Run();return;}
 if(args.Contains("--training-flow-tests")){await TrainingFlowTests.Run();return;}
 if(args.Contains("--training-preview-tests")){await TrainingPreviewTests.Run();return;}
+if(args.Contains("--training-announcement-api-tests")){await TrainingAnnouncementApiTests.Run();return;}
 if(args.Contains("--calendar-read-tests")){await ProgramCalendarReadTests.Run();return;}
+if(args.Contains("--course-selection-api-tests")){await CourseSelectionApiTests.Run();return;}
+if(args.Contains("--notification-api-tests")){await ProgramNotificationsApiTests.Run();return;}
 if(args.Contains("--plan-edit-request-tests")){await PlanEditRequestTests.Run();return;}
 if(args.Contains("--archive-import-tests")){await ArchiveImportTests.Run();return;}
 if(args.Contains("--program-contract-tests")){var contractPassed=0;await ProgramContractReadTests.Run((ok,name)=>{if(!ok)throw new Exception("FAIL: "+name);Console.WriteLine("PASS: "+name);contractPassed++;});Console.WriteLine($"RESULT: {contractPassed} program-contract checks passed.");return;}
