@@ -406,166 +406,72 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates, string[] slots, bool[] classes, bool declaration, string? explanation,DateOnly[]? exams=null, string[]? startTimes=null, string[]? endTimes=null)
+    public async Task<IActionResult> Plan(Guid id, int year, int month, DateOnly[] dates,
+        string[] slots, bool[] classes, bool declaration, string? explanation,
+        DateOnly[]? exams = null, string[]? startTimes = null, string[]? endTimes = null)
     {
-        if (access.Role is not ("STUDENT" or "SECRETARY")) return StatusCode(403);
-        var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null || !p.Student.Active) return StatusCode(403);
-        if (dates.Length != slots.Length || dates.Length != classes.Length || dates.Length > 31 || (explanation?.Length ?? 0) > 2000) return BadRequest();
-        var hasCatalog=await db.CourseDeclarations.AnyAsync(d=>d.ParticipationId==id&&d.WithdrawnAt==null);
-        var weekly = await db.WeeklyClasses.AsNoTracking().Where(c => c.StudentId == p.StudentId).ToDictionaryAsync(c => c.Weekday);
-        if (!hasCatalog&&weekly.Count != 5) return BadRequest("Önce ders/şube beyanını veya profilinizdeki haftalık ders formunu tamamlayınız.");
-        var academicEvents=await db.AcademicEvents.AsNoTracking()
-            .Where(e=>e.ParticipationId==id&&e.Date.Year==year&&e.Date.Month==month).ToListAsync();
-        var classesByDate=academicEvents.Where(e=>e.Kind=="Class").GroupBy(e=>e.Date).ToDictionary(g=>g.Key,g=>g.ToList());
-        var occupiedClassDates=classesByDate.Where(g=>g.Value.Any(e=>e.StartTime<new TimeOnly(12,0)&&e.EndTime>new TimeOnly(8,0))&&g.Value.Any(e=>e.StartTime<new TimeOnly(17,0)&&e.EndTime>new TimeOnly(13,0))).Select(g=>g.Key).ToHashSet();
-        var selections = dates.Select((d,i) => new PlanSelection(d, slots[i], hasCatalog?classesByDate.ContainsKey(d):weekly.TryGetValue((int)d.DayOfWeek, out var c) && (c.MorningClass || c.AfternoonClass))).ToList(); var policy = await Policy();
-        var now = clock.GetUtcNow();
-        var monthAccessError = ProgramRules.ValidatePlanMonthAccess(year, month, policy, now,
-            access.Role == "SECRETARY");
-        var todayForMonth = ProgramRules.Today(now);
-        // A secretary's explicit request permits only that student's response to the
-        // existing plan. It never reopens a past month or an unrelated plan.
-        var requestedEditWindow = access.Role == "STUDENT" && monthAccessError is not null &&
-            year is >= 2000 and <= 2100 && month is >= 1 and <= 12 &&
-            new DateOnly(year, month, 1) >= new DateOnly(todayForMonth.Year, todayForMonth.Month, 1) &&
-            await db.Plans.AsNoTracking().AnyAsync(x => x.ParticipationId == id &&
-                x.Year == year && x.Month == month && x.State == "Düzenleme İstendi");
-        var holidays=await db.Holidays.ToListAsync();
-        var error = ProgramRules.ValidatePlan(p,year,month,selections,holidays,policy,now,
-            access.Role=="SECRETARY"||requestedEditWindow,declaration,explanation,exams,
-            hasCatalog?null:weekly,hasCatalog?occupiedClassDates:null);
-        if (error != null) return BadRequest(error);
-        if(hasCatalog)
-        {
-            var blocked=holidays.Select(h=>h.Date).Concat(exams??[]).Concat(occupiedClassDates).ToHashSet();
-            foreach(var selected in selections.Where(s=>s.HasClass))
-            {
-                var monday=AttendanceService.Monday(selected.Date);
-                var emptyDates=Enumerable.Range(0,5).Select(offset=>monday.AddDays(offset))
-                    .Where(d=>d.Year==year&&d.Month==month&&d>=p.Start&&(p.End==null||d<=p.End)&&!blocked.Contains(d)&&!classesByDate.ContainsKey(d)).ToHashSet();
-                if(emptyDates.Count>0&&!dates.Any(emptyDates.Contains))return BadRequest("Bu haftada derssiz gün varken önce en az bir derssiz çalışma tarihi seçiniz.");
-            }
-        }
-        if (startTimes?.Length != dates.Length || endTimes?.Length != dates.Length)
-            return BadRequest("Seçilen her çalışma günü için başlangıç ve bitiş saati giriniz.");
-        var times = new List<(TimeOnly Start, TimeOnly End)>();
+        if (access.Role is not ("STUDENT" or "SECRETARY") ||
+            !await Scoped.AnyAsync(p => p.Id == id && p.Student.Active))
+            return StatusCode(403);
+        if (dates.Length != slots.Length || dates.Length != classes.Length ||
+            startTimes?.Length != dates.Length || endTimes?.Length != dates.Length ||
+            dates.Length > 31 || (explanation?.Length ?? 0) > 2000)
+            return BadRequest("Plan alanları eksik veya geçersiz.");
+        var days = new List<ProgramPlanDraftDay>();
         for (var i = 0; i < dates.Length; i++)
         {
-            if (!TimeOnly.TryParseExact(startTimes[i], "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var start)
-                || !TimeOnly.TryParseExact(endTimes[i], "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var end))
+            if (!TimeOnly.TryParseExact(startTimes![i], "HH:mm",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var startTime) ||
+                !TimeOnly.TryParseExact(endTimes![i], "HH:mm",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var endTime))
                 return BadRequest($"{dates[i]:dd.MM.yyyy} için saat biçimi geçersiz.");
-            var timeError = ProgramRules.ValidateWorkTime(start, end, ProgramRules.Hours(slots[i], policy.DailyHours), slots[i]);
-            if (timeError != null) return BadRequest($"{dates[i]:dd.MM.yyyy}: {timeError}");
-            times.Add((start, end));
+            days.Add(new ProgramPlanDraftDay(dates[i], slots[i], startTime, endTime));
         }
-        for(var i=0;i<dates.Length;i++)
+        try
         {
-            if(academicEvents.Any(e=>e.Date==dates[i]&&e.Kind=="Exam"))return BadRequest($"{dates[i]:dd.MM.yyyy} sınav tarihi olarak beyan edildi; çalışma seçilemez.");
-            if(academicEvents.Any(e=>e.Date==dates[i]&&e.Kind=="Class"&&times[i].Start<e.EndTime&&times[i].End>e.StartTime))
-                return BadRequest($"{dates[i]:dd.MM.yyyy} çalışma saatleri beyan edilen dersle çakışıyor.");
+            var result = await new ProgramPlanSubmissionService(db, accounts, access, clock)
+                .SubmitDirectAsync(id, year, month,
+                    new ProgramPlanDraftSnapshot(days, exams ?? [], declaration,
+                        explanation ?? ""), HttpContext.TraceIdentifier);
+            return Done(result.ChangeRequestId is not null
+                ? "Düzeltme talebi gönderildi; onaylı plan karar verilene kadar geçerlidir."
+                : "Aylık plan onay için kaydedildi.");
         }
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var plan = await db.Plans.Include(x => x.Days).Include(x=>x.Exclusions).SingleOrDefaultAsync(x => x.ParticipationId == id && x.Year == year && x.Month == month);
-        var resubmission = plan?.State == "Düzenleme İstendi";
-        if (requestedEditWindow && !resubmission)
-            return Conflict("Düzenleme isteği değişti; planı yenileyerek tekrar deneyiniz.");
-        if (resubmission && access.Role != "STUDENT") return StatusCode(403);
-        if(await db.MonthlyCloses.AnyAsync(c=>c.Faculty==ProgramFaculty&&c.Year==year&&c.Month==month&&c.State=="Locked"))
-            return Conflict("Kapanmış ayın çalışma planı değiştirilemez.");
-        if (plan != null && plan.State!="Onaylandı" && await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == plan.Id)) return BadRequest("Devam kaydı bulunan plan değiştirilemez.");
-        if (plan != null && plan.State!="Onaylandı" && await db.Leaves.AnyAsync(l => l.ParticipationId == id && (l.State == "Bekliyor" || l.State == "Onaylandı") && l.Start <= new DateOnly(year,month,1).AddMonths(1).AddDays(-1) && l.End >= new DateOnly(year,month,1))) return BadRequest("Bu ayın izin talepleri varken plan değiştirilemez.");
-        var other = await db.Days.AsNoTracking()
-            .Where(d => d.Plan.ParticipationId == id && (d.Plan.Year != year || d.Plan.Month != month) && d.Plan.State != "Reddedildi")
-            .Select(d => new { d.Date, d.Hours }).ToListAsync();
-        var allWork = other.Select(d => new ProgramRules.WorkAllocation(d.Date, d.Hours))
-            .Concat(selections.Select((d, i) => new ProgramRules.WorkAllocation(d.Date, ProgramRules.Hours(d.Slot, policy.DailyHours))))
-            .ToList();
-        if (ProgramRules.ValidateWeeklyCapacity(allWork) is string capacityError) return BadRequest(capacityError);
-        var approvedLeaveDates = await db.Leaves.AsNoTracking()
-            .Where(l => l.ParticipationId == id && l.State == "Onaylandı" && l.Type == "İzin")
-            .Select(l => new { l.Start, l.End }).ToListAsync();
-        var leaveDates = approvedLeaveDates.SelectMany(l => Enumerable.Range(0, l.End.DayNumber - l.Start.DayNumber + 1)
-            .Select(offset => l.Start.AddDays(offset)));
-        var trainingDates = await db.Set<TrainingAttendance>().AsNoTracking()
-            .Where(a => a.ParticipationId == id).Select(a => a.Training.Date).ToListAsync();
-        if (ProgramRules.ValidateProgramDateLimit(allWork.Select(d => d.Date), trainingDates, leaveDates) is string limitError) return BadRequest(limitError);
-        if(plan?.State=="Onaylandı")
+        catch (ProgramPlanFailure error)
         {
-            var protectedIds=await db.Attendance.AsNoTracking().Where(a=>a.PlannedDay.PlanId==plan.Id).Select(a=>a.PlannedDayId).ToListAsync();
-            var protectedLeaveDates=await db.Leaves.AsNoTracking()
-                .Where(l=>l.ParticipationId==id&&l.State=="Onaylandı"&&l.Start<=new DateOnly(year,month,1).AddMonths(1).AddDays(-1)&&l.End>=new DateOnly(year,month,1))
-                .Select(l=>new{l.Start,l.End}).ToListAsync();
-            var today=ProgramRules.Today(clock.GetUtcNow());
-            bool Protected(DateOnly date)=>date<=today||protectedLeaveDates.Any(l=>l.Start<=date&&l.End>=date);
-            foreach(var old in plan.Days.Where(d=>Protected(d.Date)||protectedIds.Contains(d.Id)))
+            return error.StatusCode switch
             {
-                var index=selections.FindIndex(s=>s.Date==old.Date);
-                if(index<0||selections[index].Slot!=old.Slot||times[index].Start!=old.StartTime||times[index].End!=old.EndTime)
-                    return Conflict("Geçmiş, izinli veya devam kanıtı olan plan günü değiştirilemez.");
-            }
-            if(selections.Any(s=>s.Date<=today&&!plan.Days.Any(d=>d.Date==s.Date)))
-                return Conflict("Geçmiş tarihe yeni çalışma günü eklenemez.");
-            if(await db.PlanChangeRequests.AnyAsync(r=>r.PlanId==plan.Id&&r.State=="Bekliyor"))
-                return Conflict("Bu plan için bekleyen düzeltme talebi var; önce karar verilmelidir.");
-            var proposal=new ProgramPlanChangeSnapshot(
-                selections.Select((d,i)=>new ProgramPlanChangeDay(d.Date,d.Slot,d.HasClass,ProgramRules.Hours(d.Slot,policy.DailyHours),times[i].Start,times[i].End)).ToList(),
-                (exams??[]).Distinct().ToList(),explanation?.Trim()??"");
-            var request=new ProgramPlanChangeRequest{PlanId=plan.Id,BaseVersion=plan.Version,SnapshotJson=JsonSerializer.Serialize(proposal),Reason=proposal.Explanation,SubmittedBy=access.ActorId,SubmittedAt=clock.GetUtcNow()};
-            db.PlanChangeRequests.Add(request);
-            Audit("Plan düzeltme talebi",request.Id,JsonSerializer.Serialize(new{request.PlanId,request.BaseVersion,request.Reason}));
-            await db.SaveChangesAsync();await tx.CommitAsync();
-            return Done("Düzeltme talebi gönderildi; onaylı plan karar verilene kadar geçerlidir.");
+                400 => BadRequest(error.Message),
+                403 => StatusCode(403),
+                404 => NotFound(),
+                409 => Conflict(error.Message),
+                _ => StatusCode(error.StatusCode, error.Message)
+            };
         }
-        if (plan == null) { plan = new() { ParticipationId = id, Year = year, Month = month }; db.Plans.Add(plan); }
-        else {
-            if(!await db.PlanRevisions.AnyAsync(r=>r.PlanId==plan.Id&&r.Version==plan.Version))RecordPlanRevision(plan,"LegacyBaseline","İlk sürüm kaydı; mevcut plan korunarak düzenlendi");
-            Audit("Önceki plan", plan.Id, JsonSerializer.Serialize(plan.Days.Select(d => new { d.Date,d.Slot,d.Hours,d.StartTime,d.EndTime })));
-            db.Days.RemoveRange(plan.Days);db.Exclusions.RemoveRange(plan.Exclusions);plan.Version++;
-        }
-        plan.Exclusions=(exams??[]).Distinct().Select(d=>new PlanExcludedDay{Date=d}).ToList();
-        plan.Days = selections.Select((d, i) => new PlannedDay { Date = d.Date, Slot = d.Slot, HasClass = d.HasClass, Hours = ProgramRules.Hours(d.Slot,policy.DailyHours), StartTime = times[i].Start, EndTime = times[i].End }).ToList();
-        // Replacement rows already have GUID keys; explicitly mark them as new.
-        db.Days.AddRange(plan.Days);
-        db.Exclusions.AddRange(plan.Exclusions);
-        plan.State = "Bekliyor"; plan.ApprovedBy = null; plan.Explanation = explanation ?? ""; plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
-        plan.ProfileSnapshot = JsonSerializer.Serialize(new { p.Student.Name,p.Student.TcNo,p.Student.Iban,p.Student.Department,p.Unit,p.AdvisorId });
-        RecordPlanRevision(plan,resubmission?"Resubmitted":"Submitted",explanation??"");
-        Audit(resubmission?"Plan yeniden gönderildi":"Aylık plan kaydı",plan.Id);
-        await db.SaveChangesAsync(); await tx.CommitAsync();
-        return Done(resubmission?"Düzenlenen plan yeniden onaya gönderildi.":"Aylık plan onay için kaydedildi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> RequestPlanEdit(Guid id, string? note)
     {
-        if (access.Role != "SECRETARY") return StatusCode(403);
-        if (!Text(note)) return BadRequest("Düzenleme isteği için 1–2000 karakterlik gerekçe giriniz.");
-        var reason = note!.Trim();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var plan = await db.Plans.Include(p => p.Days).Include(p => p.Exclusions)
-            .Include(p => p.Participation).ThenInclude(p => p.Student)
-            .SingleOrDefaultAsync(p => p.Id == id && Scoped.Select(s => s.Id).Contains(p.ParticipationId));
-        if (plan is null) return StatusCode(403);
-        if (plan.State != "Bekliyor") return Conflict("Yalnız bekleyen ilk plan için düzenleme istenebilir.");
-        if (!plan.Participation.Student.Active || plan.Participation.End is not null)
-            return Conflict("Pasif katılımın planı düzenlemeye gönderilemez.");
-        if (await db.MonthlyCloses.AnyAsync(c => c.Faculty == ProgramFaculty &&
-                c.Year == plan.Year && c.Month == plan.Month && c.State == "Locked"))
-            return Conflict("Kapanmış ayın planı değiştirilemez.");
-        if (await db.Attendance.AnyAsync(a => a.PlannedDay.PlanId == plan.Id))
-            return Conflict("Devam kanıtı bulunan plan düzenlemeye gönderilemez.");
-        if (!await db.PlanRevisions.AnyAsync(r => r.PlanId == plan.Id && r.Version == plan.Version))
-            RecordPlanRevision(plan, "LegacyBaseline", "İlk değerlendirme öncesi mevcut plan");
-        plan.Version++;
-        plan.State = "Düzenleme İstendi";
-        plan.ApprovedBy = null;
-        plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
-        RecordPlanRevision(plan, "RevisionRequested", reason);
-        Audit("Plan düzenleme istendi", plan.Id,
-            JsonSerializer.Serialize(new { plan.Version, Reason = reason }));
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Done("Düzenleme gerekçesi öğrenciye iletildi; güncel plan yeniden gönderilene kadar onay beklemez.");
+        try
+        {
+            await new ProgramPlanSubmissionService(db, accounts, access, clock)
+                .RequestEditAsync(id, note, HttpContext.TraceIdentifier);
+            return Done("Düzenleme gerekçesi öğrenciye iletildi; güncel plan yeniden gönderilene kadar onay beklemez.");
+        }
+        catch (ProgramPlanFailure error)
+        {
+            return error.StatusCode switch
+            {
+                400 => BadRequest(error.Message),
+                403 => StatusCode(403),
+                404 => NotFound(),
+                409 => Conflict(error.Message),
+                _ => StatusCode(error.StatusCode, error.Message)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -798,50 +704,28 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResolveThreeLeaveWeek(Guid participationId, DateOnly keepDate, string reason)
+    public async Task<IActionResult> ResolveThreeLeaveWeek(Guid participationId,
+        DateOnly keepDate, string reason)
     {
-        if(access.Role is not ("SECRETARY" or "UNIT_RESPONSIBLE"))return StatusCode(403);
-        if(ProgramLeaveRules.ValidateReason(reason) is string error)return BadRequest(error);
-        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var participant=await Scoped.SingleOrDefaultAsync(p=>p.Id==participationId);
-        if(participant==null||!participant.Student.Active)return StatusCode(403);
-        var weekStart=AttendanceService.Monday(keepDate);
-        var weekEnd=weekStart.AddDays(7);
-        var plans=await db.Plans.Include(p=>p.Days).Include(p=>p.Exclusions)
-            .Where(p=>p.ParticipationId==participationId&&p.State=="Onaylandı"&&p.Days.Any(d=>d.Date>=weekStart&&d.Date<weekEnd)).ToListAsync();
-        var weekDays=plans.SelectMany(p=>p.Days).Where(d=>d.Date>=weekStart&&d.Date<weekEnd).ToList();
-        if (weekDays.Any(day => day.Date < participant.Start
-            || participant.End is DateOnly end && day.Date > end
-            || participant.PlannedEnd is DateOnly plannedEnd && day.Date > plannedEnd))
-            return StatusCode(403);
-        if (access.Role == "UNIT_RESPONSIBLE")
-            foreach (var date in weekDays.Select(day => day.Date).Distinct())
-                if (!await access.Scope(db.Participations, date).AnyAsync(p => p.Id == participationId))
-                    return StatusCode(403);
-        var weekLeaves=await db.Leaves.Where(l=>l.ParticipationId==participationId&&l.Type=="İzin"&&l.State=="Onaylandı"&&l.Start>=weekStart&&l.Start<weekEnd&&l.End==l.Start).ToListAsync();
-        var resolution=ProgramLeaveRules.ResolveThreeLeaveWeek(weekDays.Select(d=>d.Date),weekLeaves.Select(l=>l.Start),keepDate);
-        if(resolution==null)return Conflict("Aynı haftada tam üç planlı ve üç izinli tarih bulunmalıdır; korunacak tarih bunlardan biri olmalıdır.");
-        if(resolution.RemovedDates.Any(d=>d<ProgramRules.Today(clock.GetUtcNow())))return Conflict("Geçmiş çalışma haftası bu işlemle değiştirilemez.");
-        var removedDays=weekDays.Where(d=>resolution.RemovedDates.Contains(d.Date)).ToList();
-        if(removedDays.Count!=2||await db.Attendance.AnyAsync(a=>removedDays.Select(d=>d.Id).Contains(a.PlannedDayId)))
-            return Conflict("Çıkarılacak tarihte devam kaydı var veya plan verisi eksik.");
-        var before=ProgramLeaveRules.Available(ProgramLeaveRules.Entitlement(participant),await db.Leaves.Where(l=>l.ParticipationId==participationId).ToListAsync());
-        foreach(var plan in plans.Where(p=>removedDays.Any(d=>d.PlanId==p.Id)))
+        try
         {
-            if(!await db.PlanRevisions.AnyAsync(r=>r.PlanId==plan.Id&&r.Version==plan.Version))RecordPlanRevision(plan,"LegacyBaseline","Üç izinli gün düzeltmesi öncesi plan");
-            foreach(var day in removedDays.Where(d=>d.PlanId==plan.Id)){plan.Days.Remove(day);db.Days.Remove(day);}
-            plan.Version++;plan.ChangedAt=clock.GetUtcNow().UtcDateTime;
-            RecordPlanRevision(plan,"LeaveWeekCorrection",reason.Trim());
+            await new ProgramWeeklyLeaveCorrectionService(db, accounts, access, clock)
+                .ResolveAsync(participationId, keepDate, reason, null,
+                    HttpContext.TraceIdentifier);
+            return Done("Bir izinli gün korundu; iki plan tarihi çıkarılıp izin hakkı iade edildi.");
         }
-        foreach(var date in resolution.RemovedDates)
+        catch (WeeklyLeaveCorrectionFailure error)
         {
-            var leave=weekLeaves.Single(l=>l.Start==date);
-            leave.State="İade edildi";leave.ReviewNote=reason.Trim();leave.ReviewedBy=access.ActorId;leave.ReviewedAt=clock.GetUtcNow().UtcDateTime;
-            db.LeaveMovements.Add(new(){ParticipationId=participationId,LeaveId=leave.Id,Delta=leave.Days,Kind="Refund",Reason=reason.Trim(),ActorId=access.ActorId,At=clock.GetUtcNow()});
+            return error.StatusCode switch
+            {
+                400 => BadRequest(error.Message),
+                403 => StatusCode(403),
+                404 => NotFound(),
+                409 => Conflict(error.Message),
+                412 => Conflict(error.Message),
+                _ => StatusCode(error.StatusCode, error.Message)
+            };
         }
-        Audit("Üç izinli gün düzeltmesi",participationId,JsonSerializer.Serialize(new{Week=weekStart,Kept=keepDate,Removed=resolution.RemovedDates,PreviousBalance=before,NewBalance=before+2,Reason=reason.Trim()}));
-        await db.SaveChangesAsync();await tx.CommitAsync();
-        return Done("Bir izinli gün korundu; iki plan tarihi çıkarılıp izin hakkı iade edildi.");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -956,89 +840,40 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Scan(string token, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy = null, long? capturedAt = null)
     {
-        if (access.Role != "STUDENT") return StatusCode(403);
-        if (token == null || token.Length > 200 || !Guid.TryParseExact(token.Split('.')[0],"N",out var id)) {
-            Audit("QR reddi","Geçersiz istek","QR içeriği eksik veya biçimi geçersiz.");await db.SaveChangesAsync();return BadRequest("QR içeriği geçersiz.");
-        }
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var w = await db.Windows.SingleOrDefaultAsync(w => w.Id == id); var now = clock.GetUtcNow();
-        async Task<IActionResult> Reject(string message, bool conflict=false) {
-            await tx.RollbackAsync();await tx.DisposeAsync();
-            Audit("QR reddi",id,JsonSerializer.Serialize(new{Reason=message,Operation=w?.Operation}));await db.SaveChangesAsync();
-            return conflict ? Conflict(message) : BadRequest(message);
-        }
-        if (w == null || w.UnitId == null || w.Faculty != ProgramFaculty || !ProgramRules.ValidToken(w,token,now) || w.Operation is not ("Entry" or "Exit")) return await Reject("QR geçersiz veya süresi dolmuş.");
-        var today = ProgramRules.Today(now);
-        var days = await db.Days.Include(d => d.Plan).ThenInclude(p => p.Participation).ThenInclude(p => p.Student)
-            .Where(d => d.Date == today && d.Plan.State == "Onaylandı" && d.Plan.Participation.Student.Faculty == ProgramFaculty && Scoped.Select(p => p.Id).Contains(d.Plan.ParticipationId)).ToListAsync();
-        var participantIds=days.Select(d=>d.Plan.ParticipationId).Distinct().ToArray();
-        var datedUnits=await db.StudentUnitAssignments.AsNoTracking()
-            .Where(a=>participantIds.Contains(a.ParticipationId)&&a.Kind=="Actual"&&a.From<=today&&(a.Until==null||a.Until>=today))
-            .OrderByDescending(a=>a.From).ToListAsync();
-        var eligibleDays = days.Where(d => d.Plan.Participation.Student.Active &&
-            (datedUnits.FirstOrDefault(a=>a.ParticipationId==d.Plan.ParticipationId)?.UnitId??d.Plan.Participation.UnitId)==w.UnitId &&
-            d.Date >= d.Plan.Participation.Start && (d.Plan.Participation.End == null || d.Date <= d.Plan.Participation.End)).ToList();
-        if(eligibleDays.Count>1)return await Reject("Bugün için birden fazla uygun plan kaydı var. Yetkili birimle iletişime geçiniz.");
-        var day = eligibleDays.SingleOrDefault();
-        if (day == null) return await Reject("Bugün onaylı planınız veya uygun katılımınız yok.");
-        var unit=await db.Units.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==w.UnitId&&u.Active&&u.Faculty==ProgramFaculty);
-        if(unit==null||unit.OutsideFaculty||unit.AttendanceMethod!="QR")return await Reject("Bu çalışma biriminde QR ile devam kullanılmıyor.");
-        // The fixed daily QR windows prove presence on a planned date; half-day work hours are reviewed separately.
-        if (await db.Leaves.AnyAsync(l => l.ParticipationId == day.Plan.ParticipationId && l.State == "Onaylandı" && l.Start <= today && l.End >= today)) return await Reject("Onaylı izin var.",true);
-        var row=await db.Attendance.SingleOrDefaultAsync(a=>a.PlannedDayId==day.Id);
-        if(w.Operation=="Entry") {
-            if(row!=null)return await Reject("Bu gün için giriş veya yetkili devam kararı zaten var.",true);
-            row=new(){PlannedDayId=day.Id,WindowId=id,At=now,Hours=0,State="Open",Reason="QR girişi alındı; yetkili değerlendirmesi bekleniyor"};db.Attendance.Add(row);
-        } else {
-            if(row==null)return await Reject("Çıkıştan önce geçerli bir giriş kaydı gerekir.",true);
-            if(row.State!="Open"||row.CheckoutAt!=null)return await Reject("Çıkış zaten kaydedildi veya yetkili devam kararı var.",true);
-            if(now<=row.At)return await Reject("Çıkış zamanı girişten sonra olmalıdır.");
-            var entryWindow=await db.Windows.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==row.WindowId);
-            if(w.GroupId==null||entryWindow?.GroupId!=w.GroupId||entryWindow.UnitId!=w.UnitId)return await Reject("Giriş kaydı bu birimin giriş/çıkış oturumuna ait değil. Yetkili düzeltmesi gerekir.",true);
-            row.CheckoutAt=now;row.CheckoutWindowId=id;row.State="Evidence";row.Hours=0;row.Reason="QR giriş ve çıkış kanıtı alındı; yetkili günlük kararı bekleniyor";
-        }
-        Audit(w.Operation=="Entry"?"QR giriş":"QR çıkış",day.Id,JsonSerializer.Serialize(new{AttendanceId=row.Id,WindowId=id,UnitId=w.UnitId,State=row.State,row.Hours}));
-        try { await db.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) {
-            await tx.RollbackAsync();await tx.DisposeAsync();db.ChangeTracker.Clear();Audit("QR kayıt çakışması",day.Id,"Eşzamanlı veya mükerrer işlem; kayıt tamamlanmadı.");await db.SaveChangesAsync();return Conflict("Devam zaten kayıtlı veya veri bütünlüğü hatası.");
-        }
-        return Done(w.Operation=="Entry"?"Giriş kanıtı kaydedildi. Çıkış QR'ını da okutunuz.":"Çıkış kanıtı kaydedildi. Günlük çalışma kaydı yetkili tarafından değerlendirilecek.");
+        var scanner = new ProgramQrScanService(db, access, clock,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ProgramQrScanService>.Instance);
+        var result = await scanner.ScanAsync(token, null, HttpContext.TraceIdentifier,
+            HttpContext.RequestAborted);
+        return result.StatusCode switch
+        {
+            201 => Done(result.Message),
+            400 => BadRequest(result.Message),
+            409 => Conflict(result.Message),
+            _ => StatusCode(result.StatusCode, result.Message)
+        };
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkAttendance(Guid dayId, bool present, string reason, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal? actualHours = null)
     {
-        if(access.Role is not ("SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"))return StatusCode(403);
-        if(!Text(reason))return BadRequest("Var/yok kararı için gerekçe zorunludur.");
-        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var day=await db.Days.Include(d=>d.Plan).ThenInclude(p=>p.Participation).ThenInclude(p=>p.Student).SingleOrDefaultAsync(d=>d.Id==dayId&&d.Plan.Participation.Student.Faculty==ProgramFaculty);
-        if(day==null||!await access.Scope(db.Participations,day.Date).AnyAsync(p=>p.Id==day.Plan.ParticipationId))return StatusCode(403);
-        if (!day.Plan.Participation.Student.Active || day.Date < day.Plan.Participation.Start
-            || day.Plan.Participation.End is DateOnly end && day.Date > end)
-            return Conflict("Pasif veya bitmiş katılımın devamı bu işlemle değiştirilemez.");
-        if(day.Plan.Participation.Student.Faculty!=ProgramFaculty||day.Plan.State!="Onaylandı"||day.Date>ProgramRules.Today(clock.GetUtcNow()))return BadRequest("Yalnız Teknoloji Fakültesi katılımcısının bugünkü veya geçmiş onaylı plan günü değerlendirilebilir.");
-        if(present&&(actualHours==null||actualHours<=0||actualHours>day.Hours))return BadRequest("Gerçekleşen süreyi sıfırdan büyük ve plan saatini aşmayacak şekilde giriniz.");
-        if(present && await db.Leaves.AnyAsync(l=>l.ParticipationId==day.Plan.ParticipationId&&l.State=="Onaylandı"&&l.Start<=day.Date&&l.End>=day.Date))return Conflict("Onaylı izinli güne var yazılamaz. Önce izin kaydı değerlendirilmelidir.");
-        var row=await db.Attendance.SingleOrDefaultAsync(a=>a.PlannedDayId==day.Id);
-        if(present)
+        try
         {
-            var datedUnitId=await db.StudentUnitAssignments.AsNoTracking()
-                .Where(a=>a.ParticipationId==day.Plan.ParticipationId&&a.Kind=="Actual"&&a.From<=day.Date&&(a.Until==null||a.Until>=day.Date))
-                .OrderByDescending(a=>a.From).Select(a=>(Guid?)a.UnitId).FirstOrDefaultAsync();
-            var unitId=datedUnitId??day.Plan.Participation.UnitId;
-            var unit=unitId==null?null:await db.Units.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==unitId);
-            if(unit==null)return Conflict("Çalışma birimi bulunamadı; devam kararı için birim atamasını düzeltiniz.");
-            var hasEvidence=unit.OutsideFaculty || unit.AttendanceMethod=="Signature"
-                ? await db.SignatureEvents.CountAsync(e=>e.PlannedDayId==day.Id&&e.UnitId==unit.Id)==2
-                : row is {CheckoutAt:not null,WindowId:not null} && row.State is "Evidence" or "Complete";
-            if(!hasEvidence&&access.Role!="SECRETARY")return Conflict("Giriş ve çıkış kanıtları tamamlanmadan var kararı verilemez.");
-            if(!hasEvidence&&reason.Trim().Length<10)return BadRequest("Kanıt eksikliğine yönelik sekreterlik düzeltmesinde gerekçe en az 10 karakter olmalıdır.");
+            var result = await new ProgramAttendanceDecisionService(db, access, clock).DecideAsync(
+                dayId, present, reason, actualHours, HttpContext.TraceIdentifier,
+                HttpContext.RequestAborted);
+            return Done(result.Present
+                ? "Gün gerekçeli yetkili kararıyla var olarak kaydedildi."
+                : "Gün gerekçeli yetkili kararıyla yok olarak kaydedildi.");
         }
-        var previous=row==null?null:new{row.State,row.Hours,row.At,row.CheckoutAt,row.Reason};
-        if(row==null){row=new(){PlannedDayId=day.Id,At=clock.GetUtcNow()};db.Attendance.Add(row);}
-        row.State="Corrected";row.Hours=present?actualHours!.Value:0;row.Reason=reason.Trim();row.CorrectedBy=access.ActorId;
-        Audit("Devam var/yok düzeltmesi",day.Id,JsonSerializer.Serialize(new{Previous=previous,Present=present,Hours=row.Hours,Reason=row.Reason,Faculty=day.Plan.Participation.Student.Faculty,day.Date}),day.Plan.Participation.Student.Faculty);
-        try{await db.SaveChangesAsync();await tx.CommitAsync();}catch(DbUpdateException){return Conflict("Eşzamanlı devam işlemi var. Sayfayı yenileyerek tekrar deneyiniz.");}
-        return Done(present?"Gün gerekçeli yetkili kararıyla var olarak kaydedildi.":"Gün gerekçeli yetkili kararıyla yok olarak kaydedildi.");
+        catch (AttendanceDecisionFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -1120,17 +955,23 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Notify(Guid id, DateOnly date, string message)
     {
-        if (access.Role != "RESPONSIBLE_STAFF" || !Text(message) || date == default
-            || date > ProgramRules.Today(clock.GetUtcNow())) return BadRequest();
-        if (!await Scoped.AnyAsync(p => p.Id == id && p.Student.Active && date >= p.Start
-            && (p.End == null || date <= p.End))
-            || !await access.Scope(db.Participations, date).AnyAsync(p => p.Id == id)) return StatusCode(403);
-        if (!await db.Days.AnyAsync(d => d.Plan.ParticipationId == id && d.Plan.State == "Onaylandı" && d.Date == date)
-            || await db.Leaves.AnyAsync(l => l.ParticipationId == id && l.State == "Onaylandı"
-                && l.Type == "İzin" && l.Start <= date && l.End >= date))
-            return Conflict("Devamsızlık bildirimi yalnız izinli olmayan onaylı çalışma günü için yapılabilir.");
-        db.Notices.Add(new() { ParticipationId = id, Date = date, Message = message, By = access.ActorId, State="Birimde" }); Audit("Birime devamsızlık bildirimi",id);
-        await db.SaveChangesAsync(); return Done("Bildirim birim sorumlusuna iletildi.");
+        try
+        {
+            await new ProgramAbsenceNoticeService(db, access, clock).CreateAsync(
+                id, date, message, HttpContext.TraceIdentifier,
+                cancellationToken: HttpContext.RequestAborted);
+            return Done("Bildirim birim sorumlusuna iletildi.");
+        }
+        catch (ProgramAbsenceNoticeFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                404 => NotFound(),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Escalate(Guid id, string note)

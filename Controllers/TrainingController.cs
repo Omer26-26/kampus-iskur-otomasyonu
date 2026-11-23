@@ -190,43 +190,23 @@ public sealed class TrainingController(ProgramDbContext db, ProgramAccess access
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Verify(Guid trainingId, Guid participationId, string? note)
     {
-        if (!IsSecretary) return StatusCode(403);
-        note = note?.Trim() ?? "";
-        if (note.Length > 500) return BadRequest("Not en fazla 500 karakter olabilir.");
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var training = await db.Set<ProgramTraining>().SingleOrDefaultAsync(t => t.Id == trainingId
-            && t.Faculty == TrainingRules.ProgramFaculty);
-        if (training is null) return NotFound();
-        if (training.Date > Today) return Conflict("Gelecek eğitim için katılım doğrulanamaz.");
-        var participant = await db.Participations.Include(p => p.Student)
-            .SingleOrDefaultAsync(p => p.Id == participationId && p.Student.Faculty == TrainingRules.ProgramFaculty);
-        if (participant is null) return NotFound();
-        if (!TrainingRules.IsEligible(participant, training.Date)) return Conflict("Öğrenci eğitim tarihinde aktif katılımcı değil.");
-        if (await db.Set<TrainingAttendance>().AnyAsync(a => a.TrainingId == trainingId && a.ParticipationId == participationId))
-            return Conflict("Katılım zaten doğrulanmış.");
-        var plannedDates = await db.Days.AsNoTracking()
-            .Where(d => d.Plan.ParticipationId == participationId && d.Plan.State == "Onaylandı")
-            .Select(d => d.Date).ToListAsync();
-        var approvedLeaves = await db.Leaves.AsNoTracking()
-            .Where(l => l.ParticipationId == participationId && l.State == "Onaylandı"
-                        && l.Type == "İzin")
-            .Select(l => new { l.Start, l.End }).ToListAsync();
-        var leaveDates = approvedLeaves.SelectMany(l => Enumerable.Range(0, l.End.DayNumber - l.Start.DayNumber + 1)
-            .Select(offset => l.Start.AddDays(offset)));
-        var verifiedTrainingDates = await db.Set<TrainingAttendance>().AsNoTracking()
-            .Where(a => a.ParticipationId == participationId && a.Training.Faculty == TrainingRules.ProgramFaculty)
-            .Select(a => a.Training.Date).ToListAsync();
-        if (ProgramRules.ValidateProgramDateLimit(plannedDates, verifiedTrainingDates.Append(training.Date), leaveDates)
-            is string limitError) return Conflict(limitError);
-        db.Set<TrainingAttendance>().Add(new TrainingAttendance
+        try
         {
-            TrainingId = trainingId, ParticipationId = participationId,
-            VerifiedBy = access.ActorId, VerifiedAt = clock.GetUtcNow(), Note = note
-        });
-        Audit("Eğitim katılımı doğrulama", trainingId, new { participationId, training.Date });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Done(training.Date, training.Id, "Eğitim katılımı doğrulandı.");
+            var result = await new ProgramTrainingVerificationService(db, access, clock).VerifyAsync(
+                trainingId, participationId, note, HttpContext.TraceIdentifier,
+                HttpContext.RequestAborted);
+            return Done(result.Date, result.TrainingId, "Eğitim katılımı doğrulandı.");
+        }
+        catch (TrainingVerificationFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                404 => NotFound(),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(11 * 1024 * 1024)]

@@ -126,14 +126,14 @@ internal static class SignatureFlowTests
                 text.Contains("Sabah / giriş imzası") && text.Contains("Akşam / çıkış imzası"),
                 "Föy yalnız yetkili birimin onaylı öğrencisini ve iki imza alanını içerir");
         }
-        Check(await workerController.Print(child.Id, date) is ForbidResult,
+        Check(await workerController.Print(child.Id, date) is StatusCodeResult { StatusCode: 403 },
             "Sorumlu Personel Word föyü indiremez");
         Check(await managerController.Print(child.Id, futureDay.Date) is FileContentResult &&
             await workerController.Record(futureDay.Id, child.Id, "Entry", new(8, 30)) is BadRequestObjectResult,
             "Onaylı gelecek günün föyü önceden basılır; imzası gün gelmeden yazılamaz");
-        Check(await Controller(foreignManager.Id).Print(child.Id, date) is ForbidResult,
+        Check(await Controller(foreignManager.Id).Print(child.Id, date) is StatusCodeResult { StatusCode: 403 },
             "Başka birim sorumlusu föyü indiremez");
-        Check(await workerController.Record(otherDay.Id, otherChild.Id, "Entry", new(8, 30)) is ForbidResult,
+        Check(await workerController.Record(otherDay.Id, otherChild.Id, "Entry", new(8, 30)) is StatusCodeResult { StatusCode: 403 },
             "Başka birimin öğrencisine imza yazılamaz");
         Check(await workerController.Record(day.Id, child.Id, "Exit", new(17, 0)) is ConflictObjectResult,
             "Çıkış için önce giriş imzası gerekir");

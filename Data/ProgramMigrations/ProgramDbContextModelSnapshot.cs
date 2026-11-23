@@ -1965,6 +1965,46 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.ToTable("ProgramProgramPlanChangeRequest");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BasePlanVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipationId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("ProgramProgramPlanDraft");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanRevision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3027,6 +3067,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .IsRequired();
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanDraft", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.Participation", "Participation")
+                        .WithMany()
+                        .HasForeignKey("ParticipationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participation");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanRevision", b =>

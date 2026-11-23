@@ -14,6 +14,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<Participation> Participations => Set<Participation>();
     public DbSet<AdvisorAssignment> Assignments => Set<AdvisorAssignment>();
     public DbSet<MonthlyPlan> Plans => Set<MonthlyPlan>();
+    public DbSet<ProgramPlanDraft> PlanDrafts => Set<ProgramPlanDraft>();
     public DbSet<ProgramPlanRevision> PlanRevisions => Set<ProgramPlanRevision>();
     public DbSet<ProgramPlanChangeRequest> PlanChangeRequests => Set<ProgramPlanChangeRequest>();
     public DbSet<PlannedDay> Days => Set<PlannedDay>();
@@ -76,6 +77,10 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<WeeklyClassDay>().HasKey(x => new { x.StudentId, x.Weekday });
         b.Entity<WeeklyClassDay>().ToTable("ProgramWeeklyClassDay", t => t.HasCheckConstraint("CK_WeeklyClassWeekday", "[Weekday] BETWEEN 1 AND 5"));
         b.Entity<MonthlyPlan>().HasIndex(x => new { x.ParticipationId, x.Year, x.Month }).IsUnique();
+        b.Entity<ProgramPlanDraft>().HasOne(x => x.Participation).WithMany()
+            .HasForeignKey(x => x.ParticipationId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ProgramPlanDraft>().HasIndex(x => new { x.ParticipationId, x.Year, x.Month }).IsUnique();
+        b.Entity<ProgramPlanDraft>().Property(x => x.Revision).IsConcurrencyToken();
         b.Entity<ProgramPlanRevision>().HasOne(x=>x.Plan).WithMany().HasForeignKey(x=>x.PlanId);
         b.Entity<ProgramPlanRevision>().HasIndex(x=>new{x.PlanId,x.Version}).IsUnique();
         b.Entity<ProgramPlanChangeRequest>().HasOne(x=>x.Plan).WithMany().HasForeignKey(x=>x.PlanId).OnDelete(DeleteBehavior.Restrict);

@@ -19,10 +19,14 @@ if(args.Contains("--training-rules-tests")){TrainingRulesTests.Run();return;}
 if(args.Contains("--training-document-tests")){await TrainingDocumentFilesTests.Run();return;}
 if(args.Contains("--unit-hierarchy-tests")){await UnitHierarchyTests.Run();return;}
 if(args.Contains("--program-write-scope-tests")){await ProgramWriteScopeTests.Run();return;}
+if(args.Contains("--absence-notice-api-tests")){await AbsenceNoticeApiTests.Run();return;}
+if(args.Contains("--attendance-decision-api-tests")){await AttendanceDecisionApiTests.Run();return;}
 if(args.Contains("--signature-flow-tests")){await SignatureFlowTests.Run();return;}
+if(args.Contains("--signature-evidence-api-tests")){await SignatureEvidenceApiTests.Run();return;}
 if(args.Contains("--training-flow-tests")){await TrainingFlowTests.Run();return;}
 if(args.Contains("--training-preview-tests")){await TrainingPreviewTests.Run();return;}
 if(args.Contains("--training-announcement-api-tests")){await TrainingAnnouncementApiTests.Run();return;}
+if(args.Contains("--training-verification-api-tests")){await TrainingVerificationApiTests.Run();return;}
 if(args.Contains("--calendar-read-tests")){await ProgramCalendarReadTests.Run();return;}
 if(args.Contains("--course-selection-api-tests")){await CourseSelectionApiTests.Run();return;}
 if(args.Contains("--notification-api-tests")){await ProgramNotificationsApiTests.Run();return;}
@@ -41,6 +45,9 @@ if(args.Contains("--excel-file-tests")){await ExcelFileTests.Run();return;}
 if(args.Contains("--location-tests")){await LocationTests.Run();return;}
 if(args.Contains("--campus-tests")){CampusTests.Run();return;}
 if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
+if(args.Contains("--qr-scan-api-tests")){await QrScanApiTests.Run();return;}
+if(args.Contains("--plan-draft-api-tests")){await ProgramPlanDraftApiTests.Run();return;}
+if(args.Contains("--weekly-leave-correction-api-tests")){await ProgramWeeklyLeaveCorrectionApiTests.Run();return;}
 if(args.Contains("--apply-account-conventions")){await AccountConventionUpgrade.Run();return;}
 
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");

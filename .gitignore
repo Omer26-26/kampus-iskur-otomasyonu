@@ -21,3 +21,4 @@ node_modules/
 outputs/
 Verification/*-error.html
 Verification/*-fixtures.json
+Verification/OpenApiKeys/
