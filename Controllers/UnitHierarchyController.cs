@@ -162,62 +162,21 @@ public sealed class UnitHierarchyController(
         string period, DateOnly from, DateOnly? until)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (access.Role != ProgramRoles.Secretary) return StatusCode(403);
-        name = name?.Trim() ?? "";
-        code = code?.Trim().ToUpperInvariant() ?? "";
-        locationDescription = locationDescription?.Trim() ?? "";
-        if (name.Length is < 2 or > 200 || !Regex.IsMatch(code, "^[A-Z0-9-]{2,50}$") ||
-            locationDescription.Length is < 3 or > 300 || !ValidDates(period, from, until))
-            return Error("Birim adı, kodu, konumu veya dönem tarihleri geçersiz.", period);
-        if (academicDepartmentId.HasValue && !await db.Departments.AnyAsync(d =>
-            d.Id == academicDepartmentId && d.Faculty == ProgramRoles.ProgramFaculty && d.Active))
-            return Error("Akademik bölüm bulunamadı.", period);
-        if (!await accounts.Staff.AnyAsync(s => s.Id == responsibleStaffId && s.IsActive &&
-            s.Role == ProgramRoles.UnitResponsible && s.Faculty == ProgramRoles.ProgramFaculty))
-            return Error("Aktif birim sorumlusu hesabı seçiniz.", period);
-        if (await db.Units.AnyAsync(u => u.Code == code ||
-            (u.Faculty == ProgramRoles.ProgramFaculty && u.Name == name)))
-            return Error("Bu birim adı veya kodu zaten kayıtlı.", period);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var unit = new ProgramWorkUnit
+        try
         {
-            Faculty = ProgramRoles.ProgramFaculty, Name = name, Code = code,
-            OutsideFaculty = outsideFaculty,
-            LocationType = outsideFaculty ? "Outside" : "Inside",
-            AttendanceMethod = outsideFaculty ? "Signature" : "QR",
-            LocationDescription = locationDescription,
-            AcademicDepartmentId = academicDepartmentId
-        };
-        db.Units.Add(unit);
-        db.UnitStaffAssignments.Add(new ProgramUnitStaffAssignment
-        {
-            UnitId = unit.Id, StaffId = responsibleStaffId,
-            Role = ProgramRoles.UnitResponsible, Period = period,
-            From = from, Until = until, AssignedBy = access.ActorId
-        });
-        // A matching academic department establishes initial responsibility only.
-        // It never changes an already assigned actual workplace.
-        if (academicDepartmentId.HasValue)
-        {
-            var eligible = await db.Participations.Include(p => p.Student)
-                .Where(p => p.Student.Faculty == ProgramRoles.ProgramFaculty &&
-                    p.Student.DepartmentId == academicDepartmentId && p.Student.Active &&
-                    p.Start <= from && (p.End == null || p.End >= from) &&
-                    !db.StudentUnitAssignments.Any(a => a.ParticipationId == p.Id &&
-                        a.Kind == "Initial" && a.From <= from && (a.Until == null || a.Until >= from)))
-                .ToListAsync();
-            foreach (var participant in eligible)
-                db.StudentUnitAssignments.Add(new ProgramStudentUnitAssignment
-                {
-                    ParticipationId = participant.Id, UnitId = unit.Id,
-                    Kind = "Initial", From = from, Until = until, AssignedBy = access.ActorId
-                });
+            await new ProgramUnitCreateService(db, accounts, access, clock)
+                .CreateUpperAsync(name, code, locationDescription, outsideFaculty,
+                    academicDepartmentId, responsibleStaffId, period, from, until,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Üst birim ve dönem sorumlusu kaydedildi.";
+            return RedirectToAction(nameof(Index), new { period });
         }
-        Audit("Üst birim oluşturuldu", unit.Id.ToString(), $"{name}; {code}; {period}; {responsibleStaffId}");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        TempData["UnitMessage"] = "Üst birim ve dönem sorumlusu kaydedildi.";
-        return RedirectToAction(nameof(Index), new { period });
+        catch (ProgramUnitCreateFailure error)
+        {
+            return error.StatusCode is 403 or 404
+                ? StatusCode(error.StatusCode)
+                : Error(error.Message, period);
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -225,33 +184,23 @@ public sealed class UnitHierarchyController(
         string locationDescription, string period)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (access.Role != ProgramRoles.UnitResponsible) return StatusCode(403);
-        name = name?.Trim() ?? "";
-        code = code?.Trim().ToUpperInvariant() ?? "";
-        locationDescription = locationDescription?.Trim() ?? "";
-        var parent = await db.Units.SingleOrDefaultAsync(u => u.Id == parentUnitId &&
-            u.Faculty == ProgramRoles.ProgramFaculty && u.ParentUnitId == null && u.Active);
-        if (parent == null) return NotFound();
-        if (!await IsCurrentUnitManager(parent.Id, period))
-            return StatusCode(403);
-        if (!ValidPeriod(period) || name.Length is < 2 or > 200 ||
-            !Regex.IsMatch(code, "^[A-Z0-9-]{2,50}$") || locationDescription.Length > 300)
-            return Error("Alt birim bilgileri geçersiz.", period);
-        if (await db.Units.AnyAsync(u => u.Code == code ||
-            (u.Faculty == ProgramRoles.ProgramFaculty && u.Name == name)))
-            return Error("Bu birim adı veya kodu zaten kayıtlı.", period);
-        var unit = new ProgramWorkUnit
+        try
         {
-            Faculty = ProgramRoles.ProgramFaculty, ParentUnitId = parent.Id,
-            Name = name, Code = code, LocationDescription = locationDescription,
-            OutsideFaculty = parent.OutsideFaculty, LocationType = parent.LocationType,
-            AttendanceMethod = parent.AttendanceMethod
-        };
-        db.Units.Add(unit);
-        Audit("Alt birim oluşturuldu", unit.Id.ToString(), $"{parent.Id}; {name}; {code}");
-        await db.SaveChangesAsync();
-        TempData["UnitMessage"] = "Alt birim oluşturuldu.";
-        return RedirectToAction(nameof(Index), new { period });
+            await new ProgramUnitCreateService(db, accounts, access, clock)
+                .CreateChildAsync(parentUnitId, name, code, locationDescription,
+                    period, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Alt birim oluşturuldu.";
+            return RedirectToAction(nameof(Index), new { period });
+        }
+        catch (ProgramUnitCreateFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                404 => NotFound(),
+                _ => Error(error.Message, period)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -259,116 +208,46 @@ public sealed class UnitHierarchyController(
         DateOnly from, DateOnly? until)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (!access.CanManageChildUnits) return StatusCode(403);
-        if (!ValidDates(period, from, until)) return Error("Dönem veya tarihler geçersiz.", period);
-        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == unitId &&
-            u.Faculty == ProgramRoles.ProgramFaculty && u.Active);
-        if (unit == null) return NotFound();
-        var role = unit.ParentUnitId == null ? ProgramRoles.UnitResponsible : ProgramRoles.ResponsibleStaff;
-        if (role == ProgramRoles.UnitResponsible && access.Role != ProgramRoles.Secretary)
-            return StatusCode(403);
-        if (role == ProgramRoles.ResponsibleStaff && access.Role != ProgramRoles.UnitResponsible)
-            return StatusCode(403);
-        if (!await accounts.Staff.AnyAsync(s => s.Id == staffId && s.IsActive &&
-            s.Role == role && s.Faculty == ProgramRoles.ProgramFaculty))
-            return Error("Bu role uygun aktif personel bulunamadı.", period);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        if (access.Role == ProgramRoles.UnitResponsible &&
-            (unit.ParentUnitId == null || from < Today ||
-             !await db.UnitStaffAssignments.AnyAsync(a =>
-                 a.UnitId == unit.ParentUnitId.Value && a.StaffId == access.ActorId &&
-                 a.Role == ProgramRoles.UnitResponsible && a.Period == period &&
-                 a.From <= Today && (a.Until == null || a.Until >= Today) &&
-                 a.From <= from &&
-                 (until.HasValue ? a.Until == null || a.Until >= until.Value : a.Until == null))))
-            return StatusCode(403);
-        var assignmentUntil = until ?? DateOnly.MaxValue;
-        var overlaps = await db.UnitStaffAssignments.Where(a => a.UnitId == unitId &&
-            a.Period == period && a.Role == role && a.From <= assignmentUntil &&
-            (a.Until == null || a.Until >= from)).ToListAsync();
-        if (role == ProgramRoles.ResponsibleStaff)
-            overlaps = overlaps.Where(a => a.StaffId == staffId).ToList();
-        if (overlaps.Any(a => a.From >= from || a.StaffId == staffId))
-            return Error("Çakışan personel ataması var.", period);
-        foreach (var old in overlaps) old.Until = from.AddDays(-1);
-        db.UnitStaffAssignments.Add(new ProgramUnitStaffAssignment
+        try
         {
-            UnitId = unitId, StaffId = staffId, Role = role, Period = period,
-            From = from, Until = until, AssignedBy = access.ActorId
-        });
-        Audit("Birim personeli atandı", unitId.ToString(), $"{staffId}; {role}; {from:yyyy-MM-dd}");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        TempData["UnitMessage"] = "Tarihli personel ataması kaydedildi.";
-        return RedirectToAction(nameof(Index), new { period });
+            await new ProgramUnitStaffAssignmentService(db, accounts, access, clock)
+                .AssignAsync(unitId, staffId, period, from, until,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Tarihli personel ataması kaydedildi.";
+            return RedirectToAction(nameof(Index), new { period });
+        }
+        catch (ProgramUnitStaffAssignmentFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                404 => NotFound(),
+                _ => Error(error.Message, period)
+            };
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AssignStudent(Guid participationId, Guid unitId, string period, DateOnly from)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (!access.CanManageChildUnits) return StatusCode(403);
-        if (!ValidDates(period, from, null) || from < Today)
-            return Error("Atama tarihi bugün veya sonraki bir tarih olmalıdır.", period);
-        var participant = await db.Participations.Include(p => p.Student)
-            .SingleOrDefaultAsync(p => p.Id == participationId &&
-                p.Student.Faculty == ProgramRoles.ProgramFaculty && p.Student.Active &&
-                p.Start <= from && (p.End == null || p.End >= from));
-        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == unitId &&
-            u.Faculty == ProgramRoles.ProgramFaculty && u.Active);
-        if (participant == null || unit == null) return NotFound();
-        if (access.Role == ProgramRoles.Secretary && unit.ParentUnitId != null && !unit.OutsideFaculty)
-            return StatusCode(403);
-        if (access.Role == ProgramRoles.UnitResponsible)
+        try
         {
-            if (unit.ParentUnitId == null || !await IsCurrentUnitManager(unit.ParentUnitId.Value, period))
-                return StatusCode(403);
-            var actualSource = await db.StudentUnitAssignments
-                .Where(a => a.ParticipationId == participationId && a.Kind == "Actual" &&
-                    a.From <= from && (a.Until == null || a.Until >= from))
-                .Select(a => (Guid?)a.UnitId).FirstOrDefaultAsync();
-            var sourceUnitId = actualSource ?? participant.UnitId;
-            var sameUpper = sourceUnitId.HasValue && await db.Units.AnyAsync(u =>
-                u.Id == sourceUnitId && (u.Id == unit.ParentUnitId || u.ParentUnitId == unit.ParentUnitId));
-            var initialScope = !sourceUnitId.HasValue && await db.StudentUnitAssignments.AnyAsync(a =>
-                a.ParticipationId == participationId && a.Kind == "Initial" &&
-                a.UnitId == unit.ParentUnitId && a.From <= from &&
-                (a.Until == null || a.Until >= from));
-            if (!sameUpper && !initialScope)
-                return StatusCode(403);
+            await new ProgramStudentUnitAssignmentService(db, access, clock)
+                .AssignAsync(participationId, unitId, period, from,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Öğrencinin fiilî birim ataması kaydedildi.";
+            return RedirectToAction(nameof(Index), new { period });
         }
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var validation = await ValidateBulk([participationId], unitId, period, from);
-        if (validation.Forbidden) return StatusCode(403);
-        if (validation.Page.Errors.Count > 0)
-            return Error(string.Join(" ", validation.Page.Errors), period);
-        var overlaps = await db.StudentUnitAssignments.Where(a => a.ParticipationId == participationId &&
-            a.Kind == "Actual" && (a.Until == null || a.Until >= from)).ToListAsync();
-        if (overlaps.Any(a => a.From >= from))
-            return Error("Bu öğrenci için aynı veya sonraki tarihte fiilî birim ataması var.", period);
-        foreach (var old in overlaps) old.Until = from.AddDays(-1);
-        if (overlaps.Any(a => a.UnitId != unitId))
+        catch (ProgramStudentUnitAssignmentFailure error)
         {
-            var previousPersonnel = await db.StudentStaffAssignments
-                .Where(a => a.ParticipationId == participationId && a.From < from &&
-                    (a.Until == null || a.Until >= from)).ToListAsync();
-            foreach (var old in previousPersonnel) old.Until = from.AddDays(-1);
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                404 => NotFound(),
+                _ => Error(error.Message, period)
+            };
         }
-        db.StudentUnitAssignments.Add(new ProgramStudentUnitAssignment
-        {
-            ParticipationId = participationId, UnitId = unitId, Kind = "Actual",
-            From = from, AssignedBy = access.ActorId
-        });
-        if (from == Today)
-        {
-            participant.UnitId = unit.Id;
-            participant.Unit = unit.Name;
-        }
-        Audit("Öğrenci fiilî birime atandı", participationId.ToString(), $"{unitId}; {from:yyyy-MM-dd}");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        TempData["UnitMessage"] = "Öğrencinin fiilî birim ataması kaydedildi.";
-        return RedirectToAction(nameof(Index), new { period });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -478,164 +357,10 @@ public sealed class UnitHierarchyController(
         return RedirectToAction(nameof(Index), new { period });
     }
 
-    private sealed record BulkValidation(UnitHierarchyBulkPreview Page, bool Forbidden);
-
-    private async Task<BulkValidation> ValidateBulk(Guid[] participationIds, Guid unitId,
-        string period, DateOnly from)
-    {
-        participationIds ??= [];
-        var errors = new List<string>();
-        UnitHierarchyBulkPreview WithErrors(IEnumerable<string> values) => new()
-        {
-            Period = period, From = from, Errors = values.ToList()
-        };
-        if (!ValidDates(period, from, null) || from < Today)
-            errors.Add("Başlangıç tarihi bugün veya sonrası ve seçili dönem içinde olmalıdır.");
-        if (participationIds.Length is 0 or > 200 ||
-            participationIds.Distinct().Count() != participationIds.Length)
-            errors.Add("1–200 benzersiz öğrenci seçiniz.");
-        if (errors.Count > 0)
-            return new BulkValidation(WithErrors(errors), false);
-        var target = await db.Units.AsNoTracking().SingleOrDefaultAsync(u =>
-            u.Id == unitId && u.Active && u.Faculty == ProgramRoles.ProgramFaculty);
-        if (target == null) return new BulkValidation(WithErrors(["Hedef birim bulunamadı."]), true);
-        if (access.Role == ProgramRoles.Secretary)
-        {
-            if (target.ParentUnitId != null && !target.OutsideFaculty)
-                return new BulkValidation(WithErrors(["Fakülte içi alt birimi yalnız Birim Sorumlusu atayabilir."]), true);
-        }
-        else if (target.ParentUnitId == null ||
-            !await IsCurrentUnitManager(target.ParentUnitId.Value, period))
-            return new BulkValidation(WithErrors(["Hedef alt birim yetki alanı dışında."]), true);
-
-        var selected = await db.Participations.AsNoTracking().Include(p => p.Student)
-            .Where(p => participationIds.Contains(p.Id) &&
-                p.Student.Faculty == ProgramRoles.ProgramFaculty).ToListAsync();
-        if (selected.Count != participationIds.Length)
-            return new BulkValidation(WithErrors(["Seçili öğrenci yetki alanı dışında."]), true);
-        var scopedIds = await access.Scope(db.Participations.AsNoTracking(), from)
-            .Where(p => participationIds.Contains(p.Id)).Select(p => p.Id).ToListAsync();
-        if (scopedIds.Count != selected.Count)
-            return new BulkValidation(WithErrors(["Seçili öğrenci yetki alanı dışında."]), true);
-        var current = await db.StudentUnitAssignments.AsNoTracking()
-            .Include(a => a.Unit).Where(a => participationIds.Contains(a.ParticipationId) &&
-                a.Kind == "Actual" && a.From <= from && (a.Until == null || a.Until >= from))
-            .ToListAsync();
-        var upcoming = await db.StudentUnitAssignments.AsNoTracking().Where(a =>
-            participationIds.Contains(a.ParticipationId) && a.Kind == "Actual" &&
-            a.From >= from).ToListAsync();
-        foreach (var participant in selected)
-        {
-            if (!participant.Student.Active || participant.Start > from ||
-                participant.End != null && participant.End < from)
-                errors.Add($"{participant.Student.StudentNo}: öğrenci veya katılım etkin değil.");
-            if (upcoming.Any(a => a.ParticipationId == participant.Id))
-                errors.Add($"{participant.Student.StudentNo}: aynı veya sonraki tarihte birim ataması var.");
-            var actual = current.SingleOrDefault(a => a.ParticipationId == participant.Id);
-            if ((actual?.UnitId ?? participant.UnitId) == target.Id)
-                errors.Add($"{participant.Student.StudentNo}: hedef birimde zaten çalışıyor.");
-            if (access.Role == ProgramRoles.UnitResponsible)
-            {
-                var currentUnitId = actual?.UnitId ?? participant.UnitId;
-                var sameUpper = currentUnitId.HasValue && await db.Units.AnyAsync(u =>
-                    u.Id == currentUnitId &&
-                    (u.Id == target.ParentUnitId || u.ParentUnitId == target.ParentUnitId));
-                var initialScope = !currentUnitId.HasValue && await db.StudentUnitAssignments.AnyAsync(a =>
-                    a.ParticipationId == participant.Id && a.Kind == "Initial" &&
-                    a.UnitId == target.ParentUnitId && a.From <= from &&
-                    (a.Until == null || a.Until >= from));
-                if (!sameUpper && !initialScope)
-                    return new BulkValidation(WithErrors(["Öğrenci başka fiilî birimden taşınamaz."]), true);
-            }
-        }
-
-        var capacityUnits = new List<ProgramWorkUnit> { target };
-        if (target.ParentUnitId.HasValue)
-        {
-            var parent = await db.Units.AsNoTracking().SingleAsync(u => u.Id == target.ParentUnitId);
-            capacityUnits.Add(parent);
-        }
-        var targetProjected = 0;
-        var periodEnd = new DateOnly(int.Parse(period[5..]), 8, 31);
-        var selectedIds = participationIds.ToHashSet();
-        foreach (var capacityUnit in capacityUnits)
-        {
-            var relevantUnitIds = capacityUnit.Id == target.Id && target.ParentUnitId.HasValue
-                ? new List<Guid> { target.Id }
-                : await db.Units.AsNoTracking()
-                    .Where(u => u.Id == capacityUnit.Id || u.ParentUnitId == capacityUnit.Id)
-                    .Select(u => u.Id).ToListAsync();
-            var assigned = await db.StudentUnitAssignments.AsNoTracking()
-                .Include(a => a.Participation).ThenInclude(p => p.Student)
-                .Where(a => a.Kind == "Actual" && relevantUnitIds.Contains(a.UnitId) &&
-                    a.From <= periodEnd && (a.Until == null || a.Until >= from) &&
-                    a.Participation.Student.Faculty == ProgramRoles.ProgramFaculty &&
-                    a.Participation.Student.Active && a.Participation.Start <= periodEnd &&
-                    (a.Participation.End == null || a.Participation.End >= from))
-                .ToListAsync();
-            var legacy = await db.Participations.AsNoTracking().Include(p => p.Student).Where(p =>
-                p.UnitId != null && relevantUnitIds.Contains(p.UnitId.Value) &&
-                p.Student.Faculty == ProgramRoles.ProgramFaculty &&
-                p.Student.Active && p.Start <= periodEnd && (p.End == null || p.End >= from))
-                .ToListAsync();
-            var legacyIds = legacy.Select(p => p.Id).ToList();
-            var otherActual = await db.StudentUnitAssignments.AsNoTracking().Where(a =>
-                legacyIds.Contains(a.ParticipationId) && a.Kind == "Actual" &&
-                a.From <= periodEnd && (a.Until == null || a.Until >= from)).ToListAsync();
-            var checkpoints = new HashSet<DateOnly> { from };
-            void Boundary(DateOnly candidate)
-            {
-                if (candidate >= from && candidate <= periodEnd) checkpoints.Add(candidate);
-            }
-            foreach (var a in assigned.Concat(otherActual))
-            {
-                Boundary(a.From);
-                if (a.Until.HasValue && a.Until.Value < periodEnd) Boundary(a.Until.Value.AddDays(1));
-            }
-            foreach (var p in legacy.Concat(selected))
-            {
-                Boundary(p.Start);
-                if (p.End.HasValue && p.End.Value < periodEnd) Boundary(p.End.Value.AddDays(1));
-            }
-            foreach (var a in assigned)
-            {
-                Boundary(a.Participation.Start);
-                if (a.Participation.End.HasValue && a.Participation.End.Value < periodEnd)
-                    Boundary(a.Participation.End.Value.AddDays(1));
-            }
-            var maximum = 0;
-            foreach (var checkpoint in checkpoints.Order())
-            {
-                var assignedAt = assigned.Where(a => !selectedIds.Contains(a.ParticipationId) &&
-                    a.From <= checkpoint && (a.Until == null || a.Until >= checkpoint) &&
-                    a.Participation.Start <= checkpoint &&
-                    (a.Participation.End == null || a.Participation.End >= checkpoint))
-                    .Select(a => a.ParticipationId);
-                var legacyAt = legacy.Where(p => !selectedIds.Contains(p.Id) &&
-                    p.Start <= checkpoint && (p.End == null || p.End >= checkpoint) &&
-                    !otherActual.Any(a => a.ParticipationId == p.Id && a.From <= checkpoint &&
-                        (a.Until == null || a.Until >= checkpoint))).Select(p => p.Id);
-                var occupied = assignedAt.Concat(legacyAt).Distinct().Count();
-                var arriving = selected.Count(p => p.End == null || p.End >= checkpoint);
-                var projected = occupied + arriving;
-                maximum = Math.Max(maximum, projected);
-                if (capacityUnit.Capacity.HasValue && projected > capacityUnit.Capacity)
-                {
-                    errors.Add($"{capacityUnit.Name}: {checkpoint:dd.MM.yyyy} tarihinde kapasite {capacityUnit.Capacity}, atama sonrası {projected} öğrenci olur.");
-                    break;
-                }
-            }
-            if (capacityUnit.Id == target.Id) targetProjected = maximum;
-        }
-        return new BulkValidation(new UnitHierarchyBulkPreview
-        {
-            Period = period, From = from, TargetUnit = target,
-            Participants = selected.OrderBy(p => p.Student.Name).ToList(),
-            Errors = errors, Capacity = target.Capacity,
-            ProjectedOccupancy = targetProjected
-        }, false);
-    }
-
+    private Task<ProgramStudentUnitCapacityValidator.ProgramStudentUnitValidation> ValidateBulk(
+        Guid[] participationIds, Guid unitId, string period, DateOnly from) =>
+        new ProgramStudentUnitCapacityValidator(db, access, clock)
+            .ValidateAsync(participationIds, unitId, period, from);
     private async Task<bool> IsCurrentUnitManager(Guid upperUnitId, string period) =>
         await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == upperUnitId &&
             a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&

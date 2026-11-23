@@ -130,11 +130,36 @@ internal static class ProgramMessagesTests
         check(incoming?.Items.Count == 1 && incoming.Items[0].Incoming,
             "Sorumlu personel gelen mesajı yalnız kendi kutusunda görür");
         var messageId = await db.Set<ProgramMessage>().Select(m => m.Id).SingleAsync();
+        var outOfScope = new ProgramMessage
+        {
+            Faculty = ProgramRoles.ProgramFaculty, SenderId = studentAccount2.Id,
+            SenderRole = ProgramRoles.Student, RecipientId = worker1.Id,
+            RecipientRole = ProgramRoles.ResponsibleStaff,
+            ParticipationId = period2.Id, UnitId = upper2.Id,
+            Subject = "Başka birimin mesajı", Body = "Bu birime erişim yok",
+            SentAt = TimeProvider.System.GetUtcNow()
+        };
+        db.Messages.Add(outOfScope);
+        var stored = await db.Messages.SingleAsync(m => m.Id == messageId);
+        stored.Body += " T.C. 10000002001 IBAN TR123456789012345678901234";
+        await db.SaveChangesAsync();
+        incoming = (await workerController.Index() as ViewResult)?.Model as ProgramMessagesPage;
+        check(incoming?.Items.Count == 1 && incoming.Items[0].Message.Id == messageId &&
+            !incoming.Items[0].Message.Body.Contains("10000002001", StringComparison.Ordinal) &&
+            !incoming.Items[0].Message.Body.Contains("TR123456789012345678901234", StringComparison.Ordinal),
+            "MVC kutusu tarihli yetki dışı mesajı gizler ve kimlik/IBAN'ı maskeler");
+        check(await workerController.MarkRead(outOfScope.Id) is NotFoundResult &&
+            await db.Messages.AsNoTracking().AnyAsync(m => m.Id == outOfScope.Id && m.ReadAt == null),
+            "MVC okundu işlemi tarihli yetki dışı mesajı değiştiremez");
         check(await studentController.MarkRead(messageId) is NotFoundResult,
             "Gönderen alıcının okundu bilgisini değiştiremez");
         check(await workerController.MarkRead(messageId) is RedirectToActionResult &&
             await db.Set<ProgramMessage>().AnyAsync(m => m.Id == messageId && m.ReadAt != null),
             "Yalnız alıcı mesajı okundu olarak işaretler");
+        var readAuditCount = await db.Audits.CountAsync(a => a.Action == "Program mesajı okundu");
+        check(await workerController.MarkRead(messageId) is RedirectToActionResult &&
+            await db.Audits.CountAsync(a => a.Action == "Program mesajı okundu") == readAuditCount,
+            "Tekrarlanan MVC okundu isteği ikinci denetim kaydı üretmez");
         var workerDestinations = await ProgramMessageRecipients.ForActorAsync(db, accounts, workerAccess, today);
         check(workerDestinations.Any(d => d.RecipientId == studentAccount1.Id) &&
             workerDestinations.Any(d => d.RecipientId == unit1.Id) &&

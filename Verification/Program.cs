@@ -48,6 +48,15 @@ if(args.Contains("--static-qr-tests")){await StaticQrTests.Run();return;}
 if(args.Contains("--qr-scan-api-tests")){await QrScanApiTests.Run();return;}
 if(args.Contains("--plan-draft-api-tests")){await ProgramPlanDraftApiTests.Run();return;}
 if(args.Contains("--weekly-leave-correction-api-tests")){await ProgramWeeklyLeaveCorrectionApiTests.Run();return;}
+if(args.Contains("--tasks-api-tests")){await ProgramTasksApiTests.Run();return;}
+if(args.Contains("--accounting-lock-api-tests")){await ProgramAccountingLockApiTests.Run();return;}
+if(args.Contains("--unit-create-api-tests")){await ProgramUnitCreateApiTests.Run();return;}
+if(args.Contains("--unit-staff-assignment-api-tests")){await ProgramUnitStaffAssignmentApiTests.Run();return;}
+if(args.Contains("--student-unit-assignment-api-tests")){await ProgramStudentUnitAssignmentApiTests.Run();return;}
+if(args.Contains("--students-api-tests")){await ProgramStudentsApiTests.Run();return;}
+if(args.Contains("--summary-export-tests")){await ProgramSummaryExportTests.Run();return;}
+if(args.Contains("--qr-display-api-tests")){await ProgramQrDisplayApiTests.Run();return;}
+if(args.Contains("--session-api-tests")){await ProgramSessionApiTests.Run();return;}
 if(args.Contains("--apply-account-conventions")){await AccountConventionUpgrade.Run();return;}
 
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");

@@ -59,6 +59,51 @@ public sealed class ProgramReadApiController(ProgramDbContext db, ProgramAccess 
     [HttpGet("identity")]
     public IActionResult Identity() => Ok(new ProgramApiIdentity(access.ActorId, access.Role, access.ProgramStudentId, access.Faculty));
 
+    [HttpGet("oturum/ben")]
+    public async Task<IActionResult> Me()
+    {
+        var today = ProgramRules.Today(DateTimeOffset.UtcNow);
+        Guid[] unitIds;
+        bool active;
+        if (access.Role == ProgramRoles.Student)
+        {
+            if (access.ProgramStudentId is not Guid studentId) return Unauthorized();
+            var periods = await db.Participations.AsNoTracking()
+                .Where(p => p.StudentId == studentId && p.Student.Faculty == ProgramFaculty &&
+                    p.Start <= today && (p.End == null || p.End >= today))
+                .Select(p => new { p.Id, p.UnitId, p.Student.Active }).ToListAsync();
+            active = periods.Any(p => p.Active);
+            var periodIds = periods.Select(p => p.Id).ToArray();
+            unitIds = await db.StudentUnitAssignments.AsNoTracking()
+                .Where(a => periodIds.Contains(a.ParticipationId) && a.Kind == "Actual" &&
+                    a.From <= today && (a.Until == null || a.Until >= today))
+                .Select(a => a.UnitId).Distinct().ToArrayAsync();
+            if (unitIds.Length == 0)
+                unitIds = periods.Where(p => p.UnitId.HasValue)
+                    .Select(p => p.UnitId!.Value).Distinct().ToArray();
+        }
+        else
+        {
+            active = true; // ProgramAccess.Load already verified the active staff account.
+            unitIds = access.Role == ProgramRoles.Secretary
+                ? await db.Units.AsNoTracking().Where(u => u.Faculty == ProgramFaculty && u.Active)
+                    .Select(u => u.Id).ToArrayAsync()
+                : await db.UnitStaffAssignments.AsNoTracking()
+                    .Where(a => a.StaffId == access.ActorId && a.Role == access.Role &&
+                        a.From <= today && (a.Until == null || a.Until >= today))
+                    .Select(a => a.UnitId).Distinct().ToArrayAsync();
+        }
+        return Ok(new ProgramApiSessionIdentity(access.ActorId, [access.Role],
+            unitIds.Order().ToArray(), active));
+    }
+
+    [HttpPost("oturum/kapat"), ValidateAntiForgeryToken]
+    public IActionResult CloseSession()
+    {
+        HttpContext.Session.Clear();
+        return NoContent();
+    }
+
     [HttpGet("students")]
     public async Task<IActionResult> Students([FromQuery] int skip = 0, [FromQuery] int take = 50)
     {
@@ -235,6 +280,8 @@ public sealed class ProgramReadApiController(ProgramDbContext db, ProgramAccess 
 }
 
 public sealed record ProgramApiIdentity(Guid ActorId, string Role, Guid? StudentId, string Faculty);
+public sealed record ProgramApiSessionIdentity(Guid KullaniciKimligi,
+    IReadOnlyList<string> Roller, IReadOnlyList<Guid> BirimKimlikleri, bool EtkinMi);
 public sealed record ProgramApiStudent(Guid Id, string StudentNo, string Name, string Department, bool Active);
 public sealed record ProgramApiPlanHeader(Guid Id, Guid ParticipationId, string State, DateTime ChangedAt);
 public sealed record ProgramApiPlanDay(Guid PlanId, DateOnly Date, string Slot, decimal Hours,

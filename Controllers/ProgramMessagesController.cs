@@ -12,6 +12,7 @@ public sealed class ProgramMessagesController(
     ProgramDbContext db, ApplicationDbContext accounts, ProgramAccess access, TimeProvider clock) : Controller
 {
     private DateOnly Today => ProgramRules.Today(clock.GetUtcNow());
+    private ProgramMessageVisibility Visibility => new(db, accounts, access, clock);
     private bool AllowedRole => access.Role is ProgramRoles.Student or ProgramRoles.Secretary or
         ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff;
 
@@ -31,14 +32,57 @@ public sealed class ProgramMessagesController(
     {
         var destinations = await ProgramMessageRecipients.ForActorAsync(db, accounts, access, Today,
             HttpContext.RequestAborted);
-        var inbox = db.Set<ProgramMessage>().AsNoTracking()
-            .Where(m => m.Faculty == ProgramRoles.ProgramFaculty &&
-                (m.SenderId == access.ActorId || m.RecipientId == access.ActorId));
-        // SQL Server orders by datetimeoffset; the SQLite verification provider
-        // cannot translate that ordering and sorts its isolated fixture in memory.
-        var messages = db.Database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true
-            ? (await inbox.ToListAsync(HttpContext.RequestAborted)).OrderByDescending(m => m.SentAt).Take(100).ToList()
-            : await inbox.OrderByDescending(m => m.SentAt).Take(100).ToListAsync(HttpContext.RequestAborted);
+        var inbox = db.Messages.AsNoTracking().Where(m =>
+            m.Faculty == ProgramRoles.ProgramFaculty &&
+            (m.SenderId == access.ActorId && m.SenderRole == access.Role ||
+             m.RecipientId == access.ActorId && m.RecipientRole == access.Role));
+        const int maxVisible = 100;
+        const int batchSize = 200;
+        var messages = new List<ProgramMessage>(maxVisible);
+        var scopeCache = new Dictionary<(Guid SenderId, string SenderRole,
+            Guid? ParticipationId, Guid? UnitId, DateOnly Date), bool>();
+        async Task CollectAsync(IEnumerable<ProgramMessage> batch)
+        {
+            foreach (var message in batch)
+            {
+                if (message.RecipientId == access.ActorId && message.RecipientRole == access.Role)
+                {
+                    var key = (message.SenderId, message.SenderRole, message.ParticipationId,
+                        message.UnitId, ProgramRules.Today(message.SentAt));
+                    if (!scopeCache.TryGetValue(key, out var allowed))
+                    {
+                        allowed = await Visibility.CanSeeIncomingAsync(message,
+                            HttpContext.RequestAborted);
+                        scopeCache[key] = allowed;
+                    }
+                    if (!allowed) continue;
+                }
+                // These are detached EF objects; rendering redacted copies does
+                // not modify the stored message or the sender's audit trail.
+                message.Subject = ProgramMessageVisibility.Redact(message.Subject);
+                message.Body = ProgramMessageVisibility.Redact(message.Body);
+                messages.Add(message);
+                if (messages.Count == maxVisible) break;
+            }
+        }
+        if (db.Database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
+        {
+            var all = await inbox.ToListAsync(HttpContext.RequestAborted);
+            await CollectAsync(all.OrderByDescending(m => m.SentAt)
+                .ThenByDescending(m => m.Id));
+        }
+        else
+        {
+            for (var offset = 0; messages.Count < maxVisible; offset += batchSize)
+            {
+                var batch = await inbox.OrderByDescending(m => m.SentAt)
+                    .ThenByDescending(m => m.Id).Skip(offset).Take(batchSize)
+                    .ToArrayAsync(HttpContext.RequestAborted);
+                if (batch.Length == 0) break;
+                await CollectAsync(batch);
+                if (batch.Length < batchSize) break;
+            }
+        }
         var accountIds = messages.SelectMany(m => new[] { m.SenderId, m.RecipientId }).Distinct().ToArray();
         var staffNames = await accounts.Staff.AsNoTracking().Where(s => accountIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.FullName, HttpContext.RequestAborted);
@@ -98,15 +142,30 @@ public sealed class ProgramMessagesController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkRead(Guid id)
     {
-        var message = await db.Set<ProgramMessage>().SingleOrDefaultAsync(m =>
-            m.Id == id && m.Faculty == ProgramRoles.ProgramFaculty && m.RecipientId == access.ActorId,
+        if (!await Visibility.CanMarkReadAsync(HttpContext.RequestAborted))
+            return StatusCode(StatusCodes.Status403Forbidden);
+        var message = await db.Messages.AsNoTracking().SingleOrDefaultAsync(m =>
+            m.Id == id && m.Faculty == ProgramRoles.ProgramFaculty &&
+            m.RecipientId == access.ActorId && m.RecipientRole == access.Role,
             HttpContext.RequestAborted);
-        if (message is null) return NotFound();
+        if (message is null || !await Visibility.CanSeeIncomingAsync(message,
+                HttpContext.RequestAborted)) return NotFound();
         if (message.ReadAt is null)
         {
-            message.ReadAt = clock.GetUtcNow();
-            Audit("Program mesajı okundu", message.Id, new { message.SenderId, message.ParticipationId });
-            await db.SaveChangesAsync(HttpContext.RequestAborted);
+            await using var transaction = await db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+            var readAt = clock.GetUtcNow();
+            var changed = await db.Messages.Where(m => m.Id == id && m.Faculty ==
+                    ProgramRoles.ProgramFaculty && m.RecipientId == access.ActorId &&
+                    m.RecipientRole == access.Role && m.ReadAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.ReadAt,
+                    readAt), HttpContext.RequestAborted);
+            if (changed == 1)
+            {
+                Audit("Program mesajı okundu", message.Id,
+                    new { message.SenderId, message.ParticipationId });
+                await db.SaveChangesAsync(HttpContext.RequestAborted);
+            }
+            await transaction.CommitAsync(HttpContext.RequestAborted);
         }
         return RedirectToAction(nameof(Index));
     }

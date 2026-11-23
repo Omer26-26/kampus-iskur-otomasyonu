@@ -26,18 +26,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
     private IQueryable<Participation> Scoped => access.Scope(db.Participations.Include(p => p.Student));
     private const string ProgramFaculty = "Teknoloji Fakültesi";
-    private bool CanOperateQr => access.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
-    private async Task<bool> CanUseQrUnit(Guid unitId)
-    {
-        if (!CanOperateQr) return false;
-        var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == unitId && u.Active && u.Faculty == ProgramFaculty);
-        if (unit == null || unit.OutsideFaculty || unit.AttendanceMethod != "QR") return false;
-        if(access.Role=="SECRETARY")return true;
-        var today=ProgramRules.Today(clock.GetUtcNow());
-        return await Scoped.AnyAsync(p=>p.Student.Active&&p.Start<=today&&(p.End==null||p.End>=today)&&
-            (db.StudentUnitAssignments.Any(a=>a.ParticipationId==p.Id&&a.Kind=="Actual"&&a.UnitId==unitId&&a.From<=today&&(a.Until==null||a.Until>=today))
-             || p.UnitId==unitId&&!db.StudentUnitAssignments.Any(a=>a.ParticipationId==p.Id&&a.Kind=="Actual"&&a.From<=today&&(a.Until==null||a.Until>=today))));
-    }
+    private Task<bool> CanUseQrUnit(Guid unitId) =>
+        new ProgramQrDisplayService(db, access, clock)
+            .CanUseQrUnitAsync(unitId, HttpContext.RequestAborted);
     private void Audit(string action, object record, string detail = "", string? faculty = null) => db.Audits.Add(new() { At = clock.GetUtcNow().UtcDateTime, Actor = access.ActorId.ToString(), Faculty = faculty ?? (access.Role == "SUPER" ? null : access.Faculty), RequestId = HttpContext.TraceIdentifier, Action = action, Record = record.ToString() ?? "", Detail = detail });
     private void RecordPlanRevision(MonthlyPlan plan, string action, string reason = "")
     {
@@ -827,15 +818,20 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Token(Guid id)
     {
         Response.Headers.CacheControl = "no-store, private";
-        var w = await db.Windows.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id && w.Faculty == ProgramFaculty);
-        if (w?.UnitId == null || !await CanUseQrUnit(w.UnitId.Value)) return StatusCode(403); var now = clock.GetUtcNow();
-        if (now < w.Start || now >= w.End) return BadRequest("QR zaman aralığı kapalı.");
-        var token = ProgramRules.Token(w,now);
-        var url = Url.Action(nameof(Index),"Program",new { token, view = "attendance" },Request.Scheme)!;
-        using var generator = new QRCoder.QRCodeGenerator();
-        using var data = generator.CreateQrCode(url,QRCoder.QRCodeGenerator.ECCLevel.Q);
-        using var qr = new QRCoder.SvgQRCode(data);
-        return Json(new { token, url, svg = qr.GetGraphic(6), expires = Math.Min(w.End.ToUnixTimeSeconds(), (now.ToUnixTimeSeconds()/ProgramRules.QrTokenLifetimeSeconds+1)*ProgramRules.QrTokenLifetimeSeconds) });
+        try
+        {
+            var code = await new ProgramQrDisplayService(db, access, clock)
+                .GetCurrentAsync(id, HttpContext.RequestAborted);
+            var url = Url.Action(nameof(Index), "Program",
+                new { token = code.Token, view = "attendance" }, Request.Scheme)!;
+            return Json(ProgramQrDisplayService.BuildResponse(code, url));
+        }
+        catch (ProgramQrDisplayFailure error)
+        {
+            return error.StatusCode == 403
+                ? StatusCode(403)
+                : BadRequest(error.Message);
+        }
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Scan(string token, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? latitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? longitude = null, [ModelBinder(BinderType=typeof(InvariantDoubleBinder))] double? accuracy = null, long? capturedAt = null)
@@ -929,28 +925,40 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Task(Guid id, string description, DateOnly due)
     {
-        if (!ProgramWorkspace.CanAssignTask(access.Role)) return StatusCode(403);
-        if (!Text(description) || due < ProgramRules.Today(clock.GetUtcNow())) return BadRequest();
-        var participation = await Scoped.SingleOrDefaultAsync(p => p.Id == id);
-        if (participation == null || !participation.Student.Active || due < participation.Start
-            || participation.End is DateOnly end && due > end
-            || participation.PlannedEnd is DateOnly plannedEnd && due > plannedEnd
-            || !await access.Scope(db.Participations, due).AnyAsync(p => p.Id == id))
-            return StatusCode(403);
-        var task = new ProgramTask { ParticipationId = id, Description = description, Due = due, AssignedBy = access.ActorId };
-        db.Tasks.Add(task); Audit("Görev atama",task.Id); await db.SaveChangesAsync(); return Done("Görev atandı.");
+        try
+        {
+            await new ProgramTaskService(db, access, clock).CreateAsync(id,
+                description, due, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            return Done("Görev atandı.");
+        }
+        catch (ProgramTaskFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Evaluate(Guid id, string note, bool completed)
     {
-        if (access.Role is not ("UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF") || !Text(note)) return StatusCode(403);
-        var task = await db.Tasks.SingleOrDefaultAsync(t => t.Id == id && Scoped.Select(p => p.Id).Contains(t.ParticipationId));
-        if (task == null) return StatusCode(403);
-        if (!await access.Scope(db.Participations, task.Due).AnyAsync(p => p.Id == task.ParticipationId && p.Student.Active
-            && task.Due >= p.Start && (p.End == null || task.Due <= p.End))) return StatusCode(403);
-        db.Evaluations.Add(new() { TaskId = id, By = access.ActorId, Note = note, Completed = completed });
-        task.Completed = completed; task.CompletedAt = completed ? clock.GetUtcNow().UtcDateTime : null;
-        Audit("Görev değerlendirmesi",id); await db.SaveChangesAsync(); return Done("Yeni değerlendirme eklendi; önceki değerlendirmeler korundu.");
+        try
+        {
+            await new ProgramTaskService(db, access, clock).EvaluateAsync(id,
+                note, completed, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            return Done("Yeni değerlendirme eklendi; önceki değerlendirmeler korundu.");
+        }
+        catch (ProgramTaskFailure error)
+        {
+            return error.StatusCode switch
+            {
+                403 => StatusCode(403),
+                409 => Conflict(error.Message),
+                _ => BadRequest(error.Message)
+            };
+        }
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Notify(Guid id, DateOnly date, string message)

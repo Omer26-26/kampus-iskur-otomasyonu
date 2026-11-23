@@ -276,7 +276,7 @@ internal static class ProgramContractReadTests
         check(await secretaryApi.Payroll(2026, 10) is NotFoundResult &&
               await secretaryApi.Payroll(2026, 10, "csv") is NotFoundResult &&
               await secretaryApi.Payroll(2026, 11, "pdf") is ObjectResult { StatusCode: 415 } &&
-              await secretaryApi.Summary(2026, 11, "csv") is ObjectResult { StatusCode: 415 } &&
+              await secretaryApi.Summary(2026, 11, "pdf") is ObjectResult { StatusCode: 415 } &&
               await secretaryApi.Summary(2026, 13) is BadRequestObjectResult,
             "Kilitlenmemiş ay, desteklenmeyen biçim ve hatalı dönem sınırlandırılır");
     }

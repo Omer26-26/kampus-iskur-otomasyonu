@@ -239,6 +239,56 @@ public sealed class ProgramContractReadController(
         [FromQuery] Guid? ogrenciKimligi = null, [FromQuery] int sayfa = 1,
         [FromQuery] int sayfaBoyutu = 100)
     {
+        if (string.Equals(bicim, "csv", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(bicim, "xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!CanReadReports) return StatusCode(StatusCodes.Status403Forbidden);
+            if (yil is < 2000 or > 2100 || ay is < 1 or > 12)
+                return BadRequest("Yıl veya ay geçersiz.");
+            var hasExplicitFilter = Request.Query.Keys.Any(key =>
+                key.Equals("bolumKimligi", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("birimKimligi", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("ogrenciKimligi", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("sayfa", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("sayfaBoyutu", StringComparison.OrdinalIgnoreCase));
+            if (hasExplicitFilter || bolumKimligi.HasValue || birimKimligi.HasValue ||
+                ogrenciKimligi.HasValue || sayfa != 1 || sayfaBoyutu != 100)
+                return BadRequest(
+                    "Dosya çıktısı tam kilitli ayı içerir. Filtre veya sayfalama olmadan isteyin.");
+            var query = db.MonthlyCloses.AsNoTracking().Where(c =>
+                c.Faculty == Faculty && c.State == "Locked" &&
+                c.Year == yil && c.Month == ay);
+            if (surumKimligi.HasValue)
+                query = query.Where(c => c.Id == surumKimligi.Value);
+            var exportClose = await query.OrderByDescending(c => c.Version)
+                .Include(c => c.Rows).ThenInclude(r => r.Days)
+                .FirstOrDefaultAsync(HttpContext.RequestAborted);
+            if (exportClose is null) return NotFound();
+            var isExcel = string.Equals(bicim, "xlsx", StringComparison.OrdinalIgnoreCase);
+            var content = isExcel
+                ? ProgramAccountingSummaryExport.BuildXlsx(exportClose)
+                : ProgramAccountingSummaryExport.BuildCsv(exportClose);
+            db.Audits.Add(new ProgramAudit
+            {
+                At = clock.GetUtcNow().UtcDateTime,
+                Actor = access.ActorId.ToString(), Faculty = Faculty,
+                RequestId = HttpContext.TraceIdentifier,
+                Action = isExcel ? "API icmal Excel indirme" : "API icmal CSV indirme",
+                Record = exportClose.Id.ToString(),
+                Detail = JsonSerializer.Serialize(new
+                {
+                    exportClose.Year, exportClose.Month, exportClose.Version,
+                    Bicim = isExcel ? "xlsx" : "csv",
+                    RowCount = exportClose.Rows.Count, Scope = "Tam kilitli ay"
+                })
+            });
+            await db.SaveChangesAsync(HttpContext.RequestAborted);
+            return File(content,
+                isExcel
+                    ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    : "text/csv; charset=utf-8",
+                $"iskur-icmal-{exportClose.Year}-{exportClose.Month:00}-v{exportClose.Version}.{(isExcel ? "xlsx" : "csv")}");
+        }
         var selected = await SelectReport(yil, ay, bicim, surumKimligi, bolumKimligi,
             birimKimligi, ogrenciKimligi, sayfa, sayfaBoyutu);
         if (selected.Error is not null) return selected.Error;
