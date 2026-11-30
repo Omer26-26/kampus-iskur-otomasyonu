@@ -27,7 +27,8 @@ public class ProgramAccess(ApplicationDbContext accounts, ProgramDbContext? prog
                 session.Clear();
                 return false;
             }
-            if (staff == null || staff.Role is not (ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff)) return false;
+            if (staff == null || staff.Role is not (ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff) ||
+                AccountConventions.NormalizeNumberedTechnicalAdminUsername(staff.Username) != null && staff.Role != ProgramRoles.TechnicalAdmin) return false;
             if (staff.Role != ProgramRoles.TechnicalAdmin && staff.Faculty != ProgramRoles.ProgramFaculty) return false;
             Role = staff.Role; Title = staff.Title; ActorId = id; Faculty = staff.Faculty; Department = staff.Department;
             return true;

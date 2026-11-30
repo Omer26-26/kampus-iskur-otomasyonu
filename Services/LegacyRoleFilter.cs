@@ -13,6 +13,8 @@ public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts
             if(!Guid.TryParse(session.GetString("StaffId"),out var id)){context.Result=new StatusCodeResult(401);return;}
             var staff=await accounts.Staff.FindAsync(id);
             if(staff==null||!staff.IsActive||HostedDemoAccountCatalog.IsHostedStaff(id)||
+                (IskurOtomasyonu.Models.AccountConventions.NormalizeNumberedTechnicalAdminUsername(staff.Username)!=null &&
+                 staff.Role!=IskurOtomasyonu.Models.ProgramRoles.TechnicalAdmin)||
                 (staff.Role != IskurOtomasyonu.Models.ProgramRoles.TechnicalAdmin &&
                  (!IskurOtomasyonu.Models.ProgramRoles.IsProgramStaff(staff.Role) ||
                   staff.Faculty != IskurOtomasyonu.Models.ProgramRoles.ProgramFaculty))){session.Clear();context.Result=new StatusCodeResult(401);return;}

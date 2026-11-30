@@ -55,7 +55,24 @@ internal static class UnitHierarchyTests
         var oldHead = Staff("oldhead", "HEAD");
         var oldDean = Staff("olddean", "FACULTY");
         var foreignSecretary = Staff("foreign", ProgramRoles.Secretary, "Edebiyat Fakültesi");
-        accounts.Staff.AddRange(secretary, managerA, managerB, workerA, workerB, oldHead, oldDean, foreignSecretary);
+        var numberedAdmin = Staff("numberedadmin", ProgramRoles.TechnicalAdmin);
+        numberedAdmin.Username = "233301066";
+        var numberedAdminPassword = AccountConventions.NewTechnicalAdminPassword();
+        numberedAdmin.PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(
+            numberedAdminPassword, new byte[16], 100_000, HashAlgorithmName.SHA256, 32));
+        var numberedWorker = Staff("numberedworker", ProgramRoles.ResponsibleStaff);
+        numberedWorker.Username = "233301067";
+        numberedWorker.PasswordHash = numberedAdmin.PasswordHash;
+        var sameNumberStudent = new SqlStudentEntity
+        {
+            StudentNo = "233301066", StudentEmail = "233301066@ogr.selcuk.edu.tr",
+            Password = "123456", FirstName = "Sentetik", LastName = "Öğrenci",
+            TcNo = "10000000146", Faculty = ProgramRoles.ProgramFaculty,
+            Department = "Bilgisayar Mühendisliği", Phone = "05000000000"
+        };
+        accounts.Staff.AddRange(secretary, managerA, managerB, workerA, workerB, oldHead, oldDean, foreignSecretary,
+            numberedAdmin, numberedWorker);
+        accounts.Students.Add(sameNumberStudent);
         await accounts.SaveChangesAsync();
 
         var upperA = new ProgramWorkUnit { Name = "Teknoloji Birimi A", Code = "A", Faculty = ProgramRoles.ProgramFaculty, Capacity = 2 };
@@ -128,6 +145,18 @@ internal static class UnitHierarchyTests
             await staffService.AuthenticateAsync(oldHead.Username, "abcdef") == null &&
             await staffService.AuthenticateAsync(foreignSecretary.Username, "abcdef") == null,
             "Yerel giriş yalnız güncel ve Teknoloji Fakültesi personel rolünü kabul eder");
+        Check((await staffService.AuthenticateAsync("233301066", numberedAdminPassword))?.Id == numberedAdmin.Id &&
+            await staffService.AuthenticateAsync("233301066", "123456") == null &&
+            await staffService.AuthenticateAsync("233301066", "abcdef") == null &&
+            await staffService.AuthenticateAsync("233301067", numberedAdminPassword) == null,
+            "Numaralı teknik yönetici yalnız kendi güçlü parolasıyla personel girişine erişir");
+        Check((await accounts.Students.SingleAsync(s => s.StudentNo == "233301066")).Id == sameNumberStudent.Id &&
+            (await accounts.Staff.SingleAsync(s => s.Username == "233301066")).Id == numberedAdmin.Id,
+            "Aynı numaralı öğrenci ve teknik yönetici ayrı kimlik kayıtlarında kalır");
+        var numberedAccess = await Access(numberedAdmin.Id);
+        Check(numberedAccess.Role == ProgramRoles.TechnicalAdmin && numberedAccess.Manager &&
+            !await new ProgramAccess(accounts, db, clock).Load(Session(numberedWorker.Id)),
+            "Numaralı personel hesabı yalnız teknik yönetici rolündeyse yönetim kapsamı açar");
         var accountingHttp = new DefaultHttpContext { Session = Session(secretary.Id) };
         accountingHttp.Request.Method = HttpMethods.Get;
         var accountingRoute = new RouteData();

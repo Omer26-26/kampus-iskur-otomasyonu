@@ -17,7 +17,8 @@ internal static class RealSuperBootstrap
         var connectionFile = Required(args, "--connection-file");
         var expectedServer = Required(args, "--expect-server");
         var expectedDatabase = Required(args, "--expect-database");
-        var emailInput = Required(args, "--email");
+        var emailInput = Optional(args, "--email");
+        var numberInput = Optional(args, "--username");
         var fullName = Required(args, "--name").Trim();
         var confirmation = Required(args, "--confirm");
         var personnelInput = Optional(args, "--personnel-number");
@@ -29,10 +30,16 @@ internal static class RealSuperBootstrap
             throw new InvalidOperationException("Bağlantı dosyasının tam yerel yolu gerekli.");
         if (fullName.Length is < 3 or > 200 || personnelNumber?.Length > 30)
             throw new InvalidOperationException("Ad soyad veya sicil numarası geçersiz.");
-        var username = AccountConventions.NormalizeStaffUsername(emailInput);
-        if (username == null || !emailInput.Contains('@') ||
-            !string.Equals(username, emailInput.Trim(), StringComparison.Ordinal))
-            throw new InvalidOperationException("Tam ve küçük harfli kurumsal @selcuk.edu.tr e-postası gerekli.");
+        if ((emailInput is null) == (numberInput is null))
+            throw new InvalidOperationException("Yalnız bir yönetici girişi belirtin: --email veya --username.");
+        var username = numberInput is not null
+            ? AccountConventions.NormalizeNumberedTechnicalAdminUsername(numberInput)
+            : AccountConventions.NormalizeStaffUsername(emailInput);
+        if (username == null ||
+            numberInput is not null && username != numberInput.Trim() ||
+            emailInput is not null && (!emailInput.Contains('@') ||
+                !string.Equals(username, emailInput.Trim(), StringComparison.Ordinal)))
+            throw new InvalidOperationException("Geçerli öğrenci numarası veya küçük harfli kurumsal @selcuk.edu.tr e-postası gerekli.");
 
         var connectionString = (await File.ReadAllTextAsync(connectionFile)).Trim();
         var target = new SqlConnectionStringBuilder(connectionString);
@@ -44,8 +51,7 @@ internal static class RealSuperBootstrap
 
         var hostedIds = HostedDemoAccountCatalog.Accounts
             .Where(a => a.Role != ProgramRoles.Student).Select(a => a.Id).ToArray();
-        var password = new string(Enumerable.Range(0, 6)
-            .Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(26))).ToArray());
+        var password = AccountConventions.NewTechnicalAdminPassword();
         var salt = RandomNumberGenerator.GetBytes(16);
         var staff = new SqlStaffEntity
         {
@@ -70,7 +76,7 @@ internal static class RealSuperBootstrap
         if (await accounts.Staff.AsNoTracking().AnyAsync(row =>
                 row.Username == username ||
                 personnelNumber != null && row.PersonnelNumber == personnelNumber))
-            throw new InvalidOperationException("E-posta veya sicil numarası zaten kayıtlı.");
+            throw new InvalidOperationException("Giriş adı veya sicil numarası zaten kayıtlı.");
 
         accounts.Staff.Add(staff);
         await accounts.SaveChangesAsync();
@@ -84,7 +90,7 @@ internal static class RealSuperBootstrap
             Faculty = ProgramRoles.ProgramFaculty,
             RequestId = "bootstrap-" + Guid.NewGuid().ToString("N"),
             Action = "İlk gerçek teknik yönetici oluşturuldu",
-            Record = staff.Id.ToString(), Detail = $"Kurumsal e-posta: {username}"
+            Record = staff.Id.ToString(), Detail = $"Giriş adı: {username}"
         });
         await audit.SaveChangesAsync();
         await transaction.CommitAsync();

@@ -29,6 +29,14 @@ static class AccountConventionTests
         foreach(var invalid in new[]{"12345","1234567","abcdef","12345a"})check(!AccountConventions.ValidStudentPassword(invalid),"Öğrenci parola biçimi reddi: "+invalid);
         check(AccountConventions.ValidStaffPassword("abcdef"),"Personel parolası altı küçük harftir");
         foreach(var invalid in new[]{"abcde","abcdefg","123456","Abcdef","abcdeğ"})check(!AccountConventions.ValidStaffPassword(invalid),"Personel parola biçimi reddi: "+invalid);
+        var adminPassword = AccountConventions.NewTechnicalAdminPassword();
+        check(AccountConventions.ValidTechnicalAdminPassword(adminPassword) && adminPassword.Length == 24 &&
+            !AccountConventions.ValidTechnicalAdminPassword("abcdef") && !AccountConventions.ValidTechnicalAdminPassword("123456"),
+            "Teknik yönetici için güçlü ilk parola üretilir; eski ve öğrenci parolası geçmez");
+        check(AccountConventions.NormalizeNumberedTechnicalAdminUsername(" 233301066 ") == "233301066" &&
+            AccountConventions.NormalizeNumberedTechnicalAdminUsername("23330106") == null &&
+            AccountConventions.NormalizeStaffUsername("233301066") == null,
+            "Numaralı teknik yönetici girişi genel personel e-posta kuralını genişletmez");
         check(AccountConventions.NormalizeStaffUsername("ahmet_yilmaz")=="ahmet_yilmaz@selcuk.edu.tr","Personel alan adı otomatik tamamlanır");
         check(AccountConventions.NormalizeStaffUsername("  ÇAĞRI_ŞAHİN@SELCUK.EDU.TR  ")=="cagri_sahin@selcuk.edu.tr","Türkçe personel adı normalize edilir");
         foreach(var invalid in new[]{"dekanlik","ahmet.yilmaz","ahmet_yilmaz@example.invalid","ahmet_yilmaz@selcuk.edu.tr@selcuk.edu.tr"})check(AccountConventions.NormalizeStaffUsername(invalid)==null,"Personel kullanıcı adı reddi: "+invalid);

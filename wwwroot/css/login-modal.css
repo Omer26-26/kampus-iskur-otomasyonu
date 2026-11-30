@@ -372,6 +372,14 @@
     font-size: 0.86rem;
 }
 
+.su-form-help {
+    display: block;
+    margin-top: 0.35rem;
+    color: #64748b;
+    font-size: 0.74rem;
+    line-height: 1.45;
+}
+
 /* Sağ Domain Eki (Fotoğraflardaki Açık Mavi / Açık Turkuaz Kutu) */
 .su-domain-badge {
     display: flex;

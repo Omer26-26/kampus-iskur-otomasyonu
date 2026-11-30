@@ -11,13 +11,20 @@ public class StaffService(ApplicationDbContext database, ILogger<StaffService> l
     public async Task<SqlStaffEntity?> AuthenticateAsync(string? username, string? password)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) return null;
-        var normalized = AccountConventions.NormalizeStaffUsername(username);
-        if(normalized==null||!AccountConventions.ValidStaffPassword(password))return null;
+        var numberedAdmin = AccountConventions.NormalizeNumberedTechnicalAdminUsername(username);
+        var normalized = numberedAdmin ?? AccountConventions.NormalizeStaffUsername(username);
+        if(normalized==null)return null;
         var staff = await database.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Username == normalized && s.IsActive);
         if (staff == null) return null;
         if (HostedDemoAccountCatalog.IsHostedStaff(staff.Id)) return null;
+        if (numberedAdmin != null && staff.Role != ProgramRoles.TechnicalAdmin) return null;
         if (staff.Role != ProgramRoles.TechnicalAdmin &&
             (!ProgramRoles.IsProgramStaff(staff.Role) || staff.Faculty != ProgramRoles.ProgramFaculty)) return null;
+        var validPassword = numberedAdmin != null
+            ? AccountConventions.ValidTechnicalAdminPassword(password)
+            : AccountConventions.ValidStaffPassword(password) ||
+                staff.Role == ProgramRoles.TechnicalAdmin && AccountConventions.ValidTechnicalAdminPassword(password);
+        if (!validPassword) return null;
         try
         {
             var salt = Convert.FromBase64String(staff.PasswordSalt);

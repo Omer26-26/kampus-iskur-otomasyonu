@@ -21,12 +21,12 @@ dotnet run --project Verification/Verification.csproj -- --bootstrap-real-super 
   --connection-file 'C:\Secure\iskur-sql-connection.txt' `
   --expect-server 'SQL-SERVER' `
   --expect-database 'IskurOtomasyonuDb' `
-  --email 'ad.soyad@selcuk.edu.tr' `
+  --username '230101001' `
   --name 'Ad Soyad' `
   --confirm CREATE-REAL-SUPER
 ```
 
-`--expect-server` ve `--expect-database` değerleri bağlantı dosyasındaki hedefle birebir eşleşmelidir. Araç gerçek bir teknik yönetici zaten varsa reddeder; sabit demo yönetici hesabını gerçek hesap saymaz. Parola altı küçük harften rastgele üretilir, PBKDF2 ile saklanır ve başarılı commit sonrasında yalnız bir kez konsolda gösterilir. Hesap ve işlem izi aynı SQL transaction içinde kaydedilir. İlk giriş bilgilerini güvenli iletin, gerçek teknik yöneticiyle giriş yapın ve fakülte sekreterini **Birim ve sorumlu yönetimi** ekranından oluşturun. Barındırılan demo personel kimlikleri giriş ve oturum kontrolünde reddedilir.
+`--expect-server` ve `--expect-database` değerleri bağlantı dosyasındaki hedefle birebir eşleşmelidir. `--username` yalnız ilk teknik yönetici için dokuz haneli numara kabul eder; mevcut öğrenci hesabını değiştirmeden ayrı bir personel kaydı oluşturur. Kurumsal e-postası bulunan yönetici için bunun yerine `--email` kullanılabilir. Araç gerçek bir teknik yönetici zaten varsa reddeder; sabit demo yönetici hesabını gerçek hesap saymaz. Teknik yönetici parolası 24 karakterlik rastgele harf ve rakamlardan üretilir, PBKDF2 ile saklanır ve başarılı commit sonrasında yalnız bir kez konsolda gösterilir. Hesap ve işlem izi aynı SQL transaction içinde kaydedilir. İlk giriş bilgilerini güvenli iletin, gerçek teknik yöneticiyle giriş yapın ve gerekiyorsa fakülte sekreterini **Birim ve sorumlu yönetimi** ekranından oluşturun. Barındırılan demo personel kimlikleri giriş ve oturum kontrolünde reddedilir.
 
 Canlı geçiş bir bakım aralığında birlikte yapılmalıdır: uygulama trafiğini durdurun, yeni sürümü ve `App_Data/apply-program-migrations-20261130.once` işaretini yerleştirin, ilk başlatmada Program ve Legacy migration geçmişlerinin tamamlandığını doğrulayın, sonra yukarıdaki konsol komutuyla gerçek teknik yöneticiyi oluşturun. Yeni kod sabit demo yönetici ve öğrenci kimliklerini ilk açılıştan itibaren reddeder; bu nedenle gerçek yönetici hesabı oluşturulmadan uygulamayı kullanıcılara açmayın. Gerçek yönetici giriş yapıp gerçek sekreter hesabını oluşturduktan ve girişini doğruladıktan sonra **Test hesaplarını kaldır** ekranında bağlı kayıtları inceleyip uygun test girişlerini devreden çıkarın. SQL Server'a erişebilen güvenilir bir yönetici konsolu yoksa bu geçişi başlatmayın.
 
@@ -67,4 +67,4 @@ Belgeler gerekçeyle reddedilip yeniden yüklenebilir. PDF, JPG/JPEG, PNG ve DOC
 - [624 senaryo ve 5056 adımlı Excel test planı](docs/testler/Iskur_Tum_Moduller_Detayli_Test_Caseleri.xlsx)
 - [Kurgusal test verisi kuralları](docs/vize/Test_Verileri.md)
 
-Personel kullanıcı adları kurumsal `@selcuk.edu.tr` e-posta adresidir; personel parolası altı küçük harf, öğrenci parolası altı rakamdır. Güncel personel rolleri teknik yönetici, fakülte sekreteri, Birim Sorumlusu ve Sorumlu Personel'dir.
+Personel kullanıcı adları kurumsal `@selcuk.edu.tr` e-posta adresidir; ilk teknik yönetici güvenilir konsoldan ayrı bir dokuz haneli numarayla da oluşturulabilir. Eski personel parolaları altı küçük harf, yeni teknik yönetici parolası 24 harf/rakam, öğrenci parolası altı rakamdır. Güncel personel rolleri teknik yönetici, fakülte sekreteri, Birim Sorumlusu ve Sorumlu Personel'dir.

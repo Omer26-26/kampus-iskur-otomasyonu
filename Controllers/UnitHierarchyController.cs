@@ -119,8 +119,10 @@ public sealed class UnitHierarchyController(
         if (await accounts.Staff.AnyAsync(s => s.Username == username ||
             (personnelNumber != null && s.PersonnelNumber == personnelNumber)))
             return Error("Bu e-posta veya sicil numarası başka bir personelde kayıtlı.", period);
-        var password = new string(Enumerable.Range(0, 6)
-            .Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(26))).ToArray());
+        var password = role == ProgramRoles.TechnicalAdmin
+            ? AccountConventions.NewTechnicalAdminPassword()
+            : new string(Enumerable.Range(0, 6)
+                .Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(26))).ToArray());
         var salt = RandomNumberGenerator.GetBytes(16);
         var staff = new SqlStaffEntity
         {

@@ -138,19 +138,19 @@
                                 }
 
                                 <div class="su-field-group mb-3">
-                                    <label for="adminLoginUsername" class="su-field-label">Kullanıcı Adı</label>
+                                    <label for="adminLoginUsername" class="su-field-label">Kullanıcı adı</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
-                                        <input type="text" name="username" id="adminLoginUsername" value="@TempData["StaffLoginUsername"]" class="su-input-field" placeholder="isim_soyisim" autocomplete="username" required />
-                                        <span class="su-domain-badge su-domain-badge--teal">@@selcuk.edu.tr</span>
+                                        <input type="text" name="username" id="adminLoginUsername" value="@TempData["StaffLoginUsername"]" class="su-input-field" placeholder="E-posta / yönetici numarası" autocomplete="username" required />
                                     </div>
+                                    <small class="su-form-help">Personel kurumsal e-postasıyla, numaralı teknik yönetici kendi numarasıyla giriş yapar.</small>
                                 </div>
 
                                 <div class="su-field-group mb-3">
                                     <label for="adminLoginPass" class="su-field-label">Parola</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-lock"></i></div>
-                                        <input type="password" name="password" id="adminLoginPass" minlength="6" maxlength="6" pattern="[a-z]{6}" class="su-input-field" placeholder="Parolanız" autocomplete="current-password" required />
+                                        <input type="password" name="password" id="adminLoginPass" minlength="6" maxlength="128" class="su-input-field" placeholder="Parolanız" autocomplete="current-password" required />
                                         <button type="button" class="su-addon-action" aria-label="Parolayı göster" aria-pressed="false" onclick="togglePassVisibility('adminLoginPass', this)">
                                             <i class="fa-solid fa-eye text-muted"></i>
                                         </button>
