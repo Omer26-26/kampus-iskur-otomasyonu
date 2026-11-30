@@ -32,7 +32,7 @@ internal static class ProgramWriteScopeTests
         await db.Database.EnsureCreatedAsync();
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var clock = new FrozenClock(new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero));
         var today = ProgramRules.Today(clock.GetUtcNow());

@@ -4,7 +4,7 @@
     ViewData["Title"] = "Ay kapanışı ve muhasebe";
     var label = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", CultureInfo.GetCultureInfo("tr-TR"));
 }
-<div class="container py-4 py-lg-5">
+<div class="container py-4 py-lg-5 staff-document-page program-accounting-page">
     <header class="d-flex flex-wrap justify-content-between gap-3 align-items-start mb-4">
         <div><span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span><h1 class="h2 fw-bold mt-2 mb-1">Ay kapanışı ve muhasebe</h1><p class="text-secondary mb-0">Doğrulanmış günleri, açık kanıtları ve banka bilgisini inceleyip sürümlü puantajı kilitleyin.</p></div>
         <span class="badge text-bg-warning px-3 py-2">Ödeme tutarı teyit bekliyor</span>
@@ -32,13 +32,13 @@
         @if (Model.Rows.Count == 0) { <p class="text-secondary mb-0">Seçili ayda program katılımı yok.</p> }
         else
         {
-            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Öğrenci</th><th>Çalışma</th><th>Eğitim</th><th>İzin / gelmedi</th><th>Fiilî birim / sorumlu</th><th>IBAN</th><th>Kontrol</th></tr></thead><tbody>
+            <div class="table-responsive"><table class="table align-middle staff-summary-table staff-accounting-preview-table"><thead><tr><th>Öğrenci</th><th>Çalışma</th><th>Eğitim</th><th>İzin / gelmedi</th><th>Fiilî birim / sorumlu</th><th>IBAN</th><th>Kontrol</th></tr></thead><tbody>
             @foreach (var row in Model.Rows)
             {
-                <tr><td><strong>@row.StudentName</strong><br /><small class="text-secondary">@row.StudentNo · @row.AcademicDepartment</small></td>
-                    <td>@row.VerifiedWorkDates gün<br /><small>@row.VerifiedWorkMinutes dakika</small></td><td>@row.VerifiedTrainingDates doğrulandı<br /><small>@row.TrainingExcuseDates mazeret</small></td><td>@row.LeaveDates İ · @row.AbsentDates G</td>
-                    <td>@row.ActualUnitNames<br /><small class="text-secondary">@row.ResponsibleNames</small></td><td>@row.IbanVerificationStatus</td><td>@row.ControlState</td></tr>
-                <tr><td colspan="7" class="pt-0"><details><summary class="small text-primary">Günlük kodları göster</summary><div class="d-flex flex-wrap gap-2 mt-2">@foreach (var day in row.Days.OrderBy(d=>d.Date)) { <span class="badge border text-dark bg-light">@day.Date.ToString("dd.MM") · @(day.WorkCode==""?"Plan yok":day.WorkCode)@(day.TrainingVerified?" · Eğitim":"")@(day.TrainingExcuse?" · Mazeret":"")</span> }</div></details></td></tr>
+                <tr><td data-label="Öğrenci"><strong>@row.StudentName</strong><br /><small class="text-secondary">@row.StudentNo · @row.AcademicDepartment</small></td>
+                    <td data-label="Çalışma">@row.VerifiedWorkDates gün<br /><small>@row.VerifiedWorkMinutes dakika</small></td><td data-label="Eğitim">@row.VerifiedTrainingDates doğrulandı<br /><small>@row.TrainingExcuseDates mazeret</small></td><td data-label="İzin / gelmedi">@row.LeaveDates İ · @row.AbsentDates G</td>
+                    <td data-label="Fiilî birim / sorumlu">@row.ActualUnitNames<br /><small class="text-secondary">@row.ResponsibleNames</small></td><td data-label="IBAN">@row.IbanVerificationStatus</td><td data-label="Kontrol">@row.ControlState</td></tr>
+                <tr class="staff-accounting-days"><td colspan="7" class="pt-0"><details><summary class="small text-primary">Günlük kodları göster</summary><div class="d-flex flex-wrap gap-2 mt-2">@foreach (var day in row.Days.OrderBy(d=>d.Date)) { <span class="badge border text-dark bg-light">@day.Date.ToString("dd.MM") · @(day.WorkCode==""?"Plan yok":day.WorkCode)@(day.TrainingVerified?" · Eğitim":"")@(day.TrainingExcuse?" · Mazeret":"")</span> }</div></details></td></tr>
             }
             </tbody></table></div>
         }

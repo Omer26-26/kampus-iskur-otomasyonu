@@ -52,6 +52,13 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         TempData["ProgramMessage"] = message;
         return RedirectToAction(nameof(Index), new { view = "calendar", year = date.Year, month = date.Month, day = date.ToString("yyyy-MM-dd") });
     }
+    private IActionResult LeaveDone(DateOnly date, string message)
+    {
+        TempData["ProgramMessage"] = message;
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return Json(new { saved = true });
+        return RedirectToAction(nameof(Index), new { view = "leave", year = date.Year,
+            month = date.Month, student = access.ProgramStudentId });
+    }
     private static bool Text(string? value, int max = 2000) => !string.IsNullOrWhiteSpace(value) && value.Length <= max;
     private async Task<ProgramDepartment> DepartmentFor(string faculty,string name)
     {
@@ -281,7 +288,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var linked=await db.AccountLinks.AsNoTracking().SingleOrDefaultAsync(l=>l.ProgramStudentId==p.StudentId);
         if(linked!=null&&db.Database.IsSqlServer()){
             if(await accounts.Students.AnyAsync(s=>s.Id!=linked.AccountId&&s.StudentEmail==p.Student.Email))return Conflict("E-posta başka bir hesaba ait.");
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Students SET StudentEmail={p.Student.Email},Phone={phone} WHERE Id={linked.AccountId}; UPDATE LegacyMember SET Email={p.Student.Email},Phone={phone} WHERE Id={linked.MemberId};");
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OgrenciHesaplari SET OgrenciEposta={p.Student.Email},Telefon={phone} WHERE Id={linked.AccountId}; UPDATE ArsivUyeler SET Eposta={p.Student.Email},Telefon={phone} WHERE Id={linked.MemberId};");
         }
         try { await db.SaveChangesAsync();await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict(); }
         return Done("İletişim bilgileri güncellendi.");
@@ -648,7 +655,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(leave.Type=="İzin")db.Set<ProgramLeaveMovement>().Add(new(){ParticipationId=leave.ParticipationId,LeaveId=leave.Id,Delta=leave.Days,Kind="Refund",Reason="Öğrenci izni başlamadan iptal etti",ActorId=access.ActorId,At=clock.GetUtcNow()});
         Audit("İzin talebi geri çekildi", id);
         await db.SaveChangesAsync(); await tx.CommitAsync();
-        return Done("İzin iptal edildi; kullanılan hak iade edildi.");
+        return LeaveDone(leave.Start, "İzin iptal edildi; kullanılan hak iade edildi.");
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Leave(Guid id, DateOnly start, DateOnly end, string type, string reason)
@@ -671,8 +678,14 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> TakeLeave(Guid id, DateOnly date, string reason)
-        => Leave(id,date,date,"İzin",reason);
+    public async Task<IActionResult> TakeLeave(Guid id, DateOnly date, string reason)
+    {
+        var result = await Leave(id, date, date, "İzin", reason);
+        return result is RedirectToActionResult
+            ? RedirectToAction(nameof(Index), new { view = "leave", year = date.Year,
+                month = date.Month, student = access.ProgramStudentId })
+            : result;
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SetLeaveEntitlement(Guid id, decimal days, string reason)

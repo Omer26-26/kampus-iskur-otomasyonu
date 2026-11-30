@@ -39,7 +39,7 @@ internal static class CourseSelectionApiTests
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         const string term = "2026-2027 Güz";
         var clock = new FrozenClock(new DateTimeOffset(2026, 11, 23, 9, 0, 0,

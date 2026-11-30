@@ -40,7 +40,7 @@ internal static class ProgramCourseSectionsApiTests
         await db.Database.EnsureCreatedAsync();
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         const string term = "2026-2027 Güz";
         var computer = new ProgramDepartment { Faculty = ProgramRoles.ProgramFaculty,

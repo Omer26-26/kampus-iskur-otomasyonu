@@ -1,9 +1,20 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Services
-@{var selectedView=Model.SelectedView;}
+@{
+    var selectedView=Model.SelectedView;
+    var current=Model.Role=="STUDENT"
+        ? Model.Students.Where(p=>p.Start<=AttendanceService.Today&&(p.End==null||p.End>=AttendanceService.Today)).OrderByDescending(p=>p.Start).FirstOrDefault()
+            ?? Model.Students.OrderByDescending(p=>p.Start).FirstOrDefault()
+        : null;
+}
+@if(Model.Role=="STUDENT" && current!=null){
+<section class="student-overview-identity" aria-label="Öğrenci ve çalışma birimi">
+    <div class="student-overview-identity-main"><span class="student-overview-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span><div><small>İŞKUR Gençlik Programı</small><h2>@current.Student.Name</h2><p>@current.Student.Department · @current.Student.StudentNo</p></div></div>
+    <div class="student-overview-identity-meta"><span><i class="bi bi-building" aria-hidden="true"></i> @current.Unit</span><span><i class="bi bi-calendar-check" aria-hidden="true"></i> @current.Start.ToString("dd.MM.yyyy") – @(current.End?.ToString("dd.MM.yyyy")??"Devam ediyor")</span><span class="student-overview-state">@(current.Student.Active && current.Start <= AttendanceService.Today && (current.End == null || current.End >= AttendanceService.Today) ? "Aktif" : "Pasif")</span></div>
+</section>
+}
 <div class="program-metrics" aria-label="Seçili dönem özeti">
 @if(Model.Role=="STUDENT"){
-var current=Model.Students.Where(p=>p.Start<=AttendanceService.Today&&(p.End==null||p.End>=AttendanceService.Today)).OrderByDescending(p=>p.Start).FirstOrDefault()??Model.Students.OrderByDescending(p=>p.Start).FirstOrDefault();
 var usedLeave=ProgramRules.Used(Model.Leaves.Where(l=>l.ParticipationId==current?.Id).ToList());
 <article><span><i class="bi bi-calendar3" aria-hidden="true"></i> Planlanan çalışma</span><strong>@Model.Plans.Sum(p=>p.Days.Sum(d=>d.Hours)) <small>saat</small></strong><small>Seçili ayın çalışma planı</small></article>
 <article><span><i class="bi bi-check2-circle" aria-hidden="true"></i> Tamamlanan çalışma</span><strong>@Model.Attendance.Where(a=>a.PlannedDay.Date.Year==Model.Year&&a.PlannedDay.Date.Month==Model.Month).Sum(a=>a.Hours) <small>saat</small></strong><small>Doğrulanmış devam kayıtları</small></article>

@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
+if(args.Contains("--bootstrap-real-super")){await RealSuperBootstrap.Run(args);return;}
+
 if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}
 
 if(args.Contains("--leave-flow-tests")){await LeaveFlowTests.Run();return;}
@@ -18,6 +20,18 @@ if(args.Contains("--leave-entitlement-api-tests")){await LeaveEntitlementApiTest
 if(args.Contains("--training-rules-tests")){TrainingRulesTests.Run();return;}
 if(args.Contains("--training-document-tests")){await TrainingDocumentFilesTests.Run();return;}
 if(args.Contains("--unit-hierarchy-tests")){await UnitHierarchyTests.Run();return;}
+if(args.Contains("--account-transition-tests"))
+{
+    var checks = 0;
+    AccountTransitionTests.Run((ok, name) =>
+    {
+        if (!ok) throw new Exception("FAIL: " + name);
+        Console.WriteLine("PASS: " + name);
+        checks++;
+    });
+    Console.WriteLine($"Account transition: {checks} checks passed.");
+    return;
+}
 if(args.Contains("--program-write-scope-tests")){await ProgramWriteScopeTests.Run();return;}
 if(args.Contains("--absence-notice-api-tests")){await AbsenceNoticeApiTests.Run();return;}
 if(args.Contains("--attendance-decision-api-tests")){await AttendanceDecisionApiTests.Run();return;}
@@ -55,6 +69,7 @@ if(args.Contains("--unit-create-api-tests")){await ProgramUnitCreateApiTests.Run
 if(args.Contains("--unit-staff-assignment-api-tests")){await ProgramUnitStaffAssignmentApiTests.Run();return;}
 if(args.Contains("--student-unit-assignment-api-tests")){await ProgramStudentUnitAssignmentApiTests.Run();return;}
 if(args.Contains("--students-api-tests")){await ProgramStudentsApiTests.Run();return;}
+if(args.Contains("--staff-monitor-tests")){await ProgramStaffMonitorTests.Run();return;}
 if(args.Contains("--summary-export-tests")){await ProgramSummaryExportTests.Run();return;}
 if(args.Contains("--qr-display-api-tests")){await ProgramQrDisplayApiTests.Run();return;}
 if(args.Contains("--session-api-tests")){await ProgramSessionApiTests.Run();return;}
@@ -66,6 +81,11 @@ if(!string.IsNullOrWhiteSpace(configuredTestSql)&&!new Microsoft.Data.SqlClient.
 if(args.Contains("--unit-migration-tests"))
 {
     await UnitHierarchyMigrationTests.Run(configuredTestSql ?? throw new Exception("Ayrı sentetik test SQL gerekli."));
+    return;
+}
+if(args.Contains("--turkish-schema-migration-tests"))
+{
+    await TurkishSchemaMigrationTests.Run(configuredTestSql ?? throw new Exception("Ayrı sentetik test SQL gerekli."));
     return;
 }
 
@@ -222,6 +242,7 @@ await StaffDirectoryTests.Run(Check);
 await ProgramMessagesTests.Run(Check);
 await LeaveNotificationTests.Run(Check);
 AccountConventionTests.Run(Check);
+AccountTransitionTests.Run(Check);
 DocumentFormatTests.Run(Check);
 await DocumentDownloadTests.Run(Check);
 await CloudPatchTests.Run(Check);
@@ -276,7 +297,7 @@ var accountOptions=new DbContextOptionsBuilder<ApplicationDbContext>();
 if(string.IsNullOrWhiteSpace(sqlTest))accountOptions.UseSqlite(accountConn);else accountOptions.UseSqlServer(sqlTest);
 await using var accounts=new ApplicationDbContext(accountOptions.Options);
 if(string.IsNullOrWhiteSpace(sqlTest))await accounts.Database.EnsureCreatedAsync();
-if(string.IsNullOrWhiteSpace(sqlTest))await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+if(string.IsNullOrWhiteSpace(sqlTest))await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 var staffId=Guid.NewGuid();accounts.Staff.Add(new(){Id=staffId,Username="secretary_main@selcuk.edu.tr",Role=ProgramRoles.Secretary,Faculty=person.Faculty,Department=person.Department});await accounts.SaveChangesAsync();
 var session=new MemorySession();session.SetString(LoginController.AdminSessionKey,"true");session.SetString("StaffId",staffId.ToString());
 var access=new ProgramAccess(accounts,db,new FrozenClock(now));Check(await access.Load(session),"Fakülte sekreteri hesabı veritabanından doğrulanır");

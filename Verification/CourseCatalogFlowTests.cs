@@ -23,7 +23,7 @@ internal static class CourseCatalogFlowTests
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
-        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.FromHours(3)));
         var department = new ProgramDepartment { Faculty = ProgramRoles.ProgramFaculty, Name = "Bilgisayar Mühendisliği" };

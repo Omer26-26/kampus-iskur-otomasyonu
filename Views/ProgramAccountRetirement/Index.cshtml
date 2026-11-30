@@ -1,0 +1,58 @@
+@model IskurOtomasyonu.Services.HostedDemoRetirementPreview
+@{
+    ViewData["Title"] = "Test hesapları geçiş kontrolü";
+}
+<div class="program-workspace">
+    <header class="program-heading">
+        <div><span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / HESAP YÖNETİMİ</span>
+            <h1>Test hesapları geçiş kontrolü</h1>
+            <p>Gerçek yönetici ve sekreter hesapları çalıştıktan sonra sabit kimlikli örnek girişleri kaldırın.</p></div>
+    </header>
+    @if (TempData["AccountRetirementMessage"] is string message) {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+    @if (TempData["AccountRetirementError"] is string error) {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    <section class="product-panel p-3 mb-3">
+        <h2>Kimliği doğrulanmış örnek hesaplar</h2>
+        <p>Öğrenci giriş hesapları ve bağlantıları kaldırılır. Bağlı öğrenci profilleri, katılımlar ve geçmiş atamalar korunur. Personel girişleri kapatılır; eski atamaların okunabilmesi için personel kimliği parolasız ve pasif tutulur.</p>
+        <div class="table-responsive"><table class="table product-table">
+            <thead><tr><th>Hesap</th><th>Giriş adı</th><th>Durum</th><th>Bağlı iş kayıtları</th></tr></thead>
+            <tbody>@foreach (var row in Model.Accounts) {
+                <tr><td>@row.Label</td><td>@row.Login</td><td>@row.State</td><td>@row.RelatedRecords</td></tr>
+            }</tbody>
+        </table></div>
+    </section>
+    @if (Model.Blockers.Count > 0) {
+        <div class="alert alert-warning" role="status">
+            <strong>Önce tamamlanması gerekenler</strong>
+            <ul class="mb-0">@foreach (var blocker in Model.Blockers) { <li>@blocker</li> }</ul>
+        </div>
+    }
+    @if (Model.OtherTestStaff.Count > 0) {
+        <section class="product-panel p-3 mb-3">
+            <h2>Elle incelenecek eski test personeli</h2>
+            <p>Bu kayıtların sabit kimlikleri doğrulanmadığı için otomatik kaldırma kapsamına alınmadı.</p>
+            <div class="table-responsive"><table class="table product-table">
+                <thead><tr><th>Giriş adı</th><th>Eski rol</th><th>Durum</th><th>İşlem</th></tr></thead>
+                <tbody>@foreach (var candidate in Model.OtherTestStaff) {
+                    <tr><td>@candidate.Login</td><td>@candidate.Role</td><td>@(candidate.Active ? "Etkin" : "Pasif")</td>
+                        <td><form asp-action="RetireOlderStaff" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="staffId" value="@candidate.Id" />
+                            <label><input type="checkbox" name="confirmed" value="true" required /> Doğruladım</label>
+                            <button class="btn btn-outline-danger btn-sm" type="submit" disabled="@(!candidate.Active && !candidate.HasCredentials)">Girişi kapat</button>
+                        </form></td></tr>
+                }</tbody>
+            </table></div>
+        </section>
+    }
+    <form asp-action="Retire" method="post" class="product-panel p-3">
+        @Html.AntiForgeryToken()
+        <p>Gerçek teknik yönetici ve fakülte sekreteri hesaplarıyla ayrı ayrı oturum açıp yetkilerini doğrulayın. Bu onay, test hesaplarını kaldırdıktan sonra erişimin korunması içindir.</p>
+        <div><label><input type="checkbox" name="realLoginsConfirmed" value="true" required /> Her iki gerçek hesapla giriş yaptım ve yetkilerini doğruladım.</label></div>
+        <div><label><input type="checkbox" name="confirmed" value="true" required /> Kimliği doğrulanmış örnek girişleri kaldırmayı onaylıyorum.</label></div>
+        <div class="mt-3"><button class="btn btn-danger" type="submit" disabled="@(!Model.CanRetire)">Örnek girişleri kaldır</button></div>
+    </form>
+</div>

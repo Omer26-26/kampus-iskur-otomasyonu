@@ -26,11 +26,12 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Students", null, t =>
+                    b.ToTable("OgrenciHesaplari", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -39,148 +40,173 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyCell", b =>
                 {
                     b.Property<Guid>("SnapshotId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AnlikGoruntuId");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("DurumKodu");
 
                     b.HasKey("SnapshotId", "Date");
 
-                    b.ToTable("LegacyCell", (string)null);
+                    b.ToTable("ArsivHucreler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyMonth", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime?>("ApprovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OnaylandiZaman");
 
                     b.Property<string>("ApprovedBy")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("OnaylayanId");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<bool>("Locked")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Kilitlendi");
 
                     b.Property<string>("Month")
                         .IsRequired()
                         .HasMaxLength(7)
-                        .HasColumnType("nvarchar(7)");
+                        .HasColumnType("nvarchar(7)")
+                        .HasColumnName("Ay");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Month", "Faculty")
                         .IsUnique();
 
-                    b.ToTable("LegacyMonth", (string)null);
+                    b.ToTable("ArsivAylar", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyProfileDay", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<int>("Day")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Gun");
 
                     b.HasKey("MemberId", "Day");
 
-                    b.ToTable("LegacyProfileDay", (string)null);
+                    b.ToTable("ArsivProfilGunleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacySnapshot", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<Guid>("MonthId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AyId");
 
                     b.Property<string>("Unit")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Birim");
 
                     b.HasKey("Id");
 
                     b.HasIndex("MonthId", "MemberId")
                         .IsUnique();
 
-                    b.ToTable("LegacySnapshot", (string)null);
+                    b.ToTable("ArsivAnlikGoruntuler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyState", b =>
                 {
                     b.Property<int>("Id")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime?>("ImportedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AktarildiZaman");
 
                     b.Property<string>("SourceFingerprint")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("KaynakParmakIzi");
 
                     b.Property<int>("Version")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("SurumNo");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LegacyState", (string)null);
+                    b.ToTable("ArsivDurumu", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyWeek", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<DateOnly>("Week")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Hafta");
 
                     b.HasKey("MemberId", "Week");
 
-                    b.ToTable("LegacyWeek", (string)null);
+                    b.ToTable("ArsivHaftalar", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyWeekDay", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<DateOnly>("Week")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Hafta");
 
                     b.Property<int>("Day")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Gun");
 
                     b.HasKey("MemberId", "Week", "Day");
 
-                    b.ToTable("LegacyWeekDay", (string)null);
+                    b.ToTable("ArsivHaftaGunleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.ProgramStudentKey", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ProgramProgramStudent", null, t =>
+                    b.ToTable("ProgramOgrenciler", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -189,13 +215,16 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
             modelBuilder.Entity("IskurOtomasyonu.Data.StudentAccountLink", b =>
                 {
                     b.Property<Guid>("AccountId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("HesapId");
 
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<Guid>("ProgramStudentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ProgramOgrenciId");
 
                     b.HasKey("AccountId");
 
@@ -205,224 +234,272 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
                     b.HasIndex("ProgramStudentId")
                         .IsUnique();
 
-                    b.ToTable("StudentAccountLink", (string)null);
+                    b.ToTable("OgrenciHesapBaglantilari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceChange", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Action")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Islem");
 
                     b.Property<string>("After")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Sonrasi");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<string>("Before")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Oncesi");
 
                     b.Property<string>("By")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Yapan");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<Guid?>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.HasKey("Id");
 
                     b.HasIndex("MemberId");
 
-                    b.ToTable("LegacyChange", (string)null);
+                    b.ToTable("ArsivDegisiklikler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceCompletion", b =>
                 {
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Faculty")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<string>("By")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Yapan");
 
                     b.HasKey("Date", "Faculty");
 
-                    b.ToTable("LegacyCompletion", (string)null);
+                    b.ToTable("ArsivTamamlamalar", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceCorrection", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturulduZaman");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("RequestedStatus")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IstendiDurumKodu");
 
                     b.Property<string>("ReviewNote")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IncelemeNot");
 
                     b.Property<DateTime?>("ReviewedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("IncelendiZaman");
 
                     b.Property<string>("ReviewedBy")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("InceleyenId");
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Durum");
 
                     b.HasKey("Id");
 
                     b.HasIndex("MemberId");
 
-                    b.ToTable("LegacyCorrection", (string)null);
+                    b.ToTable("ArsivDuzeltmeler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceEntry", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<DateTime?>("LeaveReceivedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("IzinAlindiZaman");
 
                     b.Property<string>("LeaveReceivedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IzniAlanId");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("DurumKodu");
 
                     b.HasKey("MemberId", "Date");
 
-                    b.ToTable("LegacyEntry", (string)null);
+                    b.ToTable("ArsivDevamKayitlari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceProfile", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<DateOnly?>("EndDate")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("BitisTarih");
 
                     b.Property<string>("Grade")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Sinif");
 
                     b.Property<bool>("IsReserve")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("YedekMi");
 
                     b.Property<string>("ScheduleFile")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TakvimDosya");
 
                     b.Property<string>("ScheduleName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TakvimAd");
 
                     b.Property<DateOnly?>("StartDate")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("BaslangicTarih");
 
                     b.HasKey("MemberId");
 
-                    b.ToTable("LegacyProfile", (string)null);
+                    b.ToTable("ArsivProfiller", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.MemberViewModel", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("ClosureReason")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("KapanmaGerekce");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturulduZaman");
 
                     b.Property<string>("Department")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Bolum");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Eposta");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Ad");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("AktifMi");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Soyad");
 
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Telefon");
 
                     b.Property<string>("StudentNo")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("OgrenciNo");
 
                     b.Property<string>("TcNo")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("TcNo");
 
                     b.HasKey("Id");
 
@@ -432,75 +509,90 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
                     b.HasIndex("TcNo")
                         .IsUnique();
 
-                    b.ToTable("LegacyMember", (string)null);
+                    b.ToTable("ArsivUyeler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.TrainingDay", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Faculty")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Unvan");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LegacyTraining", (string)null);
+                    b.ToTable("ArsivEgitimler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.WorkdayChangeRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("AfternoonClass")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("OgleSonraDers");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturulduZaman");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("OlusturanId");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<bool>("MorningClass")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("SabahDers");
 
                     b.Property<string>("NewDays")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("YeniGunler");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CozulduZaman");
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Durum");
 
                     b.HasKey("Id");
 
                     b.HasIndex("MemberId");
 
-                    b.ToTable("LegacyWorkdayChange", (string)null);
+                    b.ToTable("ArsivCalismaGunuTalepleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Data.LegacyCell", b =>
@@ -532,56 +624,68 @@ namespace IskurOtomasyonu.Data.LegacyMigrations
                     b.OwnsOne("IskurOtomasyonu.Data.LegacySnapshotMember", "Member", b1 =>
                         {
                             b1.Property<Guid>("LegacySnapshotId")
-                                .HasColumnType("uniqueidentifier");
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("Id");
 
                             b1.Property<string>("ClosureReason")
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeKapanmaGerekce");
 
                             b1.Property<DateTime>("CreatedAt")
-                                .HasColumnType("datetime2");
+                                .HasColumnType("datetime2")
+                                .HasColumnName("UyeOlusturulduZaman");
 
                             b1.Property<string>("Department")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeBolum");
 
                             b1.Property<string>("Email")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeEposta");
 
                             b1.Property<string>("Faculty")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeFakulte");
 
                             b1.Property<string>("FirstName")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeIlkAd");
 
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uniqueidentifier")
-                                .HasColumnName("SnapshotMemberId");
+                                .HasColumnName("AnlikGoruntuUyeId");
 
                             b1.Property<bool>("IsActive")
-                                .HasColumnType("bit");
+                                .HasColumnType("bit")
+                                .HasColumnName("UyeMiAktif");
 
                             b1.Property<string>("LastName")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeSonAd");
 
                             b1.Property<string>("Phone")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeTelefon");
 
                             b1.Property<string>("StudentNo")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeOgrenciNo");
 
                             b1.Property<string>("TcNo")
                                 .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("UyeTcNo");
 
                             b1.HasKey("LegacySnapshotId");
 
-                            b1.ToTable("LegacySnapshot");
+                            b1.ToTable("ArsivAnlikGoruntuler");
 
                             b1.WithOwner()
                                 .HasForeignKey("LegacySnapshotId");

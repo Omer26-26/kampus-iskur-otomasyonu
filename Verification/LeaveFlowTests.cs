@@ -43,7 +43,7 @@ static class LeaveFlowTests
         await using var ac = new SqliteConnection("Data Source=:memory:"); await ac.OpenAsync();
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(ac).Options);
         await accounts.Database.EnsureCreatedAsync();
-        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var student = new ProgramStudent { TcNo = "10000000001", StudentNo = "233301033", Name = "Sentetik Öğrenci",
             Faculty = ProgramRoles.ProgramFaculty, Department = "Test", Email = "leave@example.invalid" };

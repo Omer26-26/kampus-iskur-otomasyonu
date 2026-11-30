@@ -26,13 +26,16 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("AccountId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("HesapId");
 
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<Guid>("ProgramStudentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ProgramOgrenciId");
 
                     b.HasKey("AccountId");
 
@@ -40,7 +43,7 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("ProgramStudentId");
 
-                    b.ToTable("StudentAccountLink", null, t =>
+                    b.ToTable("OgrenciHesapBaglantilari", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -50,42 +53,50 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<TimeOnly>("EndTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BitisSaat");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Tur");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Kaynak");
 
                     b.Property<TimeOnly>("StartTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BaslangicSaat");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Unvan");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId", "Date");
 
-                    b.ToTable("ProgramAcademicEvent", null, t =>
+                    b.ToTable("ProgramAkademikEtkinlikler", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramAcademicEvent", "[Kind] IN ('Class','Exam') AND [StartTime] < [EndTime]");
+                            t.HasCheckConstraint("CK_ProgramAcademicEvent", "[Tur] IN ('Class','Exam') AND [BaslangicSaat] < [BitisSaat]");
                         });
                 });
 
@@ -93,71 +104,86 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("AdvisorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DanismanId");
 
                     b.Property<DateTime>("From")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("GecerliBaslangic");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<DateTime?>("Until")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("GecerliBitis");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId");
 
-                    b.ToTable("ProgramAdvisorAssignment");
+                    b.ToTable("ProgramEskiDanismanAtamalari");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.AttendanceCampus", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("BoundaryJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SinirJson");
 
                     b.Property<bool>("IsMainCampus")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("AnaYerleskeMi");
 
                     b.Property<double?>("Latitude")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("Enlem");
 
                     b.Property<double?>("Longitude")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("Boylam");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Ad");
 
                     b.Property<double>("RadiusMeters")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("YaricapMetre");
 
                     b.Property<int>("Revision")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Surum");
 
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Kaynak");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("ProgramAttendanceCampus");
+                    b.ToTable("ProgramYerleskeler");
 
                     b.HasData(
                         new
@@ -508,75 +534,90 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("DocumentId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BelgeId");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<Guid>("ApplicationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BasvuruId");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Durum");
 
                     b.HasKey("DocumentId");
 
                     b.HasIndex("ApplicationId");
 
-                    b.ToTable("ProgramDocumentReview");
+                    b.ToTable("ProgramBelgeIncelemeleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.EnrollmentOverride", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<DateOnly>("Start")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Baslangic");
 
                     b.HasKey("MemberId");
 
                     b.HasIndex("ParticipationId")
                         .IsUnique();
 
-                    b.ToTable("ProgramEnrollmentOverride");
+                    b.ToTable("ProgramKayitIstisnalari");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.FacultyCampus", b =>
                 {
                     b.Property<string>("Faculty")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<Guid>("CampusId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("YerleskeId");
 
                     b.Property<Guid>("PosterId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AfisId");
 
                     b.HasKey("Faculty");
 
@@ -585,7 +626,7 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("PosterId")
                         .IsUnique();
 
-                    b.ToTable("ProgramFacultyCampus");
+                    b.ToTable("ProgramFakulteYerleskeleri");
 
                     b.HasData(
                         new
@@ -737,79 +778,95 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
             modelBuilder.Entity("IskurOtomasyonu.Models.ManualRegistrationReview", b =>
                 {
                     b.Property<Guid>("MemberId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UyeId");
 
                     b.Property<string>("Period")
                         .HasMaxLength(9)
-                        .HasColumnType("nvarchar(9)");
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("Donem");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.HasKey("MemberId", "Period");
 
-                    b.ToTable("ProgramManualRegistrationReview");
+                    b.ToTable("ProgramManuelKayitKontrolleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.MemberViewModel", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("ClosureReason")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("KapanmaGerekce");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturulduZaman");
 
                     b.Property<string>("Department")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Bolum");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Eposta");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Ad");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("AktifMi");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Soyad");
 
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Telefon");
 
                     b.Property<string>("StudentNo")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("OgrenciNo");
 
                     b.Property<string>("TcNo")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TcNo");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LegacyMember", null, t =>
+                    b.ToTable("ArsivUyeler", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -819,46 +876,56 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid?>("ApprovedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OnaylayanId");
 
                     b.Property<DateTime>("ChangedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DegistiZaman");
 
                     b.Property<string>("Explanation")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Aciklama");
 
                     b.Property<int>("Month")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Ay");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("ProfileSnapshot")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ProfilAnlikGoruntu");
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Durum");
 
                     b.Property<int>("Version")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("SurumNo");
 
                     b.Property<int>("Year")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Yil");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId", "Year", "Month")
                         .IsUnique();
 
-                    b.ToTable("ProgramMonthlyPlan", null, t =>
+                    b.ToTable("ProgramAylikPlanlar", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramMonth", "[Month] BETWEEN 1 AND 12 AND [Year] BETWEEN 2000 AND 2100");
+                            t.HasCheckConstraint("CK_ProgramMonth", "[Ay] BETWEEN 1 AND 12 AND [Yil] BETWEEN 2000 AND 2100");
                         });
                 });
 
@@ -866,41 +933,52 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid?>("AdvisorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DanismanId");
 
                     b.Property<string>("Decision")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Karar");
 
                     b.Property<DateOnly?>("End")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Bitis");
 
                     b.Property<bool>("IsReserve")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("YedekMi");
 
                     b.Property<decimal?>("LeaveEntitlement")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("IzinHak");
 
                     b.Property<DateOnly?>("PlannedEnd")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("PlanlananBitis");
 
                     b.Property<DateOnly>("Start")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Baslangic");
 
                     b.Property<Guid>("StudentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OgrenciId");
 
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Birim");
 
                     b.Property<Guid?>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.HasKey("Id");
 
@@ -908,9 +986,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("UnitId");
 
-                    b.ToTable("ProgramParticipation", null, t =>
+                    b.ToTable("ProgramKatilimlar", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramPeriod", "[End] IS NULL OR [End] >= [Start]");
+                            t.HasCheckConstraint("CK_ProgramPeriod", "[Bitis] IS NULL OR [Bitis] >= [Baslangic]");
                         });
                 });
 
@@ -918,63 +996,75 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<Guid>("PlanId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlanId", "Date")
                         .IsUnique();
 
-                    b.ToTable("ProgramPlanExcludedDay");
+                    b.ToTable("ProgramPlanDisiGunler");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.PlannedDay", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<TimeOnly?>("EndTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BitisSaat");
 
                     b.Property<bool>("HasClass")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("DersVarMi");
 
                     b.Property<decimal>("Hours")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("Saat");
 
                     b.Property<Guid>("PlanId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanId");
 
                     b.Property<string>("Slot")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Dilim");
 
                     b.Property<TimeOnly?>("StartTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BaslangicSaat");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlanId", "Date")
                         .IsUnique();
 
-                    b.ToTable("ProgramPlannedDay", null, t =>
+                    b.ToTable("ProgramPlanliGunler", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramHours", "CAST([Hours] AS decimal(9,2)) > 0 AND CAST([Hours] AS decimal(9,2)) <= 12");
+                            t.HasCheckConstraint("CK_ProgramHours", "CAST([Saat] AS decimal(9,2)) > 0 AND CAST([Saat] AS decimal(9,2)) <= 12");
                         });
                 });
 
@@ -982,162 +1072,197 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("AcademicPeriod")
                         .IsRequired()
                         .HasMaxLength(9)
-                        .HasColumnType("nvarchar(9)");
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("AkademikDonem");
 
                     b.Property<string>("ColumnMeaning")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("SutunAnlam");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("FileSha256")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("DosyaSha256");
 
                     b.Property<DateTimeOffset>("ImportedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("AktarildiZaman");
 
                     b.Property<Guid>("ImportedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AktaranId");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Tur");
 
                     b.Property<string>("ReliabilityNote")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("GuvenilirlikNot");
 
                     b.Property<string>("RevertReason")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("GeriAlGerekce");
 
                     b.Property<DateTimeOffset?>("RevertedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("GeriAlindiZaman");
 
                     b.Property<Guid?>("RevertedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GeriAlanId");
 
                     b.Property<int>("RowCount")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("SatirSayisi");
 
                     b.Property<string>("SourceFileName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("KaynakDosyaAd");
 
                     b.Property<string>("SourceOwner")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("KaynakSahip");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("DurumKodu");
 
                     b.Property<DateTimeOffset>("UploadedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("YuklendiZaman");
 
                     b.HasKey("Id");
 
                     b.HasIndex("FileSha256")
                         .IsUnique();
 
-                    b.ToTable("ProgramArchiveBatch", (string)null);
+                    b.ToTable("ProgramArsivAktarimPaketleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramArchiveEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("AcademicDepartment")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("AkademikBolum");
 
                     b.Property<string>("AcademicPeriod")
                         .IsRequired()
                         .HasMaxLength(9)
-                        .HasColumnType("nvarchar(9)");
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("AkademikDonem");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<int?>("ActualMinutes")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("GerceklesenDakika");
 
                     b.Property<Guid>("BatchId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PaketId");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Tur");
 
                     b.Property<int?>("PlannedMinutes")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("PlanlananDakika");
 
                     b.Property<string>("ResponsibleStaffName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("SorumluPersonelAd");
 
                     b.Property<string>("SourceReference")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("KaynakBasvuru");
 
                     b.Property<int>("SourceRow")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakSatir");
 
                     b.Property<string>("StudentName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("OgrenciAd");
 
                     b.Property<string>("StudentNo")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("OgrenciNo");
 
                     b.Property<string>("TcNo")
                         .IsRequired()
                         .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)");
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("TcNo");
 
                     b.Property<string>("UnitResponsibleName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("BirimSorumluAd");
 
                     b.Property<string>("WorkUnitName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("CalismaBirimAd");
 
                     b.HasKey("Id");
 
@@ -1145,50 +1270,61 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("Faculty", "AcademicPeriod", "Kind", "StudentNo", "Date")
                         .IsUnique()
-                        .HasFilter("[Active] = 1");
+                        .HasFilter("[Aktif] = 1");
 
-                    b.ToTable("ProgramArchiveEvent", (string)null);
+                    b.ToTable("ProgramArsivOlaylari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramAttendance", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTimeOffset>("At")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Zaman");
 
                     b.Property<Guid?>("CampusId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("YerleskeId");
 
                     b.Property<DateTimeOffset?>("CheckoutAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("CikisZaman");
 
                     b.Property<Guid?>("CheckoutWindowId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CikisPencereId");
 
                     b.Property<Guid?>("CorrectedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DuzeltenId");
 
                     b.Property<decimal>("Hours")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("Saat");
 
                     b.Property<Guid>("PlannedDayId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanlananGunId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Durum");
 
                     b.Property<Guid?>("WindowId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PencereId");
 
                     b.HasKey("Id");
 
@@ -1201,11 +1337,11 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("WindowId");
 
-                    b.ToTable("ProgramProgramAttendance", null, t =>
+                    b.ToTable("ProgramDevamKayitlari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_AttendanceLifecycle", "[State] IN ('Legacy','Open','Evidence','Complete','Corrected') AND ([State] <> 'Open' OR ([CheckoutAt] IS NULL AND CAST([Hours] AS decimal(9,2)) = 0)) AND ([State] <> 'Evidence' OR ([CheckoutAt] IS NOT NULL AND CAST([Hours] AS decimal(9,2)) = 0)) AND ([State] <> 'Complete' OR [CheckoutAt] IS NOT NULL) AND ([CheckoutAt] IS NULL OR [CheckoutAt] > [At])");
+                            t.HasCheckConstraint("CK_AttendanceLifecycle", "[Durum] IN ('Legacy','Open','Evidence','Complete','Corrected') AND ([Durum] <> 'Open' OR ([CikisZaman] IS NULL AND CAST([Saat] AS decimal(9,2)) = 0)) AND ([Durum] <> 'Evidence' OR ([CikisZaman] IS NOT NULL AND CAST([Saat] AS decimal(9,2)) = 0)) AND ([Durum] <> 'Complete' OR [CikisZaman] IS NOT NULL) AND ([CikisZaman] IS NULL OR [CikisZaman] > [Zaman])");
 
-                            t.HasCheckConstraint("CK_ProgramActualHours", "CAST([Hours] AS decimal(9,2)) >= 0 AND CAST([Hours] AS decimal(9,2)) <= 12");
+                            t.HasCheckConstraint("CK_ProgramActualHours", "CAST([Saat] AS decimal(9,2)) >= 0 AND CAST([Saat] AS decimal(9,2)) <= 12");
                         });
                 });
 
@@ -1213,80 +1349,97 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+                        .HasColumnType("bigint")
+                        .HasColumnName("Id");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Action")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Islem");
 
                     b.Property<string>("Actor")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IslemiYapan");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<string>("Detail")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Ayrinti");
 
                     b.Property<string>("Faculty")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Record")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Kayit");
 
                     b.Property<string>("RequestId")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("TalepId");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ProgramProgramAudit");
+                    b.ToTable("ProgramIslemKayitlari");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramCourse", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Kod");
 
                     b.Property<Guid?>("DepartmentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BolumId");
 
                     b.Property<DateOnly>("EndsOn")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("BiterTarihinde");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Ad");
 
                     b.Property<DateOnly>("StartsOn")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("BaslarTarihinde");
 
                     b.Property<string>("Term")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Yariyil");
 
                     b.HasKey("Id");
 
@@ -1295,9 +1448,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("Faculty", "Term", "Code")
                         .IsUnique();
 
-                    b.ToTable("ProgramCourse", null, t =>
+                    b.ToTable("ProgramDersler", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramCourseDates", "[EndsOn] >= [StartsOn]");
+                            t.HasCheckConstraint("CK_ProgramCourseDates", "[BiterTarihinde] >= [BaslarTarihinde]");
                         });
                 });
 
@@ -1305,22 +1458,28 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("CourseId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DersId");
 
                     b.Property<DateTimeOffset>("DeclaredAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("BeyanEdildiZaman");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<Guid>("SectionId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SubeId");
 
                     b.Property<DateTimeOffset?>("WithdrawnAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("CekildiZaman");
 
                     b.HasKey("Id");
 
@@ -1330,22 +1489,25 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("ParticipationId", "CourseId")
                         .IsUnique()
-                        .HasFilter("[WithdrawnAt] IS NULL");
+                        .HasFilter("[CekildiZaman] IS NULL");
 
-                    b.ToTable("ProgramCourseDeclaration", (string)null);
+                    b.ToTable("ProgramDersBeyanlari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramCourseEventLink", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("AcademicEventId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AkademikEtkinlikId");
 
                     b.Property<Guid>("DeclarationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BeyanId");
 
                     b.HasKey("Id");
 
@@ -1354,39 +1516,44 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("DeclarationId");
 
-                    b.ToTable("ProgramCourseEventLink", (string)null);
+                    b.ToTable("ProgramDersEtkinlikBaglantilari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramCourseSection", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Kod");
 
                     b.Property<Guid>("CourseId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DersId");
 
                     b.Property<string>("EducationCode")
                         .IsRequired()
                         .HasMaxLength(2)
-                        .HasColumnType("nvarchar(2)");
+                        .HasColumnType("nvarchar(2)")
+                        .HasColumnName("OgretimKod");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId", "Code", "EducationCode")
                         .IsUnique();
 
-                    b.ToTable("ProgramCourseSection", null, t =>
+                    b.ToTable("ProgramDersSubeleri", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramEducationCode", "[EducationCode] IN ('01','11')");
+                            t.HasCheckConstraint("CK_ProgramEducationCode", "[OgretimKod] IN ('01','11')");
                         });
                 });
 
@@ -1394,33 +1561,39 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<TimeOnly>("EndTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BitisSaat");
 
                     b.Property<string>("Place")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Yer");
 
                     b.Property<Guid>("SectionId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SubeId");
 
                     b.Property<TimeOnly>("StartTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("BaslangicSaat");
 
                     b.Property<int>("Weekday")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("HaftaGunu");
 
                     b.HasKey("Id");
 
                     b.HasIndex("SectionId", "Weekday", "StartTime")
                         .IsUnique();
 
-                    b.ToTable("ProgramCourseSession", null, t =>
+                    b.ToTable("ProgramDersOturumlari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramCourseSession", "[Weekday] BETWEEN 1 AND 7 AND [EndTime] > [StartTime]");
+                            t.HasCheckConstraint("CK_ProgramCourseSession", "[HaftaGunu] BETWEEN 1 AND 7 AND [BitisSaat] > [BaslangicSaat]");
                         });
                 });
 
@@ -1428,152 +1601,182 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Ad");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Faculty", "Name")
                         .IsUnique();
 
-                    b.ToTable("ProgramProgramDepartment");
+                    b.ToTable("ProgramBolumler");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramHoliday", b =>
                 {
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Ad");
 
                     b.HasKey("Date");
 
-                    b.ToTable("ProgramProgramHoliday");
+                    b.ToTable("ProgramResmiTatiller");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramIbanChange", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<DateTimeOffset>("At")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Zaman");
 
                     b.Property<string>("CurrentIban")
                         .IsRequired()
                         .HasMaxLength(26)
-                        .HasColumnType("nvarchar(26)");
+                        .HasColumnType("nvarchar(26)")
+                        .HasColumnName("GuncelIban");
 
                     b.Property<string>("OwnerName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("SahipAd");
 
                     b.Property<string>("PreviousIban")
                         .IsRequired()
                         .HasMaxLength(26)
-                        .HasColumnType("nvarchar(26)");
+                        .HasColumnType("nvarchar(26)")
+                        .HasColumnName("OncekiIban");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("Kaynak");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("DurumKodu");
 
                     b.Property<Guid>("StudentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OgrenciId");
 
                     b.HasKey("Id");
 
                     b.HasIndex("StudentId", "At");
 
-                    b.ToTable("ProgramProgramIbanChange");
+                    b.ToTable("ProgramIbanDegisiklikleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramLeave", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("AppliedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("UygulandiZaman");
 
                     b.Property<decimal>("Days")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("Gunler");
 
                     b.Property<string>("DocumentName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("BelgeAd");
 
                     b.Property<string>("DocumentPath")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("BelgeYol");
 
                     b.Property<DateOnly>("End")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Bitis");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("ReviewNote")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("IncelemeNot");
 
                     b.Property<DateTime?>("ReviewedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("IncelendiZaman");
 
                     b.Property<Guid?>("ReviewedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("InceleyenId");
 
                     b.Property<DateOnly>("Start")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Baslangic");
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Durum");
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TurKodu");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId");
 
-                    b.ToTable("ProgramProgramLeave", null, t =>
+                    b.ToTable("ProgramIzinler", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramLeave", "[End] >= [Start] AND [Days] >= 0");
+                            t.HasCheckConstraint("CK_ProgramLeave", "[Bitis] >= [Baslangic] AND [Gunler] >= 0");
                         });
                 });
 
@@ -1581,33 +1784,41 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<DateTimeOffset>("At")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Zaman");
 
                     b.Property<decimal>("Delta")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("Degisim");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Tur");
 
                     b.Property<Guid?>("LeaveId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IzinId");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Gerekce");
 
                     b.HasKey("Id");
 
@@ -1615,9 +1826,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("ParticipationId", "At");
 
-                    b.ToTable("ProgramLeaveMovement", null, t =>
+                    b.ToTable("ProgramIzinHareketleri", null, t =>
                         {
-                            t.HasCheckConstraint("CK_LeaveMovementDelta", "[Delta] <> 0");
+                            t.HasCheckConstraint("CK_LeaveMovementDelta", "[Degisim] <> 0");
                         });
                 });
 
@@ -1625,57 +1836,71 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("Icerik");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<Guid?>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<DateTimeOffset?>("ReadAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("OkunduZaman");
 
                     b.Property<Guid>("RecipientId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AliciId");
 
                     b.Property<string>("RecipientRole")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("AliciRol");
 
                     b.Property<string>("RelatedKind")
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("IlgiliTur");
 
                     b.Property<Guid?>("RelatedRecordId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IlgiliKayitId");
 
                     b.Property<Guid>("SenderId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GonderenId");
 
                     b.Property<string>("SenderRole")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("GonderenRol");
 
                     b.Property<DateTimeOffset>("SentAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("GonderildiZaman");
 
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Konu");
 
                     b.Property<Guid?>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.HasKey("Id");
 
@@ -1687,441 +1912,535 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("SenderId", "SentAt");
 
-                    b.ToTable("ProgramMessage", (string)null);
+                    b.ToTable("ProgramMesajlar", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramMonthlyClose", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<DateTimeOffset>("LockedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("KilitlendiZaman");
 
                     b.Property<Guid>("LockedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KilitleyenId");
 
                     b.Property<int>("Month")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Ay");
 
                     b.Property<Guid?>("PreviousVersionId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OncekiSurumNoId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("SourceSha256")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("KaynakSha256");
 
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Durum");
 
                     b.Property<int>("Version")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("SurumNo");
 
                     b.Property<int>("Year")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Yil");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Faculty", "Year", "Month", "Version")
                         .IsUnique();
 
-                    b.ToTable("ProgramMonthlyClose", (string)null);
+                    b.ToTable("ProgramAylikKapanislar", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramMonthlyCloseDay", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<int>("ActualMinutes")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("GerceklesenDakika");
 
                     b.Property<string>("ActualUnitName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("GerceklesenBirimAd");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("ResponsibleName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("SorumluAd");
 
                     b.Property<Guid>("RowId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SatirId");
 
                     b.Property<bool>("TrainingExcuse")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("EgitimMazeret");
 
                     b.Property<bool>("TrainingVerified")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("EgitimDogrulandiMi");
 
                     b.Property<string>("WorkCode")
                         .IsRequired()
                         .HasMaxLength(2)
-                        .HasColumnType("nvarchar(2)");
+                        .HasColumnType("nvarchar(2)")
+                        .HasColumnName("CalismaKod");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RowId", "Date")
                         .IsUnique();
 
-                    b.ToTable("ProgramMonthlyCloseDay", (string)null);
+                    b.ToTable("ProgramAylikKapanisGunleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramMonthlyCloseRow", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<int>("AbsentDates")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("GelmediTarihler");
 
                     b.Property<string>("AcademicDepartment")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("AkademikBolum");
 
                     b.Property<string>("ActualUnitNames")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("GerceklesenBirimAdlar");
 
                     b.Property<decimal?>("Amount")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("Tutar");
 
                     b.Property<Guid>("CloseId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KapanisId");
 
                     b.Property<string>("ControlState")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("KontrolDurum");
 
                     b.Property<string>("Iban")
                         .IsRequired()
                         .HasMaxLength(34)
-                        .HasColumnType("nvarchar(34)");
+                        .HasColumnType("nvarchar(34)")
+                        .HasColumnName("Iban");
 
                     b.Property<string>("IbanVerificationStatus")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("IbanDogrulamaDurumKodu");
 
                     b.Property<int>("LeaveDates")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("IzinTarihler");
 
                     b.Property<decimal>("LeaveDebit")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("IzinDusum");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<bool>("PaymentReady")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("OdemeHazirMi");
 
                     b.Property<string>("ResponsibleNames")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SorumluAdlar");
 
                     b.Property<string>("StudentName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("OgrenciAd");
 
                     b.Property<string>("StudentNo")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("OgrenciNo");
 
                     b.Property<string>("TcNo")
                         .IsRequired()
                         .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)");
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("TcNo");
 
                     b.Property<int>("TrainingExcuseDates")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("EgitimMazeretTarihler");
 
                     b.Property<int>("VerifiedTrainingDates")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DogrulandiEgitimTarihler");
 
                     b.Property<int>("VerifiedWorkDates")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DogrulandiCalismaTarihler");
 
                     b.Property<int>("VerifiedWorkMinutes")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DogrulandiCalismaDakika");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CloseId", "ParticipationId")
                         .IsUnique();
 
-                    b.ToTable("ProgramMonthlyCloseRow", (string)null);
+                    b.ToTable("ProgramAylikKapanisSatirlari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramNotice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<Guid>("By")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Yapan");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Message")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Mesaj");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Durum");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId");
 
-                    b.ToTable("ProgramProgramNotice");
+                    b.ToTable("ProgramBildirimler");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanChangeRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<int>("BaseVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("TemelSurumNo");
 
                     b.Property<Guid>("PlanId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("ReviewNote")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("IncelemeNot");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("IncelendiZaman");
 
                     b.Property<Guid?>("ReviewedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("InceleyenId");
 
                     b.Property<string>("SnapshotJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AnlikGoruntuJson");
 
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Durum");
 
                     b.Property<DateTimeOffset>("SubmittedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("GonderildiZaman");
 
                     b.Property<Guid>("SubmittedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GonderenId");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlanId", "State")
                         .IsUnique()
-                        .HasFilter("[State] = 'Bekliyor'");
+                        .HasFilter("[Durum] = 'Bekliyor'");
 
-                    b.ToTable("ProgramProgramPlanChangeRequest");
+                    b.ToTable("ProgramPlanDegisiklikTalepleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanDraft", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<int>("BasePlanVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("TemelPlanSurumNo");
 
                     b.Property<DateTimeOffset>("ChangedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("DegistiZaman");
 
                     b.Property<Guid>("ChangedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DegistirenId");
 
                     b.Property<int>("Month")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Ay");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Surum");
 
                     b.Property<string>("SnapshotJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AnlikGoruntuJson");
 
                     b.Property<int>("Year")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Yil");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId", "Year", "Month")
                         .IsUnique();
 
-                    b.ToTable("ProgramProgramPlanDraft");
+                    b.ToTable("ProgramPlanTaslaklari");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPlanRevision", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Islem");
 
                     b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IslemiYapanId");
 
                     b.Property<DateTimeOffset>("At")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Zaman");
 
                     b.Property<Guid>("PlanId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanId");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Gerekce");
 
                     b.Property<string>("SnapshotJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AnlikGoruntuJson");
 
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Durum");
 
                     b.Property<int>("Version")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("SurumNo");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlanId", "Version")
                         .IsUnique();
 
-                    b.ToTable("ProgramProgramPlanRevision");
+                    b.ToTable("ProgramPlanSurumleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramPolicy", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Id");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("AbsenceLimit")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DevamsizlikSinir");
 
                     b.Property<decimal>("DailyHours")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("GunlukSaat");
 
                     b.Property<int>("EditFromDay")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DuzenlemeGecerliBaslangicGun");
 
                     b.Property<int>("EditUntilDay")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("DuzenlemeGecerliBitisGun");
 
                     b.Property<decimal>("LeaveDays")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("IzinGunler");
 
                     b.Property<int>("MaxPlanningMonthsAhead")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("AzamiPlanlamaAylarIleri");
 
                     b.Property<decimal>("WarningDays")
                         .HasPrecision(9, 2)
-                        .HasColumnType("decimal(9,2)");
+                        .HasColumnType("decimal(9,2)")
+                        .HasColumnName("UyariGunler");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ProgramProgramPolicy");
+                    b.ToTable("ProgramKurallar");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramSignatureEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Tur");
 
                     b.Property<string>("Note")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Not");
 
                     b.Property<Guid>("PlannedDayId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PlanlananGunId");
 
                     b.Property<DateTimeOffset>("RecordedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("KaydedildiZaman");
 
                     b.Property<Guid>("RecordedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KaydedenId");
 
                     b.Property<string>("SheetReference")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("SayfaBasvuru");
 
                     b.Property<DateTimeOffset>("SignedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ImzalandiZaman");
 
                     b.Property<Guid>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.HasKey("Id");
 
@@ -2130,9 +2449,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("PlannedDayId", "Kind")
                         .IsUnique();
 
-                    b.ToTable("ProgramSignatureEvent", null, t =>
+                    b.ToTable("ProgramImzaKayitlari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_SignatureKind", "[Kind] IN ('Entry','Exit')");
+                            t.HasCheckConstraint("CK_SignatureKind", "[Tur] IN ('Entry','Exit')");
                         });
                 });
 
@@ -2140,76 +2459,93 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("Department")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Bolum");
 
                     b.Property<Guid?>("DepartmentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BolumId");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Eposta");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Iban")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Iban");
 
                     b.Property<string>("IbanOwnerName")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("IbanSahipAd");
 
                     b.Property<string>("IbanVerificationSource")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("IbanDogrulamaKaynak");
 
                     b.Property<string>("IbanVerificationStatus")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("IbanDogrulamaDurumKodu");
 
                     b.Property<DateTimeOffset?>("IbanVerifiedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("IbanDogrulandiZaman");
 
                     b.Property<Guid?>("IbanVerifiedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("IbanDogrulayanId");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Ad");
 
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Telefon");
 
                     b.Property<int>("RegistrationYear")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("KayitYil");
 
                     b.Property<string>("StudentNo")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("OgrenciNo");
 
                     b.Property<string>("TcNo")
                         .IsRequired()
                         .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)");
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("TcNo");
 
                     b.HasKey("Id");
 
@@ -2224,9 +2560,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("TcNo")
                         .IsUnique();
 
-                    b.ToTable("ProgramProgramStudent", null, t =>
+                    b.ToTable("ProgramOgrenciler", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramIbanStatus", "[IbanVerificationStatus] IN ('Unverified','Verified','Rejected')");
+                            t.HasCheckConstraint("CK_ProgramIbanStatus", "[IbanDogrulamaDurumKodu] IN ('Unverified','Verified','Rejected')");
                         });
                 });
 
@@ -2234,25 +2570,32 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("AssignedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AtandiZaman");
 
                     b.Property<Guid>("AssignedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AtayanId");
 
                     b.Property<DateOnly>("From")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBaslangic");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<Guid>("StaffId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PersonelId");
 
                     b.Property<DateOnly?>("Until")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBitis");
 
                     b.HasKey("Id");
 
@@ -2260,9 +2603,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("StaffId", "From");
 
-                    b.ToTable("ProgramProgramStudentStaffAssignment", null, t =>
+                    b.ToTable("ProgramOgrenciSorumluAtamalari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramStudentStaffDates", "[Until] IS NULL OR [Until] >= [From]");
+                            t.HasCheckConstraint("CK_ProgramStudentStaffDates", "[GecerliBitis] IS NULL OR [GecerliBitis] >= [GecerliBaslangic]");
                         });
                 });
 
@@ -2270,30 +2613,38 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("AssignedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AtandiZaman");
 
                     b.Property<Guid>("AssignedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AtayanId");
 
                     b.Property<DateOnly>("From")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBaslangic");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Tur");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<Guid>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.Property<DateOnly?>("Until")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBitis");
 
                     b.HasKey("Id");
 
@@ -2301,9 +2652,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("ParticipationId", "Kind", "From");
 
-                    b.ToTable("ProgramProgramStudentUnitAssignment", null, t =>
+                    b.ToTable("ProgramOgrenciBirimAtamalari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramStudentUnitDates", "[Kind] IN ('Initial','Actual') AND ([Until] IS NULL OR [Until] >= [From])");
+                            t.HasCheckConstraint("CK_ProgramStudentUnitDates", "[Tur] IN ('Initial','Actual') AND ([GecerliBitis] IS NULL OR [GecerliBitis] >= [GecerliBaslangic])");
                         });
                 });
 
@@ -2311,108 +2662,132 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("AssignedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AtandiZaman");
 
                     b.Property<Guid>("AssignedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AtayanId");
 
                     b.Property<bool>("Completed")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Tamamlandi");
 
                     b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("TamamlandiZaman");
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Aciklama");
 
                     b.Property<DateOnly>("Due")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Vade");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipationId");
 
-                    b.ToTable("ProgramProgramTask");
+                    b.ToTable("ProgramGorevler");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramTraining", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Announcement")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Duyuru");
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("OlusturulduZaman");
 
                     b.Property<Guid>("CreatedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OlusturanId");
 
                     b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("Tarih");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Unvan");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Faculty", "Date")
                         .IsUnique();
 
-                    b.ToTable("ProgramTraining", (string)null);
+                    b.ToTable("ProgramEgitimler", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramUnitStaffAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("AssignedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AtandiZaman");
 
                     b.Property<Guid>("AssignedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AtayanId");
 
                     b.Property<DateOnly>("From")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBaslangic");
 
                     b.Property<string>("Period")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Donem");
 
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Rol");
 
                     b.Property<Guid>("StaffId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PersonelId");
 
                     b.Property<Guid>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.Property<DateOnly?>("Until")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasColumnName("GecerliBitis");
 
                     b.HasKey("Id");
 
@@ -2420,9 +2795,9 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("UnitId", "Period", "Role", "From");
 
-                    b.ToTable("ProgramProgramUnitStaffAssignment", null, t =>
+                    b.ToTable("ProgramBirimPersonelAtamalari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramUnitStaffDates", "[Until] IS NULL OR [Until] >= [From]");
+                            t.HasCheckConstraint("CK_ProgramUnitStaffDates", "[GecerliBitis] IS NULL OR [GecerliBitis] >= [GecerliBaslangic]");
                         });
                 });
 
@@ -2430,61 +2805,76 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid?>("AcademicDepartmentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AkademikBolumId");
 
                     b.Property<bool>("Active")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
 
                     b.Property<string>("AttendanceMethod")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("DevamYontem");
 
                     b.Property<int?>("Capacity")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("Kapasite");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("Kod");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<double?>("Latitude")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("Enlem");
 
                     b.Property<string>("LocationDescription")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("KonumAciklama");
 
                     b.Property<string>("LocationType")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("KonumTurKodu");
 
                     b.Property<double?>("Longitude")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("Boylam");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Ad");
 
                     b.Property<bool>("OutsideFaculty")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("FakulteDisindaMi");
 
                     b.Property<Guid?>("ParentUnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UstBirimId");
 
                     b.Property<double>("RadiusMeters")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasColumnName("YaricapMetre");
 
                     b.HasKey("Id");
 
@@ -2492,16 +2882,16 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasFilter("[Code] <> ''");
+                        .HasFilter("[Kod] <> ''");
 
                     b.HasIndex("ParentUnitId");
 
                     b.HasIndex("Faculty", "Name")
                         .IsUnique();
 
-                    b.ToTable("ProgramProgramWorkUnit", null, t =>
+                    b.ToTable("ProgramCalismaBirimleri", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProgramUnitAttendance", "([OutsideFaculty] = 0 AND [AttendanceMethod] = 'QR') OR ([OutsideFaculty] = 1 AND [AttendanceMethod] = 'Signature')");
+                            t.HasCheckConstraint("CK_ProgramUnitAttendance", "([FakulteDisindaMi] = 0 AND [DevamYontem] = 'QR') OR ([FakulteDisindaMi] = 1 AND [DevamYontem] = 'Signature')");
                         });
                 });
 
@@ -2509,35 +2899,41 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("DayKey")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("GunAnahtar");
 
                     b.Property<TimeOnly>("EntryTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("GirisSaat");
 
                     b.Property<TimeOnly>("ExitTime")
-                        .HasColumnType("time");
+                        .HasColumnType("time")
+                        .HasColumnName("CikisSaat");
 
                     b.Property<string>("Scope")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Kapsam");
 
                     b.Property<int>("WindowMinutes")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("PencereDakika");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Scope", "DayKey")
                         .IsUnique();
 
-                    b.ToTable("ProgramQrSchedule", null, t =>
+                    b.ToTable("ProgramQrZamanlamalari", null, t =>
                         {
-                            t.HasCheckConstraint("CK_QrScheduleMinutes", "[WindowMinutes] BETWEEN 1 AND 120");
+                            t.HasCheckConstraint("CK_QrScheduleMinutes", "[PencereDakika] BETWEEN 1 AND 120");
                         });
                 });
 
@@ -2545,43 +2941,52 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<Guid>("CreatedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OlusturanId");
 
                     b.Property<DateTimeOffset>("End")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Bitis");
 
                     b.Property<string>("Faculty")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Fakulte");
 
                     b.Property<Guid?>("GroupId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GrupId");
 
                     b.Property<string>("Operation")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Islem");
 
                     b.Property<string>("Secret")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("GizliAnahtar");
 
                     b.Property<DateTimeOffset>("Start")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("Baslangic");
 
                     b.Property<Guid?>("UnitId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
 
                     b.HasKey("Id");
 
                     b.HasIndex("UnitId", "Start");
 
-                    b.ToTable("ProgramQrWindow", null, t =>
+                    b.ToTable("ProgramQrPencereleri", null, t =>
                         {
-                            t.HasCheckConstraint("CK_QrOperation", "[Operation] IN ('Entry','Exit')");
+                            t.HasCheckConstraint("CK_QrOperation", "[Islem] IN ('Entry','Exit')");
                         });
                 });
 
@@ -2589,14 +2994,16 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<string>("Period")
                         .HasMaxLength(9)
-                        .HasColumnType("nvarchar(9)");
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("Donem");
 
                     b.Property<bool>("Manual")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Manuel");
 
                     b.HasKey("Period");
 
-                    b.ToTable("ProgramRegistrationPeriod");
+                    b.ToTable("ProgramKayitDonemleri");
 
                     b.HasData(
                         new
@@ -2610,53 +3017,65 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("At")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Zaman");
 
                     b.Property<Guid>("By")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Yapan");
 
                     b.Property<bool>("Completed")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("Tamamlandi");
 
                     b.Property<string>("Note")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Not");
 
                     b.Property<Guid>("TaskId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GorevId");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TaskId");
 
-                    b.ToTable("ProgramTaskEvaluation");
+                    b.ToTable("ProgramGorevDegerlendirmeleri");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.TrainingAttendance", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Note")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Not");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<Guid>("TrainingId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EgitimId");
 
                     b.Property<DateTimeOffset>("VerifiedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("DogrulandiZaman");
 
                     b.Property<Guid>("VerifiedBy")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DogrulayanId");
 
                     b.HasKey("Id");
 
@@ -2665,36 +3084,43 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("TrainingId", "ParticipationId")
                         .IsUnique();
 
-                    b.ToTable("ProgramTrainingAttendance", (string)null);
+                    b.ToTable("ProgramEgitimKatilimlari", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.TrainingExcuse", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
 
                     b.Property<string>("Explanation")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Aciklama");
 
                     b.Property<string>("OriginalFileName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("AsilDosyaAd");
 
                     b.Property<Guid>("ParticipationId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("KatilimId");
 
                     b.Property<string>("StoredFileName")
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("SaklandiDosyaAd");
 
                     b.Property<DateTimeOffset>("SubmittedAt")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("GonderildiZaman");
 
                     b.Property<Guid>("TrainingId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EgitimId");
 
                     b.HasKey("Id");
 
@@ -2703,28 +3129,32 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.HasIndex("TrainingId", "ParticipationId")
                         .IsUnique();
 
-                    b.ToTable("ProgramTrainingExcuse", (string)null);
+                    b.ToTable("ProgramEgitimMazeretleri", (string)null);
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.WeeklyClassDay", b =>
                 {
                     b.Property<Guid>("StudentId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OgrenciId");
 
                     b.Property<int>("Weekday")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("HaftaGunu");
 
                     b.Property<bool>("AfternoonClass")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("OgleSonraDers");
 
                     b.Property<bool>("MorningClass")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasColumnName("SabahDers");
 
                     b.HasKey("StudentId", "Weekday");
 
-                    b.ToTable("ProgramWeeklyClassDay", null, t =>
+                    b.ToTable("ProgramHaftalikDersGunleri", null, t =>
                         {
-                            t.HasCheckConstraint("CK_WeeklyClassWeekday", "[Weekday] BETWEEN 1 AND 5");
+                            t.HasCheckConstraint("CK_WeeklyClassWeekday", "[HaftaGunu] BETWEEN 1 AND 5");
                         });
                 });
 

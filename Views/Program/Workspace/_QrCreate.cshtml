@@ -3,7 +3,7 @@
 @{var manager=Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
   var qrUnits=Model.WorkUnits.Where(u=>u.Active&&!u.OutsideFaculty&&u.AttendanceMethod=="QR").ToList();}
 @if(manager){
-    <section class="card p-3 mb-3" aria-labelledby="daily-qr-heading">
+    <section class="card p-3 mb-3 program-staff-qr" aria-labelledby="daily-qr-heading">
         <h2 id="daily-qr-heading" class="h5">Dinamik giriş ve çıkış QR kodu</h2>
         <p>Teknoloji Fakültesi içindeki birim için giriş 08.30–09.00, çıkış 16.30–17.00. Kod 20 saniyede yenilenir. Okutma yalnız kanıttır; günlük devamı yetkili personel kesinleştirir.</p>
         @if(qrUnits.Count==0){<p role="status">Yetki alanınızda QR kullanan aktif birim bulunmuyor.</p>}

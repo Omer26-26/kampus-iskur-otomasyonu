@@ -1,12 +1,14 @@
 using System.Data;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using System.ComponentModel.DataAnnotations;
 using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
 using IskurOtomasyonu.Models.Sql;
 using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace IskurOtomasyonu.Controllers;
 
@@ -70,9 +72,11 @@ public sealed class UnitHierarchyController(
                 .ToList();
         }
         var participationIds = students.Select(p => p.Id).ToList();
+        var programStudentIds = students.Select(p => p.StudentId).Distinct().ToList();
         var model = new UnitHierarchyPage
         {
-            Role = access.Role, Period = period, Today = today,
+            Role = access.Role, CanProvisionAccounts = !HostedDemoAccountCatalog.IsHostedStaff(access.ActorId),
+            Period = period, Today = today,
             FilterDepartmentId = departmentId, FilterStatus = status,
             FilterCurrentUnitId = currentUnitId, Units = units,
             Departments = await db.Departments.AsNoTracking()
@@ -92,6 +96,9 @@ public sealed class UnitHierarchyController(
             PersonalAssignments = await db.StudentStaffAssignments.AsNoTracking()
                 .Where(a => participationIds.Contains(a.ParticipationId))
                 .OrderBy(a => a.From).ToListAsync(),
+            AccountStudentIds = (await db.AccountLinks.AsNoTracking()
+                .Where(link => programStudentIds.Contains(link.ProgramStudentId))
+                .Select(link => link.ProgramStudentId).ToListAsync()).ToHashSet(),
             Participations = students
         };
         return View(model);
@@ -102,9 +109,8 @@ public sealed class UnitHierarchyController(
         string? personnelNumber, string? period)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (access.Role != ProgramRoles.Secretary) return StatusCode(403);
-        if (role is not (ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff))
-            return Error("Geçersiz personel rolü.", period);
+        if (HostedDemoAccountCatalog.IsHostedStaff(access.ActorId)) return StatusCode(403);
+        if (!AccountProvisioningPolicy.CanCreateStaff(access.Role, role)) return StatusCode(403);
         var username = AccountConventions.NormalizeStaffUsername(email);
         fullName = fullName?.Trim() ?? "";
         personnelNumber = string.IsNullOrWhiteSpace(personnelNumber) ? null : personnelNumber.Trim();
@@ -120,7 +126,13 @@ public sealed class UnitHierarchyController(
         {
             Id = Guid.NewGuid(), Username = username, FullName = fullName,
             Role = role, Faculty = ProgramRoles.ProgramFaculty,
-            Title = role == ProgramRoles.UnitResponsible ? "Birim sorumlusu" : "Sorumlu personel",
+            Title = role switch
+            {
+                ProgramRoles.TechnicalAdmin => "Teknik yönetici",
+                ProgramRoles.Secretary => "Fakülte sekreteri",
+                ProgramRoles.UnitResponsible => "Birim sorumlusu",
+                _ => "Sorumlu personel"
+            },
             PersonnelNumber = personnelNumber,
             PasswordSalt = Convert.ToBase64String(salt),
             PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(
@@ -135,7 +147,7 @@ public sealed class UnitHierarchyController(
         {
             await accounts.SaveChangesAsync();
             await accounts.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO ProgramProgramAudit ([At], [Actor], [Action], [Record], [Detail], [Faculty], [RequestId])
+                INSERT INTO ProgramIslemKayitlari ([Zaman], [IslemiYapan], [Islem], [Kayit], [Ayrinti], [Fakulte], [TalepId])
                 VALUES ({clock.GetUtcNow().UtcDateTime}, {access.ActorId.ToString()}, {"Personel oluşturuldu"},
                     {staff.Id.ToString()}, {$"{staff.Username}; {role}"}, {ProgramRoles.ProgramFaculty},
                     {HttpContext.TraceIdentifier});
@@ -153,6 +165,85 @@ public sealed class UnitHierarchyController(
             return Error("Personel hesabı oluşturulamadı; işlem geri alındı.", period);
         }
         TempData["UnitCredential"] = $"{staff.Username} · İlk giriş parolası: {password}";
+        return RedirectToAction(nameof(Index), new { period });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateStudentAccount(Guid participationId, string? period)
+    {
+        if (!await access.Load(HttpContext.Session)) return Unauthorized();
+        if (HostedDemoAccountCatalog.IsHostedStaff(access.ActorId)) return StatusCode(403);
+        if (access.Role != ProgramRoles.Secretary) return StatusCode(403);
+        var participant = await access.Scope(db.Participations.AsNoTracking().Include(p => p.Student))
+            .SingleOrDefaultAsync(p => p.Id == participationId);
+        if (participant is null || participant.Student.Faculty != ProgramRoles.ProgramFaculty)
+            return StatusCode(403);
+        var person = participant.Student;
+        var member = await db.LegacyMembers.AsNoTracking().SingleOrDefaultAsync(m =>
+            m.TcNo == person.TcNo && m.StudentNo == person.StudentNo);
+        if (member is null || !AccountProvisioningPolicy.MatchesStudentRecord(person, member))
+            return Error("Öğrencinin doğrulanmış kayıt bilgileri bulunamadı veya profille uyuşmuyor.", period);
+        if (!person.Active || participant.End is not null && participant.End < Today)
+            return Error("Pasif katılım için yeni giriş hesabı açılamaz.", period);
+        var email = person.Email.Trim().ToLowerInvariant();
+        if (!AccountConventions.TryParseStudentNumber(person.StudentNo, out _) ||
+            !Regex.IsMatch(person.TcNo, @"^[1-9][0-9]{10}$") ||
+            !new EmailAddressAttribute().IsValid(email) ||
+            !email.EndsWith("@ogr.selcuk.edu.tr", StringComparison.Ordinal))
+            return Error("Öğrenci numarası, kimlik veya okul e-postası geçersiz.", period);
+        if (await db.AccountLinks.AnyAsync(l => l.ProgramStudentId == person.Id || l.MemberId == member.Id) ||
+            await accounts.Students.AnyAsync(s => s.TcNo == person.TcNo ||
+                s.StudentNo == person.StudentNo || s.StudentEmail == email))
+            return Error("Bu öğrencinin giriş hesabı veya hesap bağlantısı zaten var.", period);
+
+        var password = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var account = new SqlStudentEntity
+        {
+            Id = Guid.NewGuid(), StudentNo = person.StudentNo, TcNo = person.TcNo,
+            StudentEmail = email, FirstName = member.FirstName, LastName = member.LastName,
+            Faculty = person.Faculty, Department = person.Department,
+            Phone = person.Phone, Password = StudentPassword.Hash(password),
+            CreatedAt = clock.GetUtcNow().UtcDateTime
+        };
+        await using var tx = await accounts.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        try
+        {
+            // The program profile and legacy member already exist; creating an account
+            // only attaches login credentials and never starts a participation.
+            accounts.Students.Add(account);
+            accounts.AccountLinks.Add(new StudentAccountLink
+            {
+                AccountId = account.Id, ProgramStudentId = person.Id, MemberId = member.Id
+            });
+            await accounts.SaveChangesAsync();
+
+            // Share the same SQL transaction for the audit so a failed audit cannot
+            // leave an active account with an undisclosed one-time password.
+            var auditOptions = new DbContextOptionsBuilder<ProgramDbContext>()
+                .UseSqlServer(accounts.Database.GetDbConnection()).Options;
+            await using var auditDb = new ProgramDbContext(auditOptions);
+            await auditDb.Database.UseTransactionAsync(tx.GetDbTransaction());
+            auditDb.Audits.Add(new ProgramAudit
+            {
+                At = clock.GetUtcNow().UtcDateTime, Actor = access.ActorId.ToString(),
+                Faculty = ProgramRoles.ProgramFaculty, RequestId = HttpContext.TraceIdentifier,
+                Action = "Öğrenci giriş hesabı oluşturuldu", Record = person.Id.ToString(),
+                Detail = $"HesapId={account.Id}; OgrenciNo={person.StudentNo}"
+            });
+            await auditDb.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogWarning(ex, "Öğrenci hesabı veya bağlantısı çakıştı: {ProgramStudentId}", person.Id);
+            return Error("Öğrenci hesabı zaten var veya kayıt bilgileri çakışıyor.", period);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Öğrenci hesabı ve işlem izi birlikte kaydedilemedi: {ProgramStudentId}", person.Id);
+            return Error("Öğrenci hesabı oluşturulamadı; işlem geri alındı.", period);
+        }
+        TempData["UnitCredential"] = $"Öğrenci {person.StudentNo} · İlk giriş parolası: {password}";
         return RedirectToAction(nameof(Index), new { period });
     }
 

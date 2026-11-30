@@ -24,7 +24,7 @@ internal static class LeaveNotificationTests
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var clock = new FrozenClock(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.FromHours(3)));
         var student = new ProgramStudent
@@ -95,8 +95,12 @@ internal static class LeaveNotificationTests
         { ControllerContext = new() { HttpContext = new DefaultHttpContext { Session = session } } };
         controller.TempData = new TempDataDictionary(controller.HttpContext, new MemoryTempData());
 
-        check(await controller.TakeLeave(period.Id, dates[0], "Ders dışı kişisel izin")
-              is RedirectToActionResult, "İzin doğrudan alınır");
+        var firstResult = await controller.TakeLeave(period.Id, dates[0], "Ders dışı kişisel izin");
+        check(firstResult is RedirectToActionResult { RouteValues: { } route } &&
+              route["view"]?.ToString() == "leave" &&
+              route["year"]?.ToString() == dates[0].Year.ToString() &&
+              route["month"]?.ToString() == dates[0].Month.ToString(),
+            "İzin doğrudan alınır ve aynı ayın izin takvimine dönülür");
         var first = await db.Leaves.SingleAsync(l => l.Start == dates[0]);
         var firstMessage = await db.Set<ProgramMessage>().SingleAsync();
         check(firstMessage.RecipientId == worker.Id &&

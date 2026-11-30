@@ -14,7 +14,7 @@
     var visibleTrainings = Model.Data.Trainings.Where(t => t.Date.ToString("yyyy-MM") == month && Model.Members.Any(m => t.Faculty == null || t.Faculty == m.Faculty)).OrderBy(t => t.Date).ToList();
 }
 <link rel="stylesheet" href="~/css/attendance.css" asp-append-version="true" />
-<div class="container-fluid px-lg-4 py-4 attendance-page">
+<div class="container-fluid px-lg-4 py-4 attendance-page @(Model.IsAdmin ? "" : "student-timesheet")">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4"><div><div class="small text-secondary">İŞKUR GENÇLİK PROGRAMI</div><h1 class="h3 fw-bold mt-2">@(Model.IsAdmin ? "Aylık Puantaj Çizelgesi" : "Puantajım ve Eğitimlerim")</h1></div><div class="d-flex gap-2 flex-wrap">@if (Model.IsAdmin) { <button class="btn btn-warning" data-bs-toggle="collapse" data-bs-target="#trainingForm">+ Eğitim ekle</button> } else { <a class="btn btn-outline-primary" asp-action="Index" asp-route-plan="true" asp-route-week="@Model.Week.ToString("yyyy-MM-dd")">Çalışma günlerimi düzenle</a> }<a asp-action="Export" asp-route-month="@month" class="btn btn-success">Excel indir (.xlsx)</a></div></div>
     @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger">@error</div> }
     @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success">@success</div> }
@@ -26,6 +26,36 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3"><div class="d-flex gap-3 align-items-center"><a class="btn btn-light" asp-action="Index" asp-route-month="@Model.Week.AddMonths(-1).ToString("yyyy-MM")" aria-label="Önceki ay">←</a><strong>@Model.Week.ToString("MMMM yyyy", culture)</strong><a class="btn btn-light" asp-action="Index" asp-route-month="@Model.Week.AddMonths(1).ToString("yyyy-MM")" aria-label="Sonraki ay">→</a></div><form method="get" class="d-flex gap-2"><input name="month" type="month" value="@month" class="form-control" aria-label="Ay seç" /><button class="btn btn-primary">Göster</button></form></div>
     <div class="d-flex gap-3 flex-wrap small mb-3"><span class="attendance-key">P · Çalışma planlandı</span><span class="attendance-key">T · Eğitim planlandı</span><span class="attendance-key present">1 · Geldi</span><span class="attendance-key absent">G · Gelmedi</span><span class="attendance-key leave">İ · İzinli</span><span class="attendance-key training">E · Eğitime katıldı</span></div>
     <p class="small text-secondary">P ve T gerçekleşmiş katılım sayılmaz. Toplam iş günü = 1 + E. Günlük çalışan sayısı yalnızca 1 olan hücreleri sayar. Başlangıç tarihinden önce ve son katılım tarihinden sonra gün planlanmaz.</p>
+    @if (!Model.IsAdmin)
+    {
+        <section class="student-puantaj-list" aria-label="Günlük puantaj kayıtları">
+            <h2>Günlük kayıtlar</h2>
+            @foreach (var member in Model.Members)
+            {
+                var dayRows = Enumerable.Range(0, length)
+                    .Select(d => new { Date = Model.Week.AddDays(d), Status = AttendanceService.Cell(Model.Data, member, Model.Week.AddDays(d)) })
+                    .Where(row => !string.IsNullOrEmpty(row.Status)).OrderByDescending(row => row.Date).ToList();
+                <h3>@member.FirstName @member.LastName</h3>
+                <div class="student-puantaj-summary"><span>Birim <strong>@Model.Units.GetValueOrDefault(member.Id, "Atanmadı")</strong></span><span>Toplam iş günü <strong>@dayRows.Count(row => AttendanceService.Worked(row.Status))</strong></span></div>
+                @if (dayRows.Count == 0)
+                {
+                    <p class="student-puantaj-empty">Bu ay için puantaj kaydı bulunmuyor.</p>
+                }
+                else
+                {
+                    <ol>
+                    @foreach (var row in dayRows)
+                    {
+                        var state = row.Status switch { "1" => "present", "G" => "absent", "İ" => "leave", "E" => "training", "T" => "planned-training", _ => "planned" };
+                        var label = row.Status switch { "1" => "Geldi", "G" => "Gelmedi", "İ" => "İzinli", "E" => "Eğitime katıldı", "T" => "Eğitim planlandı", _ => "Çalışma planlandı" };
+                        <li class="student-puantaj-card"><time datetime="@row.Date.ToString("yyyy-MM-dd")"><strong>@row.Date.Day</strong><span>@row.Date.ToDateTime(TimeOnly.MinValue).ToString("MMM ddd", culture)</span></time><div><span class="student-puantaj-state is-@state">@row.Status · @label</span><small>@row.Date.ToString("dd MMMM yyyy, dddd", culture)</small></div></li>
+                    }
+                    </ol>
+                }
+            }
+            @if (Model.Members.Count == 0) { <p class="student-puantaj-empty">Bu ay için katılım kaydı bulunmuyor.</p> }
+        </section>
+    }
     @if (Model.IsAdmin) {
     <form asp-action="Finish" method="post" class="card card-body mb-3"><h2 class="h6">Günlük yoklamayı tamamla</h2><div class="d-flex flex-wrap align-items-center gap-3"><input type="date" name="date" class="form-control" style="max-width:200px" max="@AttendanceService.Today.ToString("yyyy-MM-dd")" value="@(Model.Week.ToString("yyyy-MM") == AttendanceService.Today.ToString("yyyy-MM") ? AttendanceService.Today.ToString("yyyy-MM-dd") : Model.Week.ToString("yyyy-MM-dd"))" aria-label="Yoklama günü" required /><label class="small"><input type="checkbox" name="checkedList" value="true" required /> Gelmeyenleri ve izinlileri işaretledim; kalanların katılımını kontrol ettim.</label><button class="btn btn-primary">Yoklamayı tamamla</button></div><p class="small text-secondary mt-2 mb-0">Bu işlem seçilen günün kalan P/T hücrelerini 1/E yapar. İzin ve devamsızlık kayıtları korunur.</p></form>
     }

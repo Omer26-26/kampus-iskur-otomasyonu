@@ -103,3 +103,27 @@
 .read-calendar-dot.task,.read-calendar-chip.task,.read-calendar-dayview-event.task {background:#fff3cf;color:#664c00;}
 .read-calendar-dot.attendance,.read-calendar-chip.attendance,.read-calendar-dayview-event.attendance {background:#e6edf9;color:#193c75;}
 .read-calendar-dot.training{background:#7a4b9b}.read-calendar-chip.training,.read-calendar-dayview-event.training{background:#f3eafa;color:#603b7c;border-color:#bb9bd3}
+
+/* A list complements the month and week grids on narrow screens without changing the plan. */
+.read-calendar-agenda-mode .read-calendar-scroll,.read-calendar-agenda-mode .read-calendar-scroll-controls{display:none!important}
+.read-calendar-agenda[hidden],.read-calendar-agenda-day[hidden],.read-calendar-agenda-event[hidden],.read-calendar-agenda-empty[hidden]{display:none!important}
+.read-calendar-agenda{display:grid;gap:12px;margin-top:12px}
+.read-calendar-agenda-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.read-calendar-agenda-toolbar>strong{font-size:.95rem;color:#102248}
+.read-calendar-agenda-toolbar>div{display:flex;gap:5px;max-width:100%;overflow-x:auto;padding:2px 0}
+.read-calendar-agenda-toolbar button{flex:none;min-height:38px;border:1px solid #d8e1ec;border-radius:8px;background:#fff;color:#425674;padding:7px 11px;font-size:.78rem;font-weight:700}
+.read-calendar-agenda-toolbar button[aria-pressed="true"]{border-color:#102248;background:#102248;color:#fff}
+.read-calendar-agenda-list{display:grid;gap:8px}
+.read-calendar-agenda-day{display:grid;grid-template-columns:58px minmax(0,1fr) 18px;align-items:start;gap:11px;width:100%;border:1px solid #e0e7f0;border-radius:12px;background:#fff;color:#102248;padding:11px 12px;text-align:left;box-shadow:0 2px 8px #0e1d3f08;cursor:pointer}
+.read-calendar-agenda-day:hover,.read-calendar-agenda-day:focus-visible{border-color:#6689c1;box-shadow:0 3px 12px #0e1d3f1a}
+.read-calendar-agenda-day:focus-visible,.read-calendar-agenda-toolbar button:focus-visible{outline:3px solid #e9bd37;outline-offset:2px}
+.read-calendar-agenda-date{display:grid;justify-items:center;align-content:center;min-height:52px;border-radius:8px;background:#eef3fa;color:#102248}
+.read-calendar-agenda-date strong{font-size:1.28rem;line-height:1.1}.read-calendar-agenda-date small{font-size:.68rem;text-transform:capitalize;color:#64748b}
+.read-calendar-agenda-events{display:grid;gap:5px;min-width:0}
+.read-calendar-agenda-event{display:grid;gap:2px;min-width:0;border-left:4px solid #8192ab;border-radius:5px;background:#f3f6fa;padding:6px 9px;color:#263a58}
+.read-calendar-agenda-event-title{font-size:.81rem;font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+.read-calendar-agenda-event small{font-size:.7rem;line-height:1.25;color:inherit;opacity:.82}
+.read-calendar-agenda-event.work{background:#e7f5ef;border-color:#167d61;color:#176449}.read-calendar-agenda-event.class{background:#fff5da;border-color:#ba8614;color:#805c0e}.read-calendar-agenda-event.exam{background:#fff0f0;border-color:#c54c52;color:#9b363c}.read-calendar-agenda-event.holiday{background:#edf1fa;border-color:#627bb0;color:#3e568b}.read-calendar-agenda-event.training{background:#f3eafa;border-color:#7a4b9b;color:#603b7c}.read-calendar-agenda-event.leave{background:#e5f3ed;border-color:#4f9b75;color:#15583c}.read-calendar-agenda-event.task{background:#fff3cf;border-color:#c69d22;color:#664c00}.read-calendar-agenda-event.attendance{background:#e6edf9;border-color:#5976b7;color:#193c75}
+.read-calendar-agenda-day>i{align-self:center;color:#8493a8;font-size:.8rem}
+.read-calendar-agenda-empty{margin:0;border:1px dashed #cbd6e6;border-radius:10px;padding:20px;text-align:center;color:#62748c;font-size:.82rem}
+@media(max-width:767px){.read-calendar-switch button{min-height:42px;padding:7px 11px}.read-calendar-agenda-toolbar>div{width:100%}.read-calendar-agenda-day{grid-template-columns:48px minmax(0,1fr) 12px;gap:8px;padding:9px}.read-calendar-agenda-date{min-height:46px}.read-calendar-agenda-date strong{font-size:1.1rem}.read-calendar-agenda-event-title{font-size:.79rem}}

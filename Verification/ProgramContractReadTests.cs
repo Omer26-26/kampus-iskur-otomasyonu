@@ -24,7 +24,7 @@ internal static class ProgramContractReadTests
         await db.Database.EnsureCreatedAsync();
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var root = new ProgramWorkUnit { Faculty = ProgramRoles.ProgramFaculty,
             Name = "Teknoloji ana birimi", Code = "API-ROOT" };

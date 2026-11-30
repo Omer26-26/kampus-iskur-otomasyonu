@@ -44,7 +44,7 @@ internal static class DirectLeaveApiTests
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var student = new ProgramStudent { TcNo = "10000009001", StudentNo = "233301901",
             Name = "API İzin Öğrencisi", Faculty = ProgramRoles.ProgramFaculty,

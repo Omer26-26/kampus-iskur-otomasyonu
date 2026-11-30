@@ -7,7 +7,11 @@ internal static class OneTimeProgramMigration
 {
     internal const string MarkerFileName = "apply-program-migrations-20261117.once";
     internal const string NovemberReleaseMarkerFileName = "apply-program-migrations-20261123.once";
+    internal const string TurkishSchemaMarkerFileName = "apply-program-migrations-20261130.once";
     private const string NovemberReleaseBaseline = "20261117182712_WeeklyClassSchedule";
+    private const string TurkishSchemaBaseline = "20261123152133_ProgramPlanDraft";
+    private const string TurkishSchemaMigration = "20261130164924_TurkishPhysicalDatabaseNames";
+    private const string TurkishLegacySnapshotMigration = "20261130165102_TurkishLegacySnapshot";
 
     private static readonly HashSet<string> AllowedMigrations =
     [
@@ -26,29 +30,58 @@ internal static class OneTimeProgramMigration
         "20261123152133_ProgramPlanDraft"
     ];
 
+    private static readonly HashSet<string> TurkishSchemaMigrations =
+    [
+        TurkishSchemaMigration
+    ];
+
     internal static async Task ApplyIfRequestedAsync(WebApplication app)
     {
         var markerDirectory = Path.Combine(app.Environment.ContentRootPath, "App_Data");
         var legacyMarker = Path.Combine(markerDirectory, MarkerFileName);
         var releaseMarker = Path.Combine(markerDirectory, NovemberReleaseMarkerFileName);
+        var turkishSchemaMarker = Path.Combine(markerDirectory, TurkishSchemaMarkerFileName);
         var legacyRequested = File.Exists(legacyMarker);
         var releaseRequested = File.Exists(releaseMarker);
-        if (!legacyRequested && !releaseRequested)
+        var turkishSchemaRequested = File.Exists(turkishSchemaMarker);
+        if (!legacyRequested && !releaseRequested && !turkishSchemaRequested)
+        {
+            // The current models require the renamed physical schema. Do not serve
+            // requests against the previous schema when an operator forgot the marker.
+            using var readinessScope = app.Services.CreateScope();
+            var readinessDb = readinessScope.ServiceProvider.GetService<ProgramDbContext>();
+            if (readinessDb is not null && readinessDb.Database.IsSqlServer())
+            {
+                var applied = await readinessDb.Database.GetAppliedMigrationsAsync();
+                if (!applied.Contains(TurkishSchemaMigration, StringComparer.Ordinal))
+                    throw new InvalidOperationException(
+                        $"Database schema is older than this application. Apply {TurkishSchemaMigration} " +
+                        $"with the {TurkishSchemaMarkerFileName} marker before starting the site.");
+                var legacyFactory = readinessScope.ServiceProvider.GetRequiredService<IDbContextFactory<LegacyDbContext>>();
+                await using var legacyDb = await legacyFactory.CreateDbContextAsync();
+                var legacyApplied = await legacyDb.Database.GetAppliedMigrationsAsync();
+                if (!legacyApplied.Contains(TurkishLegacySnapshotMigration, StringComparer.Ordinal))
+                    throw new InvalidOperationException(
+                        $"Archive migration history is older than this application. Apply {TurkishLegacySnapshotMigration} " +
+                        $"with the {TurkishSchemaMarkerFileName} marker before starting the site.");
+            }
             return;
-        if (legacyRequested && releaseRequested)
+        }
+        if ((legacyRequested ? 1 : 0) + (releaseRequested ? 1 : 0) + (turkishSchemaRequested ? 1 : 0) > 1)
             throw new InvalidOperationException("One-time migration stopped: multiple migration markers are present.");
 
-        var marker = releaseRequested ? releaseMarker : legacyMarker;
-        var allowedMigrations = releaseRequested ? NovemberReleaseMigrations : AllowedMigrations;
+        var marker = turkishSchemaRequested ? turkishSchemaMarker : releaseRequested ? releaseMarker : legacyMarker;
+        var allowedMigrations = turkishSchemaRequested ? TurkishSchemaMigrations : releaseRequested ? NovemberReleaseMigrations : AllowedMigrations;
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProgramDbContext>();
-        if (releaseRequested)
+        if (releaseRequested || turkishSchemaRequested)
         {
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToHashSet(StringComparer.Ordinal);
-            if (!applied.Contains(NovemberReleaseBaseline))
+            var baseline = turkishSchemaRequested ? TurkishSchemaBaseline : NovemberReleaseBaseline;
+            if (!applied.Contains(baseline))
                 throw new InvalidOperationException(
-                    $"One-time migration stopped: required baseline {NovemberReleaseBaseline} is not applied.");
+                    $"One-time migration stopped: required baseline {baseline} is not applied.");
         }
 
         var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
@@ -64,6 +97,24 @@ internal static class OneTimeProgramMigration
         if (remaining.Length > 0)
             throw new InvalidOperationException(
                 $"One-time migration incomplete: {string.Join(", ", remaining)}");
+
+        if (turkishSchemaRequested)
+        {
+            var legacyFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LegacyDbContext>>();
+            await using var legacyDb = await legacyFactory.CreateDbContextAsync();
+            var legacyPending = (await legacyDb.Database.GetPendingMigrationsAsync()).ToArray();
+            var unexpectedLegacy = legacyPending
+                .Where(id => id != TurkishLegacySnapshotMigration).ToArray();
+            if (unexpectedLegacy.Length > 0)
+                throw new InvalidOperationException(
+                    $"One-time archive snapshot migration stopped: unexpected pending migrations: {string.Join(", ", unexpectedLegacy)}");
+            if (legacyPending.Length > 0)
+                await legacyDb.Database.MigrateAsync();
+            var legacyRemaining = (await legacyDb.Database.GetPendingMigrationsAsync()).ToArray();
+            if (legacyRemaining.Length > 0)
+                throw new InvalidOperationException(
+                    $"One-time archive snapshot migration incomplete: {string.Join(", ", legacyRemaining)}");
+        }
 
         app.Logger.LogInformation("One-time program migrations completed: {MigrationIds}",
             string.Join(", ", pending));

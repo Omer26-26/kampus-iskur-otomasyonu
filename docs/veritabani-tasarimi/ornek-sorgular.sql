@@ -1,46 +1,52 @@
--- Salt okunur örnekler. Parametreli uygulama sorgularında aynı kimlik zinciri kullanılır.
+-- Salt okunur SSMS örnekleri. Fiziksel adlar 30.11.2026 Türkçe şemasına göredir.
+-- Örnek öğrenci numarasını sorgulayacağınız kayıtla değiştirin.
 DECLARE @StudentNo nvarchar(30)=N'990000101',@Year int=2026,@Month int=10;
 
 -- 1) Aynı öğrencinin bütün ayları, yılları ve katılım dönemleri.
-SELECT s.StudentNo,s.Name,t.Id ParticipationId,t.[Start],t.[End],p.Id PlanId,p.[Year],p.[Month],p.State,
-       SUM(d.Hours) PlannedHours
-FROM ProgramProgramStudent s
-JOIN ProgramParticipation t ON t.StudentId=s.Id
-JOIN ProgramMonthlyPlan p ON p.ParticipationId=t.Id
-LEFT JOIN ProgramPlannedDay d ON d.PlanId=p.Id
-WHERE s.StudentNo=@StudentNo
-GROUP BY s.StudentNo,s.Name,t.Id,t.[Start],t.[End],p.Id,p.[Year],p.[Month],p.State
-ORDER BY p.[Year],p.[Month],t.[Start];
+SELECT s.OgrenciNo,s.Ad,t.Id AS KatilimId,t.Baslangic,t.Bitis,
+       p.Id AS PlanId,p.Yil,p.Ay,p.Durum,SUM(d.Saat) AS PlanlananSaat
+FROM dbo.ProgramOgrenciler AS s
+JOIN dbo.ProgramKatilimlar AS t ON t.OgrenciId=s.Id
+JOIN dbo.ProgramAylikPlanlar AS p ON p.KatilimId=t.Id
+LEFT JOIN dbo.ProgramPlanliGunler AS d ON d.PlanId=p.Id
+WHERE s.OgrenciNo=@StudentNo
+GROUP BY s.OgrenciNo,s.Ad,t.Id,t.Baslangic,t.Bitis,p.Id,p.Yil,p.Ay,p.Durum
+ORDER BY p.Yil,p.Ay,t.Baslangic;
 
--- 2) Belirli yıl ve ay. Yalnız Month ile filtrelemek geçmiş yılları karıştırır.
-SELECT p.Id PlanId,t.Id ParticipationId,p.[Year],p.[Month],d.[Date],d.Slot,d.Hours
-FROM ProgramProgramStudent s
-JOIN ProgramParticipation t ON t.StudentId=s.Id
-JOIN ProgramMonthlyPlan p ON p.ParticipationId=t.Id
-JOIN ProgramPlannedDay d ON d.PlanId=p.Id
-WHERE s.StudentNo=@StudentNo AND p.[Year]=@Year AND p.[Month]=@Month
-ORDER BY t.[Start],d.[Date];
+-- 2) Belirli yıl ve ay. Yalnız ay ile filtrelemek geçmiş yılları karıştırır.
+SELECT p.Id AS PlanId,t.Id AS KatilimId,p.Yil,p.Ay,d.Tarih,d.Dilim,d.Saat
+FROM dbo.ProgramOgrenciler AS s
+JOIN dbo.ProgramKatilimlar AS t ON t.OgrenciId=s.Id
+JOIN dbo.ProgramAylikPlanlar AS p ON p.KatilimId=t.Id
+JOIN dbo.ProgramPlanliGunler AS d ON d.PlanId=p.Id
+WHERE s.OgrenciNo=@StudentNo AND p.Yil=@Year AND p.Ay=@Month
+ORDER BY t.Baslangic,d.Tarih;
 
 -- 3) Yıllık toplam: kişi bilgisini her ay için çoğaltmadan hesaplanır.
-SELECT p.[Year],COUNT(DISTINCT p.Id) PlanCount,SUM(d.Hours) PlannedHours
-FROM ProgramProgramStudent s
-JOIN ProgramParticipation t ON t.StudentId=s.Id
-JOIN ProgramMonthlyPlan p ON p.ParticipationId=t.Id
-JOIN ProgramPlannedDay d ON d.PlanId=p.Id
-WHERE s.StudentNo=@StudentNo
-GROUP BY p.[Year] ORDER BY p.[Year];
+SELECT p.Yil,COUNT(DISTINCT p.Id) AS PlanSayisi,SUM(d.Saat) AS PlanlananSaat
+FROM dbo.ProgramOgrenciler AS s
+JOIN dbo.ProgramKatilimlar AS t ON t.OgrenciId=s.Id
+JOIN dbo.ProgramAylikPlanlar AS p ON p.KatilimId=t.Id
+JOIN dbo.ProgramPlanliGunler AS d ON d.PlanId=p.Id
+WHERE s.OgrenciNo=@StudentNo
+GROUP BY p.Yil ORDER BY p.Yil;
 
--- 4) Pasifleşmiş danışmanlar dahil atama geçmişi.
-SELECT t.Id ParticipationId,a.[From],a.[Until],u.FullName,u.IsActive
-FROM ProgramProgramStudent s
-JOIN ProgramParticipation t ON t.StudentId=s.Id
-JOIN ProgramAdvisorAssignment a ON a.ParticipationId=t.Id
-JOIN Staff u ON u.Id=a.AdvisorId
-WHERE s.StudentNo=@StudentNo ORDER BY a.[From];
+-- 4) Pasif personel dahil öğrencinin bireysel Sorumlu Personel atama geçmişi.
+SELECT t.Id AS KatilimId,a.GecerliBaslangic,a.GecerliBitis,
+       u.AdSoyad AS SorumluPersonel,u.AktifMi,
+       atayan.AdSoyad AS Atayan,a.AtandiZaman
+FROM dbo.ProgramOgrenciler AS s
+JOIN dbo.ProgramKatilimlar AS t ON t.OgrenciId=s.Id
+JOIN dbo.ProgramOgrenciSorumluAtamalari AS a ON a.KatilimId=t.Id
+JOIN dbo.Personeller AS u ON u.Id=a.PersonelId
+LEFT JOIN dbo.Personeller AS atayan ON atayan.Id=a.AtayanId
+WHERE s.OgrenciNo=@StudentNo ORDER BY a.GecerliBaslangic;
 
--- 5) Tarihi ad ile güncel profilin ayrılması. JSON verisi uygulamada rol kapsamında gösterilir.
-SELECT p.[Year],p.[Month],s.Name CurrentName,JSON_VALUE(p.ProfileSnapshot,'$.Name') HistoricalName
-FROM ProgramProgramStudent s
-JOIN ProgramParticipation t ON t.StudentId=s.Id
-JOIN ProgramMonthlyPlan p ON p.ParticipationId=t.Id
-WHERE s.StudentNo=@StudentNo ORDER BY p.[Year],p.[Month];
+-- 5) Tarihi profil anlık görüntüsü ile güncel öğrenci adının ayrılması.
+-- JSON içindeki Name anahtarı geçmiş veri biçimidir; SQL sütunu değildir.
+SELECT p.Yil,p.Ay,s.Ad AS GuncelAd,
+       JSON_VALUE(p.ProfilAnlikGoruntu,'$.Name') AS TarihselAd
+FROM dbo.ProgramOgrenciler AS s
+JOIN dbo.ProgramKatilimlar AS t ON t.OgrenciId=s.Id
+JOIN dbo.ProgramAylikPlanlar AS p ON p.KatilimId=t.Id
+WHERE s.OgrenciNo=@StudentNo ORDER BY p.Yil,p.Ay;

@@ -24,7 +24,13 @@ public static class AccountConventions
     {
         if(string.IsNullOrWhiteSpace(value))return null;
         var normalized=new string(value.Trim().Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant().Replace('ı','i').Normalize(NormalizationForm.FormC);
-        if(!normalized.Contains('@'))normalized+="@selcuk.edu.tr";
-        return Regex.IsMatch(normalized,@"^[a-z]+(?:_[a-z]+)+@selcuk\.edu\.tr$")?normalized:null;
+        if(!normalized.Contains('@'))
+        {
+            if(!Regex.IsMatch(normalized,@"^[a-z]+(?:_[a-z]+)+$"))return null;
+            normalized+="@selcuk.edu.tr";
+        }
+        return normalized.Length <= 150 &&
+            Regex.IsMatch(normalized,@"^[a-z0-9]+(?:[._-][a-z0-9]+)*@selcuk\.edu\.tr$")
+                ? normalized : null;
     }
 }

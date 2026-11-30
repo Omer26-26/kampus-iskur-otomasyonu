@@ -23,7 +23,7 @@ internal static class ProgramMessagesTests
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
-        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var today = ProgramRules.Today(TimeProvider.System.GetUtcNow());
         var student1 = new ProgramStudent { TcNo = "10000002001", StudentNo = "233301201", Name = "Mesaj Öğrenci 1",

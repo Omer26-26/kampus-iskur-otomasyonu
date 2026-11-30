@@ -52,12 +52,12 @@ public class MemberService
                 // Keep its academic department FK in sync; clearing it breaks course catalog scope.
                 await db.Database.ExecuteSqlInterpolatedAsync($@"
 IF {member.Faculty} = N'Teknoloji Fakültesi'
-   AND EXISTS (SELECT 1 FROM StudentAccountLink l WHERE l.MemberId={member.Id})
-   AND NOT EXISTS (SELECT 1 FROM ProgramProgramDepartment d WHERE d.Faculty={member.Faculty} AND d.Name={member.Department})
-    INSERT INTO ProgramProgramDepartment (Id,Faculty,Name,Active)
+   AND EXISTS (SELECT 1 FROM OgrenciHesapBaglantilari l WHERE l.UyeId={member.Id})
+   AND NOT EXISTS (SELECT 1 FROM ProgramBolumler d WHERE d.Fakulte={member.Faculty} AND d.Ad={member.Department})
+    INSERT INTO ProgramBolumler (Id,Fakulte,Ad,Aktif)
     VALUES (NEWID(),{member.Faculty},{member.Department},1);
-UPDATE p SET Name={member.FirstName+" "+member.LastName},TcNo={member.TcNo},StudentNo={member.StudentNo},Faculty={member.Faculty},Department={member.Department},DepartmentId=(SELECT TOP (1) d.Id FROM ProgramProgramDepartment d WHERE d.Faculty={member.Faculty} AND d.Name={member.Department}),Email={member.Email},Phone={member.Phone} FROM ProgramProgramStudent p JOIN StudentAccountLink l ON l.ProgramStudentId=p.Id WHERE l.MemberId={member.Id};
-UPDATE s SET FirstName={member.FirstName},LastName={member.LastName},TcNo={member.TcNo},StudentNo={member.StudentNo},Faculty={member.Faculty},Department={member.Department},StudentEmail={member.Email},Phone={member.Phone} FROM Students s JOIN StudentAccountLink l ON l.AccountId=s.Id WHERE l.MemberId={member.Id};");
+UPDATE p SET Ad={member.FirstName+" "+member.LastName},TcNo={member.TcNo},OgrenciNo={member.StudentNo},Fakulte={member.Faculty},Bolum={member.Department},BolumId=(SELECT TOP (1) d.Id FROM ProgramBolumler d WHERE d.Fakulte={member.Faculty} AND d.Ad={member.Department}),Eposta={member.Email},Telefon={member.Phone} FROM ProgramOgrenciler p JOIN OgrenciHesapBaglantilari l ON l.ProgramOgrenciId=p.Id WHERE l.UyeId={member.Id};
+UPDATE s SET Ad={member.FirstName},Soyad={member.LastName},TcNo={member.TcNo},OgrenciNo={member.StudentNo},Fakulte={member.Faculty},Bolum={member.Department},OgrenciEposta={member.Email},Telefon={member.Phone} FROM OgrenciHesaplari s JOIN OgrenciHesapBaglantilari l ON l.HesapId=s.Id WHERE l.UyeId={member.Id};");
             }
             await tx.CommitAsync();
             return null;
@@ -77,7 +77,7 @@ UPDATE s SET FirstName={member.FirstName},LastName={member.LastName},TcNo={membe
             if (member == null || !member.IsActive) return false;
             member.IsActive = false;
             member.ClosureReason = reason;
-            if(db.Database.IsSqlServer())await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE p SET Active=0 FROM ProgramProgramStudent p JOIN StudentAccountLink l ON l.ProgramStudentId=p.Id WHERE l.MemberId={member.Id}");
+            if(db.Database.IsSqlServer())await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE p SET Aktif=0 FROM ProgramOgrenciler p JOIN OgrenciHesapBaglantilari l ON l.ProgramOgrenciId=p.Id WHERE l.UyeId={member.Id}");
             await db.SaveChangesAsync();await tx.CommitAsync();
             return true;
         }

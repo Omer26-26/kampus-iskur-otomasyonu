@@ -40,7 +40,7 @@ internal static class TrainingAnnouncementApiTests
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var secretary = new SqlStaffEntity { Id = Guid.NewGuid(),
             Username = "announcement-secretary@selcuk.edu.tr", FullName = "Sekreter",

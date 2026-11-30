@@ -5,7 +5,6 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration AppConfiguration
 @{
     var demoLoginEnabled = WebHostEnvironment.IsDevelopment() && AppConfiguration.GetValue<bool>("DemoLogin:Enabled");
-    var hostedDemoLoginEnabled = IskurOtomasyonu.Services.HostedDemoLoginCatalog.Enabled(AppConfiguration, Context.Request.Host.Host);
     var quickStudentNo = AppConfiguration["DemoLogin:QuickStudentNo"];
 }
     <!-- Selçuk Üniversitesi Ogrposta / Personel Tam Uyumlu Giriş Modalı -->
@@ -48,29 +47,6 @@
                                 </button>
                             </div>
                         </div>
-
-                        @if (hostedDemoLoginEnabled)
-                        {
-                            <details class="su-demo-accounts su-hosted-demo-accounts" open>
-                                <summary>Test hesaplarıyla hızlı giriş</summary>
-                                <p>Hesabı seçtiğinizde doğrudan giriş yapılır.</p>
-                                <div class="su-demo-account-list">
-                                    @foreach (var account in IskurOtomasyonu.Services.HostedDemoLoginCatalog.Accounts)
-                                    {
-                                        <form asp-controller="Login" asp-action="QuickHostedDemoLogin" method="post">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="key" value="@account.Key" />
-                                            <button type="submit" class="su-demo-account" aria-label="@account.Label test hesabıyla giriş yap">
-                                                <strong>@account.Label</strong>
-                                                <span>@account.Login</span>
-                                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
-                                    }
-                                </div>
-                                <small>Yalnızca örnek hesaplar içindir. Gerçek okul şifrenizi girmeyin.</small>
-                            </details>
-                        }
 
                         <!-- 1. ÖĞRENCİ FORMU (Fotoğraf 1 ile Birebir) -->
                         <div class="su-login-form-pane active" id="paneStudentLogin">

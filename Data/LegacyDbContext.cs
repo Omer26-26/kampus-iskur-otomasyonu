@@ -45,7 +45,11 @@ public class LegacyDbContext(DbContextOptions<LegacyDbContext> options) : DbCont
         b.Entity<LegacySnapshot>().ToTable("LegacySnapshot").HasKey(x=>x.Id);
         b.Entity<LegacySnapshot>().HasIndex(x=>new{x.MonthId,x.MemberId}).IsUnique();
         b.Entity<LegacySnapshot>().HasOne<LegacyMonth>().WithMany().HasForeignKey(x=>x.MonthId);
-        b.Entity<LegacySnapshot>().OwnsOne(x=>x.Member, owned=>{owned.Property(x=>x.Id).HasColumnName("SnapshotMemberId");});
+        b.Entity<LegacySnapshot>().OwnsOne(x=>x.Member, owned=>
+        {
+            owned.Property<Guid>("LegacySnapshotId").HasColumnName("Id");
+            owned.Property(x=>x.Id).HasColumnName("SnapshotMemberId");
+        });
         b.Entity<LegacyCell>().ToTable("LegacyCell").HasKey(x=>new{x.SnapshotId,x.Date});
         b.Entity<LegacyCell>().HasOne<LegacySnapshot>().WithMany().HasForeignKey(x=>x.SnapshotId);
         b.Entity<AttendanceChange>().ToTable("LegacyChange").HasKey(x=>x.Id);
@@ -69,6 +73,23 @@ public class LegacyDbContext(DbContextOptions<LegacyDbContext> options) : DbCont
         foreach(var fk in b.Model.GetEntityTypes().SelectMany(t=>t.GetForeignKeys()).Where(f=>!f.IsOwnership))fk.DeleteBehavior=DeleteBehavior.Restrict;
         var utc=new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime,DateTime>(v=>v,v=>DateTime.SpecifyKind(v,DateTimeKind.Utc));
         foreach(var property in b.Model.GetEntityTypes().SelectMany(t=>t.GetProperties()).Where(p=>p.ClrType==typeof(DateTime)||p.ClrType==typeof(DateTime?)))property.SetValueConverter(utc);
+        TurkishDatabaseNames.Apply(b);
+        // The snapshot member shares its owner's table. Its persisted columns
+        // retain the Member_ prefix after the Turkish physical-name migration.
+        b.Entity<LegacySnapshot>().OwnsOne(x=>x.Member, owned=>
+        {
+            owned.Property(x=>x.ClosureReason).HasColumnName("UyeKapanmaGerekce");
+            owned.Property(x=>x.CreatedAt).HasColumnName("UyeOlusturulduZaman");
+            owned.Property(x=>x.Department).HasColumnName("UyeBolum");
+            owned.Property(x=>x.Email).HasColumnName("UyeEposta");
+            owned.Property(x=>x.Faculty).HasColumnName("UyeFakulte");
+            owned.Property(x=>x.FirstName).HasColumnName("UyeIlkAd");
+            owned.Property(x=>x.IsActive).HasColumnName("UyeMiAktif");
+            owned.Property(x=>x.LastName).HasColumnName("UyeSonAd");
+            owned.Property(x=>x.Phone).HasColumnName("UyeTelefon");
+            owned.Property(x=>x.StudentNo).HasColumnName("UyeOgrenciNo");
+            owned.Property(x=>x.TcNo).HasColumnName("UyeTcNo");
+        });
     }
 }
 public class LegacyProfileDay { public Guid MemberId{get;set;} public int Day{get;set;} }

@@ -50,7 +50,7 @@ internal static class ProgramStudentsApiTests
                 .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var technology = ProgramRoles.ProgramFaculty;
         var departmentA = new ProgramDepartment { Faculty = technology, Name = "Bilgisayar" };

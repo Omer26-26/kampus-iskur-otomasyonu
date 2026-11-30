@@ -3,6 +3,7 @@ namespace IskurOtomasyonu.Models;
 public sealed class UnitHierarchyPage
 {
     public string Role { get; init; } = "";
+    public bool CanProvisionAccounts { get; init; }
     public string Period { get; init; } = "";
     public DateOnly Today { get; init; }
     public Guid? FilterDepartmentId { get; init; }
@@ -13,6 +14,7 @@ public sealed class UnitHierarchyPage
     public IReadOnlyList<ProgramUnitStaffAssignment> StaffAssignments { get; init; } = [];
     public IReadOnlyList<ProgramStudentUnitAssignment> StudentAssignments { get; init; } = [];
     public IReadOnlyList<ProgramStudentStaffAssignment> PersonalAssignments { get; init; } = [];
+    public IReadOnlySet<Guid> AccountStudentIds { get; init; } = new HashSet<Guid>();
     public IReadOnlyList<Participation> Participations { get; init; } = [];
     public IReadOnlyList<StaffOption> Staff { get; init; } = [];
 }

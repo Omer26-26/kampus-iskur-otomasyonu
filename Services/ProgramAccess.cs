@@ -22,12 +22,22 @@ public class ProgramAccess(ApplicationDbContext accounts, ProgramDbContext? prog
         if (Guid.TryParse(session.GetString("StaffId"), out var id) && LoginController.IsAdminLoggedIn(session))
         {
             var staff = await accounts.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.IsActive);
+            if (HostedDemoAccountCatalog.IsHostedStaff(id))
+            {
+                session.Clear();
+                return false;
+            }
             if (staff == null || staff.Role is not (ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff)) return false;
             if (staff.Role != ProgramRoles.TechnicalAdmin && staff.Faculty != ProgramRoles.ProgramFaculty) return false;
             Role = staff.Role; Title = staff.Title; ActorId = id; Faculty = staff.Faculty; Department = staff.Department;
             return true;
         }
         if (!IskurController.IsStudentLoggedIn(session) || !Guid.TryParse(session.GetString(IskurController.StudentIdKey), out id)) return false;
+        if (HostedDemoAccountCatalog.IsHostedStudent(id))
+        {
+            session.Clear();
+            return false;
+        }
         var student=await accounts.Students.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id);
         if(student==null)return false;
         ProgramStudentId=await accounts.AccountLinks.Where(l=>l.AccountId==id).Select(l=>(Guid?)l.ProgramStudentId).SingleOrDefaultAsync();

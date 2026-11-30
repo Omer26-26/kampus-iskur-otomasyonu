@@ -29,7 +29,7 @@ public class RegistrationDecisionsController(ProgramDbContext db, ProgramAccess 
         review=new(){DocumentId=documentId,ApplicationId=app.Id,Reason=reason.Trim(),ActorId=access.ActorId,At=clock.GetUtcNow().UtcDateTime};
         db.DocumentReviews.Add(review);
         // Başvuru durumu ve belge kararı aynı SQL işlemiyle kaydedilir.
-        var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Applications SET Status=N'EKSIK_BELGE', UpdatedAt={review.At} WHERE Id={app.Id}");
+        var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Basvurular SET DurumKodu=N'EKSIK_BELGE', GuncellendiZaman={review.At} WHERE Id={app.Id}");
         if(changed!=1){db.Entry(review).State=EntityState.Detached;return Conflict("Başvuru SQL kaydı bulunamadı; belge kararı kaydedilmedi.");}
         Audit("Belge reddi",documentId,app.Faculty,new{ApplicationId=app.Id,Before="Yüklendi",After="Reddedildi",review.Reason});
         await db.SaveChangesAsync();await tx.CommitAsync();

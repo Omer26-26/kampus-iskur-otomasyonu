@@ -22,3 +22,5 @@ outputs/
 Verification/*-error.html
 Verification/*-fixtures.json
 Verification/OpenApiKeys/
+Verification/VizeWebRoot/
+Data/student-one-demo-seed.sql

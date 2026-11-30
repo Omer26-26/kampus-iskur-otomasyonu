@@ -26,7 +26,7 @@ internal static class ProgramReadApiTests
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
-        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+        await accounts.Database.ExecuteSqlRawAsync("CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var owner = new ProgramStudent { TcNo = "10000001001", StudentNo = "233301101", Name = "Api Owner",
             Faculty = "Teknoloji Fakültesi", Department = "Bilgisayar", Email = "api-owner@example.invalid" };

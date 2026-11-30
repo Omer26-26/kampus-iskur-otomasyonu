@@ -11,6 +11,16 @@
     events.AddRange(Model.Assignments.Select(a=>(a.From,"Önceki danışman ataması","Arşiv kaydı")));
     events.AddRange(Model.Tasks.Select(t=>(t.AssignedAt,"Görev atandı",t.Description)));
 }
+@if(Model.Role=="STUDENT"){
+<nav class="student-overview-actions" aria-label="Hızlı öğrenci işlemleri">
+    @if(Model.Students.Any(p=>p.Student.Active&&p.End==null)){
+        <a asp-action="Index" asp-route-view="attendance" data-workspace-view="attendance" class="student-overview-action is-primary"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span><strong>QR ile giriş / çıkış</strong><small>Güncel devam kodunu okut</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        <a asp-action="Index" asp-route-view="plan" data-workspace-view="plan" class="student-overview-action"><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>Çalışma planım</strong><small>Günlerini görüntüle ve düzenle</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    }else{
+        <a asp-action="Index" asp-route-view="registration" data-workspace-view="registration" class="student-overview-action is-primary"><i class="bi bi-person-check" aria-hidden="true"></i><span><strong>Kayıt durumum</strong><small>Katılım başlangıcını takip et</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    }
+</nav>
+}
 <div class="product-grid overview-grid">
     <section class="product-panel overview-primary">
         <div class="product-panel-heading"><h2>İşlem takibi</h2><p>Yetki alanınızdaki güncel kayıtlar ve bekleyen işler.</p></div>
@@ -23,7 +33,9 @@
             <li><div><strong>Görev ve değerlendirmeler</strong><small>@Model.Tasks.Count görev · Görüntülenen katılımlar</small></div><a asp-action="Index" asp-route-view="tasks" data-workspace-view="tasks" class="product-status">@waitingTasks açık görev →</a></li>
             @if(Model.Role is "SUPER" or "SECRETARY"){<li><div><strong>Katılım başlangıcı bekleyenler</strong><small>Hesap açılışı katılım başlangıcı sayılmaz.</small></div><a asp-action="Index" asp-route-view="registration" data-workspace-view="registration" class="product-status">@Model.AwaitingParticipation.Count öğrenci →</a></li>}
         </ul>
+        @if(Model.Role!="STUDENT"){
         <div class="product-actions"><a asp-action="Index" asp-route-view="plan" data-workspace-view="plan" class="btn btn-primary">Çalışma planını aç</a><a asp-action="Index" asp-route-view="reports" data-workspace-view="reports" class="btn btn-outline-primary">Dönem raporu</a></div>
+        }
     </section>
     <section class="product-panel overview-primary">
         <div class="product-panel-heading"><h2>Son hareketler</h2><p>Görüntülenen katılımların kayıt geçmişi.</p></div>

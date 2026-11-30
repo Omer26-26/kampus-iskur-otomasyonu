@@ -8,6 +8,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 if ($Database -notmatch '^KampusIskurAtaPreview[A-Za-z0-9_]*$') {
     throw 'Bu araç yalnız KampusIskurAtaPreview önekli ayrı önizleme veritabanında çalışır.'
 }
+& sqlcmd -S $Server -d $Database -E -C -b -Q "IF OBJECT_ID(N'dbo.ProgramIslemKayitlari',N'U') IS NOT NULL THROW 51000, 'Bu eski önizleme betiği Türkçe fiziksel şemada çalıştırılamaz.', 1;"
+if ($LASTEXITCODE -ne 0) { throw 'Eski önizleme betiği yalnız migration öncesi şemada çalışır.' }
 
 # Diğer öğrenciler listelerde görünür fakat parola ile giriş yapamaz. Yüksek
 # entropili bilinmeyen parola, uygulamanın PBKDF2 biçiminde saklanır.

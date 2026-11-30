@@ -41,7 +41,7 @@ internal static class ProgramUnitStaffAssignmentApiTests
             new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(accountConnection).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var today = new DateOnly(2026, 11, 23);
         var managerUntil = new DateOnly(2026, 11, 30);

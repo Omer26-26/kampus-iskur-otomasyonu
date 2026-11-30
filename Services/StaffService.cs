@@ -15,6 +15,7 @@ public class StaffService(ApplicationDbContext database, ILogger<StaffService> l
         if(normalized==null||!AccountConventions.ValidStaffPassword(password))return null;
         var staff = await database.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Username == normalized && s.IsActive);
         if (staff == null) return null;
+        if (HostedDemoAccountCatalog.IsHostedStaff(staff.Id)) return null;
         if (staff.Role != ProgramRoles.TechnicalAdmin &&
             (!ProgramRoles.IsProgramStaff(staff.Role) || staff.Faculty != ProgramRoles.ProgramFaculty)) return null;
         try

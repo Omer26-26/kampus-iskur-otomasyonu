@@ -27,7 +27,8 @@
         <div class="plan-editor-legend" aria-label="Takvim açıklaması">
             <span><span aria-hidden="true">✅</span> Uygun / seçili</span><span><span aria-hidden="true">🚫</span> Resmi tatil / kapalı</span><span><span aria-hidden="true">⚠️</span> Kısmi çakışma</span><span><span aria-hidden="true">❓</span> Belirlenmemiş</span>
         </div>
-        <div class="plan-editor-calendar" role="group" aria-label="@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture) çalışma günü seçimi">
+        <p class="plan-editor-mobile-hint"><i class="bi bi-arrows-move" aria-hidden="true"></i> Günleri görmek için takvimi sağa veya sola kaydırın. Uygun güne dokunarak saatleri seçin.</p>
+        <div class="plan-editor-calendar" role="group" tabindex="0" aria-label="@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture) çalışma günü seçimi; günler yatay kaydırılabilir">
             @foreach (var heading in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" }) { <span class="plan-editor-weekday">@heading</span> }
             @for (var blank = 0; blank < offset; blank++) { <span class="plan-editor-blank" aria-hidden="true"></span> }
             @for (var n = 1; n <= DateTime.DaysInMonth(dashboard.Year, dashboard.Month); n++)

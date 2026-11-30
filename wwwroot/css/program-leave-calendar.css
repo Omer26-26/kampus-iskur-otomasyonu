@@ -1,0 +1,106 @@
+.leave-calendar-panel {
+    padding: 1.15rem;
+    border: 1px solid #dce3ee;
+    border-radius: 1rem;
+    background: #fff;
+}
+
+.leave-calendar-heading,
+.leave-calendar-toolbar,
+.leave-calendar-month-nav,
+.leave-calendar-switch,
+.leave-calendar-week-nav {
+    display: flex;
+    align-items: center;
+}
+
+.leave-calendar-heading,
+.leave-calendar-toolbar { justify-content: space-between; gap: 1rem; }
+.leave-calendar-heading h3 { margin: 0; font-size: 1.1rem; color: #102347; }
+.leave-calendar-heading p { margin: .25rem 0 0; color: #59677d; font-size: .9rem; }
+.leave-calendar-available-count { color: #17603f; background: #e8f6ed; padding: .4rem .65rem; border-radius: 99px; white-space: nowrap; font-weight: 700; font-size: .8rem; }
+.leave-calendar-toolbar { margin: 1.25rem 0 .8rem; }
+.leave-calendar-month-nav { gap: .65rem; }
+.leave-calendar-month-nav strong { min-width: 9rem; text-align: center; text-transform: capitalize; color: #12264b; }
+.leave-calendar-month-nav a,
+.leave-calendar-week-nav button,
+.leave-calendar-dialog-head button { width: 2rem; height: 2rem; display: inline-grid; place-items: center; border: 1px solid #dce3ee; border-radius: .55rem; color: #19345f; background: #fff; text-decoration: none; }
+.leave-calendar-month-nav a:hover,
+.leave-calendar-week-nav button:hover,
+.leave-calendar-dialog-head button:hover { background: #f1f5fb; }
+.leave-calendar-switch { gap: .2rem; padding: .2rem; border-radius: .6rem; background: #edf1f7; }
+.leave-calendar-switch button { border: 0; border-radius: .45rem; padding: .4rem .75rem; background: transparent; color: #465a77; font-weight: 600; }
+.leave-calendar-switch button[aria-pressed="true"] { background: #fff; color: #102347; box-shadow: 0 1px 5px #162b4b1c; }
+.leave-calendar-legend { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: .75rem; color: #53637b; font-size: .78rem; }
+.leave-calendar-legend span { display: inline-flex; align-items: center; gap: .25rem; }
+.leave-calendar-legend .bi-check-circle { color: #188052; }
+.leave-calendar-legend .bi-calendar-check { color: #2869b4; }
+.leave-calendar-legend .bi-slash-circle { color: #aa4a39; }
+.leave-calendar-week-nav { justify-content: space-between; gap: .8rem; margin-bottom: .7rem; }
+.leave-calendar-week-nav strong { color: #12264b; }
+.leave-calendar-week-nav button:disabled { opacity: .4; cursor: not-allowed; }
+.leave-calendar-scroll { overflow-x: auto; border: 1px solid #dce3ee; border-radius: .7rem; }
+.leave-calendar-grid { min-width: 680px; }
+.leave-calendar-weekdays,
+.leave-calendar-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.leave-calendar-weekdays { background: #f4f6fa; color: #617089; font-size: .75rem; font-weight: 700; text-align: center; }
+.leave-calendar-weekdays span { padding: .6rem .2rem; }
+.leave-calendar-week { border-top: 1px solid #e4e9f1; }
+.leave-calendar-day { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-width: 0; min-height: 120px; padding: .55rem; border: 0; border-right: 1px solid #e4e9f1; text-align: left; background: #fff; color: #12264b; text-decoration: none; cursor: pointer; }
+.leave-calendar-day:last-child { border-right: 0; }
+.leave-calendar-day:hover { box-shadow: inset 0 0 0 2px #c4d2e8; }
+.leave-calendar-day:focus-visible { outline: 3px solid #174e9d; outline-offset: -3px; }
+.leave-calendar-date { font-weight: 750; font-size: .9rem; }
+.leave-calendar-status { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; border-radius: .4rem; padding: .2rem .35rem; font-size: .7rem; font-weight: 700; }
+.leave-calendar-available { background: #f4fbf7; }
+.leave-calendar-available .leave-calendar-status { background: #d9f1e3; color: #17603f; }
+.leave-calendar-used { background: #f2f7fe; }
+.leave-calendar-used .leave-calendar-status { background: #deecfb; color: #245a9d; }
+.leave-calendar-blocked { background: #fff9f5; }
+.leave-calendar-blocked .leave-calendar-status { background: #f9e7df; color: #963e2e; }
+.leave-calendar-neutral .leave-calendar-status { background: #eef1f5; color: #667388; }
+.leave-calendar-today .leave-calendar-date { display: inline-grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; color: #fff; background: #17386b; }
+.leave-calendar-outside { color: #929fb0; background: #f8f9fb; }
+.leave-calendar-event { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: .25rem; padding: .14rem .25rem; font-size: .68rem; }
+.leave-calendar-event.work { background: #e3f0e8; color: #17603f; }
+.leave-calendar-event.class { background: #eaf0fb; color: #24538d; }
+.leave-calendar-event.exam { background: #fff0d9; color: #8b5a0c; }
+.leave-calendar-event.holiday { background: #fae8e5; color: #913e35; }
+.leave-calendar-event.training { background: #eee7fb; color: #66439a; }
+.leave-calendar-more { color: #53637b; font-size: .67rem; }
+.leave-calendar-weekly .leave-calendar-day { min-height: 175px; }
+.leave-calendar [hidden] { display: none !important; }
+
+.leave-calendar-dialog { width: min(620px, calc(100vw - 2rem)); max-width: 100%; max-height: min(80vh, 780px); padding: 0; border: 1px solid #d8e2ef; border-radius: .9rem; box-shadow: 0 20px 70px #091a3652; color: #12264b; }
+.leave-calendar-dialog::backdrop { background: #07152b8c; }
+.leave-calendar-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.15rem 1.25rem; border-bottom: 1px solid #e4e9f1; }
+.leave-calendar-dialog-head small { color: #6c7c93; letter-spacing: .1em; font-size: .66rem; font-weight: 750; }
+.leave-calendar-dialog-head h3 { margin: .2rem 0 0; font-size: 1.16rem; text-transform: capitalize; }
+.leave-calendar-dialog-body { max-height: 42vh; overflow-y: auto; padding: 1rem 1.25rem .4rem; }
+.leave-calendar-detail-event { display: flex; gap: .75rem; align-items: flex-start; padding: .7rem .8rem; margin-bottom: .55rem; border-radius: .6rem; background: #f3f6fa; }
+.leave-calendar-detail-event > .bi { font-size: 1rem; }
+.leave-calendar-detail-event div { display: flex; flex-direction: column; gap: .1rem; }
+.leave-calendar-detail-event strong { font-size: .86rem; }
+.leave-calendar-detail-event span { color: #56677f; font-size: .78rem; }
+.leave-calendar-detail-event.work { background: #eaf7ef; color: #17603f; }
+.leave-calendar-detail-event.class { background: #edf3fd; color: #24538d; }
+.leave-calendar-detail-event.exam { background: #fff4e2; color: #8b5a0c; }
+.leave-calendar-detail-event.training { background: #f2ecfb; color: #66439a; }
+.leave-calendar-detail-event.holiday { background: #fff0ed; color: #913e35; }
+.leave-calendar-detail-event.leave { background: #e8f2fe; color: #245a9d; }
+.leave-calendar-detail-event.attendance { background: #edf1f5; color: #3d506b; }
+.leave-calendar-no-events { color: #67758a; margin: .2rem 0 1rem; }
+.leave-calendar-dialog-status { margin: .2rem 1.25rem 1rem; padding: .65rem .75rem; border-radius: .5rem; background: #fff0ed; color: #873d32; font-size: .84rem; }
+.leave-calendar-dialog-status.leave-calendar-dialog-ok { background: #eaf7ef; color: #17603f; }
+.leave-calendar-dialog form { padding: 0 1.25rem 1.25rem; }
+.leave-calendar-dialog form label { display: block; font-weight: 700; font-size: .84rem; }
+.leave-calendar-dialog form textarea { margin-top: .35rem; }
+.leave-calendar-dialog form .product-help { margin: .6rem 0; font-size: .77rem; }
+
+@media (max-width: 740px) {
+    .leave-calendar-panel { padding: .85rem; }
+    .leave-calendar-heading { align-items: flex-start; }
+    .leave-calendar-toolbar { align-items: flex-start; flex-wrap: wrap; }
+    .leave-calendar-grid { min-width: 630px; }
+    .leave-calendar-day { min-height: 105px; }
+}

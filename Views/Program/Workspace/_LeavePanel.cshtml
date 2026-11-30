@@ -1,6 +1,7 @@
 @model IskurOtomasyonu.Models.PlanEditorViewModel
 @using IskurOtomasyonu.Services
 @{
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
     var dashboard = Model.Dashboard;
     var participation = Model.Participation;
     var entitlement = ProgramLeaveRules.Entitlement(participation);
@@ -9,7 +10,49 @@
     var today = dashboard.QrToday;
     var planned = dashboard.Plans.Where(p => p.ParticipationId == participation.Id && p.State == "Onaylandı")
         .SelectMany(p => p.Days).OrderBy(d => d.Date).ToList();
-    var availableDates = planned.Where(d => d.Date >= today && !leaves.Any(l => l.State is "Bekliyor" or "Onaylandı" && l.Start <= d.Date && l.End >= d.Date)).ToList();
+    var plannedByDate = planned.GroupBy(d => d.Date).ToDictionary(g => g.Key, g => g.First());
+    var holidayByDate = dashboard.Holidays.ToDictionary(h => h.Date);
+    var attendanceDayIds = dashboard.Attendance.Where(a => a.PlannedDay.Plan.ParticipationId == participation.Id)
+        .Select(a => a.PlannedDayId).ToHashSet();
+    var academicByDate = dashboard.AcademicEvents.Where(e => e.ParticipationId == participation.Id)
+        .GroupBy(e => e.Date).ToDictionary(g => g.Key, g => g.OrderBy(e => e.StartTime).ToList());
+    var trainingByDate = dashboard.Trainings.GroupBy(t => t.Date)
+        .ToDictionary(g => g.Key, g => g.ToList());
+    var first = new DateOnly(dashboard.Year, dashboard.Month, 1);
+    var offset = ((int)first.DayOfWeek + 6) % 7;
+    var gridStart = first.AddDays(-offset);
+    var weekCount = (offset + DateTime.DaysInMonth(dashboard.Year, dashboard.Month) + 6) / 7;
+    var previous = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+    var finalDate = participation.PlannedEnd ?? participation.End;
+    string UnavailableReason(DateOnly date)
+    {
+        if (!plannedByDate.TryGetValue(date, out var work)) return "Bu tarihte onaylı çalışma günü yok.";
+        if (date < today) return "Geçmiş tarihe izin alınamaz.";
+        if (date < participation.Start || participation.End is DateOnly end && date > end)
+            return "Bu tarih katılım döneminin dışında.";
+        if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) return "Hafta sonu için izin kullanılamaz.";
+        if (holidayByDate.ContainsKey(date)) return "Resmî tatilde izin kullanılamaz.";
+        if (leaves.Any(l => l.State is "Bekliyor" or "Onaylandı" && l.Start <= date && l.End >= date))
+            return "Bu gün için zaten izin kaydı var.";
+        if (attendanceDayIds.Contains(work.Id)) return "Devam kaydı olan güne izin alınamaz.";
+        if (remaining < 1) return "Kalan izin hakkı yetersiz.";
+        if (!ProgramLeaveRules.CanUseInFinalMonth(date, finalDate, remaining - 1))
+            return "Katılımın son ayında izin hakkının tamamı tüketilemez.";
+        return "";
+    }
+    var availableDates = planned.Where(d => UnavailableReason(d.Date) == "").ToList();
+    string LeaveLink(DateOnly date)
+    {
+        var values = Context.Request.Query.Where(q => q.Key is not ("year" or "month" or "day" or "view"))
+            .ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+        values["view"] = "leave";
+        values["year"] = date.Year.ToString();
+        values["month"] = date.Month.ToString();
+        values["student"] = participation.StudentId.ToString();
+        return Url.Action("Index", "Program", values) ?? "#";
+    }
+    var calendarId = participation.Id.ToString("N");
 }
 <div class="leave-balance-strip" aria-label="İzin hakkı">
     <div><span>Dönem hakkı</span><strong>@entitlement <small>gün</small></strong></div>
@@ -41,23 +84,141 @@
 }
 @if (dashboard.Role == "STUDENT" && participation.Student.Active && participation.End is null)
 {
-    <details open class="mt-3">
-        <summary>Plan gününden izin al</summary>
-        @if (availableDates.Count == 0) { <p>Bu ay izin alınabilecek gelecekteki onaylı plan günü yok.</p> }
-        else
-        {
-            <form asp-action="TakeLeave" method="post">
-                <input name="id" type="hidden" value="@participation.Id" />
-                <label>Çalışma günü
-                    <select name="date" class="form-select" required>
-                        @foreach (var day in availableDates) { <option value="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy") · @day.Slot · @day.Hours saat</option> }
-                    </select>
-                </label>
-                <label>Gerekçe <textarea name="reason" minlength="10" maxlength="500" required class="form-control"></textarea></label>
-                <button class="btn btn-primary">İzni al</button>
-            </form>
-        }
-    </details>
+    <section class="leave-calendar-panel mt-3" aria-labelledby="leave-calendar-heading-@calendarId">
+        <div class="leave-calendar-heading">
+            <div><h3 id="leave-calendar-heading-@calendarId">Çalışma gününden izin al</h3><p>Onaylı çalışma gününe dokunup günlük planı inceleyin.</p></div>
+            <span class="leave-calendar-available-count">@availableDates.Count uygun gün</span>
+        </div>
+        <div class="leave-calendar" data-leave-calendar data-today="@today.ToString("yyyy-MM-dd")">
+            <div class="leave-calendar-toolbar">
+                <nav class="leave-calendar-month-nav" aria-label="İzin takvimi ayları">
+                    <a href="@LeaveLink(previous)" aria-label="Önceki ay"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <strong>@first.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", culture)</strong>
+                    <a href="@LeaveLink(next)" aria-label="Sonraki ay"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                </nav>
+                <div class="leave-calendar-switch" role="group" aria-label="İzin takvimi görünümü">
+                    <button type="button" data-leave-mode="month" aria-pressed="true">Ay</button>
+                    <button type="button" data-leave-mode="week" aria-pressed="false">Hafta</button>
+                </div>
+            </div>
+            <div class="leave-calendar-legend" aria-label="Gün durumları">
+                <span><i class="bi bi-check-circle" aria-hidden="true"></i> Uygun</span>
+                <span><i class="bi bi-calendar-check" aria-hidden="true"></i> İzinli</span>
+                <span><i class="bi bi-slash-circle" aria-hidden="true"></i> Kullanılamaz</span>
+                <span><i class="bi bi-dash-circle" aria-hidden="true"></i> Plan yok</span>
+            </div>
+            <div class="leave-calendar-week-nav" data-leave-week-nav hidden>
+                <button type="button" data-leave-week-step="-1" aria-label="Önceki hafta"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+                <strong data-leave-week-label></strong>
+                <button type="button" data-leave-week-step="1" aria-label="Sonraki hafta"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            </div>
+            <div class="leave-calendar-scroll" tabindex="0" aria-label="İzin için çalışma günü takvimi">
+                <div class="leave-calendar-grid">
+                    <div class="leave-calendar-weekdays" aria-hidden="true">
+                        @foreach (var name in new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" }) { <span>@name</span> }
+                    </div>
+                    @for (var week = 0; week < weekCount; week++)
+                    {
+                        var weekStart = gridStart.AddDays(week * 7);
+                        <div class="leave-calendar-week" data-leave-week="@week" data-week-start="@weekStart.ToString("yyyy-MM-dd")">
+                            @for (var index = 0; index < 7; index++)
+                            {
+                                var date = weekStart.AddDays(index);
+                                var inMonth = date.Month == dashboard.Month && date.Year == dashboard.Year;
+                                if (!inMonth)
+                                {
+                                    <a class="leave-calendar-day leave-calendar-outside" href="@LeaveLink(date)" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy", culture) ayına git"><span>@date.Day</span></a>
+                                }
+                                else
+                                {
+                                    var work = plannedByDate.GetValueOrDefault(date);
+                                    var activeLeave = leaves.FirstOrDefault(l => l.State is "Bekliyor" or "Onaylandı" && l.Start <= date && l.End >= date);
+                                    var unavailable = UnavailableReason(date);
+                                    var eligible = work is not null && unavailable == "";
+                                    var state = activeLeave is not null ? "used" : eligible ? "available" : work is not null || holidayByDate.ContainsKey(date) ? "blocked" : "neutral";
+                                    var stateLabel = activeLeave is not null ? "İzinli" : holidayByDate.ContainsKey(date) ? "Resmî tatil" : eligible ? "Uygun" : work is not null ? "Kullanılamaz" : "Plan yok";
+                                    var stateIcon = activeLeave is not null ? "bi-calendar-check" : holidayByDate.ContainsKey(date) ? "bi-calendar-x" : eligible ? "bi-check-circle" : work is not null ? "bi-slash-circle" : "bi-dash-circle";
+                                    var dayAcademics = academicByDate.GetValueOrDefault(date) ?? [];
+                                    <button type="button" class="leave-calendar-day leave-calendar-@state @(date == today ? "leave-calendar-today" : "")" data-leave-day="@date.ToString("yyyy-MM-dd")" data-leave-eligible="@(eligible ? "true" : "false")" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy dddd", culture), @stateLabel, ayrıntıları aç">
+                                        <span class="leave-calendar-date">@date.Day</span>
+                                        <span class="leave-calendar-status"><i class="bi @stateIcon" aria-hidden="true"></i> @stateLabel</span>
+                                        @if (work is not null) { <span class="leave-calendar-event work">İŞKUR · @(work.StartTime.HasValue && work.EndTime.HasValue ? $"{work.StartTime.Value:HH:mm}–{work.EndTime.Value:HH:mm}" : work.Slot)</span> }
+                                        @if (holidayByDate.TryGetValue(date, out var holiday)) { <span class="leave-calendar-event holiday">@holiday.Name</span> }
+                                        @foreach (var academic in dayAcademics.Take(1)) { <span class="leave-calendar-event @(academic.Kind == "Exam" ? "exam" : "class")">@(academic.Kind == "Exam" ? "Sınav" : "Ders") · @academic.Title</span> }
+                                        @if (dayAcademics.Count > 1) { <span class="leave-calendar-more">+@(dayAcademics.Count - 1) ders/sınav</span> }
+                                        @if (trainingByDate.ContainsKey(date)) { <span class="leave-calendar-event training">Eğitim</span> }
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+            <div hidden data-leave-details>
+                @for (var n = 1; n <= DateTime.DaysInMonth(dashboard.Year, dashboard.Month); n++)
+                {
+                    var date = new DateOnly(dashboard.Year, dashboard.Month, n);
+                    var work = plannedByDate.GetValueOrDefault(date);
+                    var activeLeave = leaves.FirstOrDefault(l => l.State is "Bekliyor" or "Onaylandı" && l.Start <= date && l.End >= date);
+                    var academicItems = academicByDate.GetValueOrDefault(date) ?? [];
+                    var trainingItems = trainingByDate.GetValueOrDefault(date) ?? [];
+                    var unavailable = UnavailableReason(date);
+                    <div data-leave-detail="@date.ToString("yyyy-MM-dd")" data-leave-reason="@unavailable">
+                        @if (work is not null)
+                        {
+                            <article class="leave-calendar-detail-event work"><i class="bi bi-briefcase" aria-hidden="true"></i><div><strong>Onaylı İŞKUR çalışması</strong><span>@(work.StartTime.HasValue && work.EndTime.HasValue ? $"{work.StartTime.Value:HH:mm}–{work.EndTime.Value:HH:mm}" : work.Slot) · @work.Hours saat</span></div></article>
+                        }
+                        @foreach (var academic in academicItems)
+                        {
+                            <article class="leave-calendar-detail-event @(academic.Kind == "Exam" ? "exam" : "class")"><i class="bi @(academic.Kind == "Exam" ? "bi-pencil-square" : "bi-book")" aria-hidden="true"></i><div><strong>@(academic.Kind == "Exam" ? "Sınav" : "Ders") · @academic.Title</strong><span>@academic.StartTime.ToString("HH:mm")–@academic.EndTime.ToString("HH:mm")</span></div></article>
+                        }
+                        @foreach (var training in trainingItems)
+                        {
+                            <article class="leave-calendar-detail-event training"><i class="bi bi-mortarboard" aria-hidden="true"></i><div><strong>Eğitim · @training.Title</strong><span>Program duyurusu</span></div></article>
+                        }
+                        @if (holidayByDate.TryGetValue(date, out var holiday))
+                        {
+                            <article class="leave-calendar-detail-event holiday"><i class="bi bi-slash-circle" aria-hidden="true"></i><div><strong>Resmî tatil</strong><span>@holiday.Name</span></div></article>
+                        }
+                        @if (activeLeave is not null)
+                        {
+                            <article class="leave-calendar-detail-event leave"><i class="bi bi-calendar-check" aria-hidden="true"></i><div><strong>İzin kaydı</strong><span>@activeLeave.State</span></div></article>
+                        }
+                        @if (work is not null && attendanceDayIds.Contains(work.Id))
+                        {
+                            <article class="leave-calendar-detail-event attendance"><i class="bi bi-check2-square" aria-hidden="true"></i><div><strong>Devam kaydı var</strong><span>Bu güne izin alınamaz.</span></div></article>
+                        }
+                        @if (work is null && academicItems.Count == 0 && trainingItems.Count == 0 && !holidayByDate.ContainsKey(date))
+                        { <p class="leave-calendar-no-events">Bu gün için plan veya etkinlik yok.</p> }
+                    </div>
+                }
+            </div>
+            <dialog class="leave-calendar-dialog" data-leave-dialog aria-labelledby="leave-dialog-title-@calendarId">
+                <div class="leave-calendar-dialog-head"><div><small>GÜNÜN PLANI</small><h3 id="leave-dialog-title-@calendarId" data-leave-dialog-title></h3></div><button type="button" data-leave-close aria-label="Kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+                <div class="leave-calendar-dialog-body" data-leave-dialog-body></div>
+                <p class="leave-calendar-dialog-status" data-leave-dialog-status role="status"></p>
+                <form asp-action="TakeLeave" method="post" data-leave-form>
+                    <input name="id" type="hidden" value="@participation.Id" />
+                    <input name="date" type="hidden" data-leave-selected-date />
+                    <label>İzin gerekçesi <textarea name="reason" minlength="10" maxlength="500" required rows="3" class="form-control" placeholder="En az 10 karakter; sağlık tanısı gibi hassas bilgiler yazmayın."></textarea></label>
+                    <p class="product-help">Bu işlem uygun tarihte hemen geçerli olur ve izin hakkından 1 gün düşer.</p>
+                    <button type="submit" class="btn btn-primary">Bu gün için izni al</button>
+                </form>
+            </dialog>
+        </div>
+        @if (availableDates.Count == 0) { <p class="product-help mt-2" role="status">Bu ay izin alınabilecek gelecekteki onaylı çalışma günü yok. Günlere dokunarak nedenini görebilirsiniz.</p> }
+        <noscript>
+            @if (availableDates.Count > 0)
+            {
+                <form asp-action="TakeLeave" method="post" class="mt-3">
+                    <input name="id" type="hidden" value="@participation.Id" />
+                    <label>Çalışma günü<select name="date" class="form-select" required>@foreach (var day in availableDates) { <option value="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy") · @day.Slot · @day.Hours saat</option> }</select></label>
+                    <label>Gerekçe<textarea name="reason" minlength="10" maxlength="500" required class="form-control"></textarea></label>
+                    <button class="btn btn-primary">İzni al</button>
+                </form>
+            }
+        </noscript>
+    </section>
 }
 @if (dashboard.Role is "SECRETARY" or "UNIT_RESPONSIBLE" && leaves.Count(l => l.State == "Onaylandı" && l.Start == l.End) >= 3)
 {

@@ -94,9 +94,9 @@ internal static class UnitHierarchyMigrationTests
         }
 
         await db.Database.ExecuteSqlRawAsync("""
-            CREATE TRIGGER dbo.TR_TestAuditFailure ON dbo.ProgramProgramAudit AFTER INSERT AS
+            CREATE TRIGGER dbo.TR_TestAuditFailure ON dbo.ProgramIslemKayitlari AFTER INSERT AS
             BEGIN
-                IF EXISTS (SELECT 1 FROM inserted WHERE [Action] = N'Personel oluşturuldu')
+                IF EXISTS (SELECT 1 FROM inserted WHERE [Islem] = N'Personel oluşturuldu')
                     THROW 51001, 'Synthetic audit failure', 1;
             END
             """);

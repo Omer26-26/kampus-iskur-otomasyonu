@@ -64,7 +64,7 @@ namespace IskurOtomasyonu.Controllers
             }
 
             var student = await _supabaseService.AuthenticateStudentAsync(email, password);
-            if (student == null)
+            if (student == null || HostedDemoAccountCatalog.IsHostedStudent(student.Id))
             {
                 model.ActiveTab = "login";
                 ViewBag.LoginError = "Öğrenci numarası veya şifre hatalı! Bilgilerinizi kontrol edip tekrar deneyiniz.";

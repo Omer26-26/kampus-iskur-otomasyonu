@@ -11,6 +11,7 @@
     var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day" or "token")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
 }
 <button class="program-mobile-backdrop" type="button" data-mobile-menu-close aria-label="Menüyü kapat" hidden></button>
+@if(student){<button class="program-mobile-menu-trigger" type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false" aria-label="Tüm menüyü aç"><i class="bi bi-list" aria-hidden="true"></i></button>}
 <aside class="program-sidebar" id="program-sidebar" aria-label="Program menüsü" aria-hidden="false">
     <div class="program-mobile-menu-header"><strong>Menü</strong><button type="button" data-mobile-menu-close aria-label="Menüyü kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
     <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
@@ -24,6 +25,9 @@
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
         <a asp-controller="UnitHierarchy" asp-action="Index" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
+    }
+    @if(role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "STUDENT"){
+        <a asp-controller="ProgramStaffMonitor" asp-action="Index" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
     }
     @if(role is "STUDENT" or "SECRETARY"){
         <a asp-controller="ProgramCourses" asp-action="Index" class="@(controller=="ProgramCourses"?"active":null)"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Ders ve şube beyanı</a>
@@ -60,12 +64,12 @@
 </aside>
 <nav class="program-mobile-nav" aria-label="Hızlı gezinme">
     @foreach(var item in (student
-        ? new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("plan","Plan","calendar3"),("attendance","QR","qr-code-scan")}
+        ? new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("plan","Plan","calendar3"),("attendance","QR devam","qr-code-scan"),("profile","Profil","person-circle")}
         : new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")})){
         if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
         var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
         <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i><span>@item.Item2</span></a>
     }
-    <button type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false"><i class="bi bi-grid" aria-hidden="true"></i><span>Tümü</span></button>
+    @if(!student){<button type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false"><i class="bi bi-grid" aria-hidden="true"></i><span>Tümü</span></button>}
 </nav>
 

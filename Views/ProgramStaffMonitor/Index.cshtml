@@ -1,0 +1,139 @@
+@model IskurOtomasyonu.Models.ProgramStaffMonitorPage
+@using IskurOtomasyonu.Models
+@{
+    ViewData["Title"] = "Sorumlu Personel izlemesi";
+    var student = Model.Role == ProgramRoles.Student;
+    string StateText(string state) => state switch
+    {
+        "assigned" => "Etkin atama",
+        "unassigned" => "Atanmamış",
+        "conflict" => "Çakışan atama",
+        "ending" => "Yakında bitiyor",
+        "inactive" => "Pasif personel",
+        _ => state
+    };
+    string StateClass(string state) => state switch
+    {
+        "assigned" => "text-bg-success",
+        "ending" => "text-bg-warning",
+        "unassigned" or "inactive" or "conflict" => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+}
+<div class="container-fluid py-4 px-3 px-lg-4">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">@(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</h1>
+            <p class="text-secondary mb-0">Öğrencilerin seçilen tarihteki bireysel ve birime bağlı sorumluluklarını görüntüleyin.</p>
+        </div>
+        @if (Model.Role is ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.UnitResponsible)
+        {
+            <a asp-controller="UnitHierarchy" asp-action="Index" asp-route-period="@Model.Period" class="btn btn-outline-primary">
+                <i class="bi bi-diagram-3" aria-hidden="true"></i> Atamaları yönet
+            </a>
+        }
+    </header>
+
+    @if (Model.PeriodEndingSoon && !student)
+    {
+        <div class="alert alert-warning" role="status">Seçilen dönem 30 gün içinde bitiyor. Sonraki dönemin birim ve Sorumlu Personel atamalarını ayrıca kontrol edin.</div>
+    }
+
+    @if (!student)
+    {
+        <form asp-action="Index" method="get" class="card border-0 shadow-sm mb-3" aria-label="Atama filtreleri">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-end">
+                <label>Dönem<input type="text" name="period" value="@Model.Period" pattern="20[0-9]{2}-20[0-9]{2}" class="form-control" required /></label>
+                <label>İzleme tarihi<input type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control" required /></label>
+                <label>Bölüm<select name="department" class="form-select"><option value="">Tüm yetkili bölümler</option>
+                    @foreach (var department in Model.Departments) { <option value="@department" selected="@(Model.Department == department)">@department</option> }
+                </select></label>
+                <label>Fiilî birim<select name="unitId" class="form-select"><option value="">Tüm yetkili birimler</option>
+                    @foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(Model.UnitId == unit.Id)">@unit.Name</option> }
+                </select></label>
+                <label>Sorumlu Personel<select name="staffId" class="form-select"><option value="">Tüm yetkili personel</option>
+                    @foreach (var person in Model.Staff) { <option value="@person.Id" selected="@(Model.StaffId == person.Id)">@person.Name</option> }
+                </select></label>
+                <label>Atama durumu<select name="status" class="form-select">
+                    @foreach (var state in new[] { "all", "assigned", "unassigned", "ending", "conflict", "inactive" })
+                    { <option value="@state" selected="@(Model.Status == state)">@(state == "all" ? "Tüm durumlar" : StateText(state))</option> }
+                </select></label>
+                <label>Katılım durumu<select name="participationStatus" class="form-select">
+                    <option value="all" selected="@(Model.ParticipationStatus == "all")">Tümü</option>
+                    <option value="active" selected="@(Model.ParticipationStatus == "active")">Aktif</option>
+                    <option value="inactive" selected="@(Model.ParticipationStatus == "inactive")">Pasif</option>
+                </select></label>
+                <button type="submit" class="btn btn-primary">Göster</button>
+            </div>
+        </form>
+        <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Atama özeti">
+            <span class="badge text-bg-light border p-2">Kapsamdaki öğrenci: @Model.Total</span>
+            <span class="badge text-bg-danger p-2">Atanmamış: @Model.Unassigned</span>
+            <span class="badge text-bg-warning p-2">Yakında biten: @Model.EndingSoon</span>
+            <span class="badge text-bg-secondary p-2">Çakışma / pasif: @Model.Conflicts</span>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info" role="note">Bu ekranda yalnız kendi sorumlu personelinizi ve atama geçmişinizi görebilirsiniz.</div>
+    }
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card border-0 shadow-sm"><div class="card-body py-5 text-center">
+            <h2 class="h5">Kayıt bulunamadı</h2>
+            <p class="text-secondary mb-0">Seçilen dönem, tarih ve filtreler için görünür öğrenci ataması yok.</p>
+        </div></div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr>
+                            <th scope="col">Öğrenci</th><th scope="col">Fiilî birim</th>
+                            <th scope="col">Sorumlu Personel</th><th scope="col">Kaynak ve geçerlilik</th>
+                            <th scope="col">Durum</th><th scope="col">Geçmiş</th>
+                        </tr></thead>
+                        <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            <tr>
+                                <td><strong>@row.StudentName</strong><br /><small class="text-secondary">@row.StudentNo · @row.Department</small>
+                                    @if (!row.ParticipationActive) { <span class="badge text-bg-secondary ms-1">Katılım pasif</span> }
+                                </td>
+                                <td>@row.UnitName</td>
+                                <td><strong>@row.EffectiveStaffName</strong><br />
+                                    <small class="text-secondary">Bireysel: @row.PersonalStaffName<br />Birimden: @row.UnitStaffName</small></td>
+                                <td>@row.Source <small class="text-secondary">(bireysel atama önceliklidir)</small><br />
+                                    <small class="text-secondary">@(row.From?.ToString("dd.MM.yyyy") ?? "—") – @(row.Until?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</small></td>
+                                <td><span class="badge @StateClass(row.State)">@StateText(row.State)</span></td>
+                                <td>
+                                    <details>
+                                        <summary class="text-primary">Atama geçmişi (@row.History.Count)</summary>
+                                        @if (row.History.Count == 0) { <span class="text-secondary">Geçmiş bulunmuyor.</span> }
+                                        else
+                                        {
+                                            <ul class="list-unstyled small mt-2 mb-0" style="min-width: 15rem">
+                                            @foreach (var item in row.History)
+                                            {
+                                                <li class="border-bottom py-2"><strong>@item.StaffName</strong> · @item.Source<br />
+                                                    @(Model.Role == ProgramRoles.UnitResponsible ? "Yetki içindeki tarih: " : "Geçerlilik: ")@item.From.ToString("dd.MM.yyyy") – @(item.Until?.ToString("dd.MM.yyyy") ?? "Devam ediyor")<br />
+                                                    <span class="text-secondary">Atayan: @item.AssignedBy · @item.AssignedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                                                </li>
+                                            }
+                                            </ul>
+                                        }
+                                    </details>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>

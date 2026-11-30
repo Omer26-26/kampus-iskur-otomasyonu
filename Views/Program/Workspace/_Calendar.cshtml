@@ -37,6 +37,7 @@
             <div class="read-calendar-switch" role="group" aria-label="Takvim görünümü">
                 <button type="button" data-calendar-mode="month" aria-pressed="true">Ay</button>
                 <button type="button" data-calendar-mode="week" aria-pressed="false">Hafta</button>
+                <button type="button" data-calendar-mode="agenda" aria-pressed="false">Liste</button>
             </div>
         </div>
     </div>
@@ -146,6 +147,37 @@
             }
         </div>
     </div>
+    <section class="read-calendar-agenda" aria-label="Aylık etkinlik listesi" hidden>
+        <div class="read-calendar-agenda-toolbar">
+            <strong>Ayın etkinlikleri</strong>
+            <div role="group" aria-label="Etkinlikleri süz">
+                <button type="button" data-calendar-agenda-filter="all" aria-pressed="true">Tümü</button>
+                <button type="button" data-calendar-agenda-filter="work" aria-pressed="false">Çalışma</button>
+                <button type="button" data-calendar-agenda-filter="academic" aria-pressed="false">Ders ve sınav</button>
+            </div>
+        </div>
+        <div class="read-calendar-agenda-list">
+            @foreach (var group in byDate.Where(pair => pair.Key.Year == Model.Year && pair.Key.Month == Model.Month).OrderBy(pair => pair.Key))
+            {
+                var date = group.Key;
+                <button type="button" class="read-calendar-agenda-day" data-calendar-agenda-day="@date.ToString("yyyy-MM-dd")" aria-label="@date.ToDateTime(TimeOnly.MinValue).ToString("d MMMM yyyy dddd", culture), @group.Value.Count etkinlik, günlük ayrıntıyı aç">
+                    <span class="read-calendar-agenda-date"><strong>@date.Day</strong><small>@date.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture)</small></span>
+                    <span class="read-calendar-agenda-events">
+                        @foreach (var item in group.Value)
+                        {
+                            var kindLabel = item.Kind switch { "work" => "İŞKUR", "class" => "Ders", "exam" => "Sınav", "holiday" => "Tatil", "training" => "Eğitim", "leave" => "İzin", "task" => "Görev", "attendance" => "Devam", _ => "Etkinlik" };
+                            <span class="read-calendar-agenda-event @item.Kind" data-agenda-kind="@item.Kind">
+                                <span class="read-calendar-agenda-event-title"><b>@kindLabel</b> · @(item.StudentName == null ? item.Title : $"{item.StudentName} · {item.Title}")</span>
+                                <small>@(item.StartTime.HasValue ? item.StartTime.Value.ToString("HH:mm") + (item.EndTime.HasValue ? "–" + item.EndTime.Value.ToString("HH:mm") : "") : item.Detail)</small>
+                            </span>
+                        }
+                    </span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            }
+        </div>
+        <p class="read-calendar-agenda-empty" data-calendar-agenda-empty hidden>Bu süzgeçte etkinlik bulunmuyor.</p>
+    </section>
     <div hidden data-calendar-details>
         @for (var n = 1; n <= DateTime.DaysInMonth(Model.Year, Model.Month); n++)
         {
@@ -213,6 +245,6 @@
             </div>
         </div>
         <div class="read-calendar-dialog-body" data-calendar-dialog-body></div>
-        <div class="read-calendar-dialog-footer"><span><i class="bi bi-info-circle" aria-hidden="true"></i> Ders ve sınav beyanlarında henüz saat bilgisi bulunmuyor.</span><a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Çalışma planına git <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        <div class="read-calendar-dialog-footer"><span><i class="bi bi-info-circle" aria-hidden="true"></i> Ders ve sınav kayıtları öğrenci beyanına dayanır.</span><a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Çalışma planına git <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
     </dialog>
 </div>

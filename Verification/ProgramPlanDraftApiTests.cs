@@ -37,7 +37,7 @@ internal static class ProgramPlanDraftApiTests
             .UseSqlite(ac).Options);
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
         var clock = new FrozenClock(new DateTimeOffset(2026, 12, 2, 10, 0, 0,
             TimeSpan.FromHours(3)));
         var student = new ProgramStudent { Name = "Sentetik taslak öğrencisi",

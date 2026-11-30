@@ -7,14 +7,32 @@ ASP.NET Core MVC, .NET 9 ve SQL Server tabanlı öğrenci başvuru, program, pla
 1. .NET 9 SDK, SQL Server ve `sqlcmd` kurun.
 2. `appsettings.json` içindeki `ConnectionStrings:DefaultConnection` değerini kendi ortamınıza göre ayarlayın. Parolaları ortam değişkenlerinde veya user-secrets içinde saklayın.
 3. PowerShell ile `./tools/Initialize-LocalDatabase.ps1` çalıştırın. Bu işlem eksik şemaları oluşturur; kişi veya hesap eklemez. Mevcut veritabanında önce yedek alın.
-4. İlk yönetici için `./tools/New-StaffAccount.ps1 -Username sistem_yoneticisi -FullName 'Sistem Yöneticisi' -Faculty 'Teknoloji Fakültesi'` çalıştırın; parola gizli istenir.
+4. Şema hazırlandıktan sonra ilk gerçek teknik yönetici hesabını aşağıdaki yerel konsol aracıyla oluşturun. Eski `tools/New-StaffAccount.ps1` betiği kullanımdan kaldırılmıştır.
 5. `dotnet restore`, `dotnet build --no-restore` ve `dotnet run` çalıştırın. Adres için `Properties/launchSettings.json` dosyasına bakın.
 
 Varsayılan veri kaynağı SQL Server'dır. İsteğe bağlı Supabase yapılandırması için `.env.example` ve `docs/yerel-gelistirme.md` dosyalarına bakın. .NET `.env` dosyasını otomatik yüklemez. Dağıtım kopyasında bulut URL ve anahtarı boş bırakılmıştır.
 
-Yerel gösterimde tek tık demo girişini kullanmak için ayrı bir test veritabanı kurup `ASPNETCORE_ENVIRONMENT=Development` ve `DemoLogin__Enabled=true` ortam değişkenlerini ayarlayın. Giriş penceresindeki **Demo hesaplarını göster** bölümünde temel öğrenci, yönetici, danışman, bölüm başkanı, fakülte sekreterliği ve dekanlık bulunur. Hesaplar yalnız tıklandıklarında test veritabanında oluşturulur; gerçek üniversite kimlik doğrulaması veya gerçek başvuru/katılım verisi oluşturulmaz. Bu ayar üretimde kapalıdır ve gerçek veritabanına karşı kullanılmamalıdır.
+## İlk gerçek teknik yönetici hesabı
 
-Ekim 2026 ekranlarını dolu görmek için ayrı `KampusIskurAtaPreview...` veritabanında önce temel öğrenci, yönetici, danışman ve fakülte sekreterliği demo hesaplarına birer kez tıklayın; ardından `./tools/Seed-PreviewData.ps1 -Server '.\SQLEXPRESS' -Database 'KampusIskurAtaPreview20261024'` çalıştırın. Araç sekiz ek kurgusal öğrenci, farklı durumlarda dokuz başvuru, birimler, katılım dönemleri, planlar, görevler, izinler ve takvimde görülebilen örnek sınav/tatil tarihleri ekler. Çalışan, başlangıç bekleyen, eksik belgeli ve reddedilmiş dört öğrenci profili daha tek tık giriş listesinde görünür. Diğer kurgusal hesapların parolaları bilinmez ve elle girişe açık değildir. Araç yalnız bu öneke sahip önizleme veritabanlarında çalışır ve ikinci çalıştırmada kayıtları çoğaltmaz.
+Bu tek seferlik işlem yalnız yerel/yönetici konsolundan çalışır; web üzerinden bootstrap uç noktası yoktur. Önce bağlantı dizesini proje deposu dışında, erişimi kısıtlı bir metin dosyasına koyun. Dosyayı Git'e eklemeyin ve konsol çıktısını günlük dosyasına yönlendirmeyin. SQL Server şeması ve migration'ları uygulanmış olmalıdır.
+
+```powershell
+dotnet run --project Verification/Verification.csproj -- --bootstrap-real-super `
+  --connection-file 'C:\Secure\iskur-sql-connection.txt' `
+  --expect-server 'SQL-SERVER' `
+  --expect-database 'IskurOtomasyonuDb' `
+  --email 'ad.soyad@selcuk.edu.tr' `
+  --name 'Ad Soyad' `
+  --confirm CREATE-REAL-SUPER
+```
+
+`--expect-server` ve `--expect-database` değerleri bağlantı dosyasındaki hedefle birebir eşleşmelidir. Araç gerçek bir teknik yönetici zaten varsa reddeder; sabit demo yönetici hesabını gerçek hesap saymaz. Parola altı küçük harften rastgele üretilir, PBKDF2 ile saklanır ve başarılı commit sonrasında yalnız bir kez konsolda gösterilir. Hesap ve işlem izi aynı SQL transaction içinde kaydedilir. İlk giriş bilgilerini güvenli iletin, gerçek teknik yöneticiyle giriş yapın ve fakülte sekreterini **Birim ve sorumlu yönetimi** ekranından oluşturun. Barındırılan demo personel kimlikleri giriş ve oturum kontrolünde reddedilir.
+
+Canlı geçiş bir bakım aralığında birlikte yapılmalıdır: uygulama trafiğini durdurun, yeni sürümü ve `App_Data/apply-program-migrations-20261130.once` işaretini yerleştirin, ilk başlatmada Program ve Legacy migration geçmişlerinin tamamlandığını doğrulayın, sonra yukarıdaki konsol komutuyla gerçek teknik yöneticiyi oluşturun. Yeni kod sabit demo yönetici ve öğrenci kimliklerini ilk açılıştan itibaren reddeder; bu nedenle gerçek yönetici hesabı oluşturulmadan uygulamayı kullanıcılara açmayın. Gerçek yönetici giriş yapıp gerçek sekreter hesabını oluşturduktan ve girişini doğruladıktan sonra **Test hesaplarını kaldır** ekranında bağlı kayıtları inceleyip uygun test girişlerini devreden çıkarın. SQL Server'a erişebilen güvenilir bir yönetici konsolu yoksa bu geçişi başlatmayın.
+
+Yerel gösterimde tek tık demo girişini kullanmak için ayrı bir test veritabanı kurup `ASPNETCORE_ENVIRONMENT=Development` ve `DemoLogin__Enabled=true` ortam değişkenlerini ayarlayın. Giriş penceresindeki **Demo hesaplarını göster** bölümü yalnız geliştirme ortamında ve sentetik veritabanında kullanılmalıdır. Gerçek başvuru/katılım verisi oluşturmaz. Barındırılan ortamın test hesaplarıyla hızlı giriş uç noktası kaldırılmıştır; sabit demo personel kimlikleri normal girişte de reddedilir.
+
+`tools/Seed-PreviewData.ps1` eski fiziksel SQL adlarını kullanan tarihsel önizleme veritabanları içindir. Türkçeleştirme migration'ı uygulanmış yeni veritabanında bu eski veri ekleme betiğini çalıştırmayın.
 
 ## SQL dosyaları
 
@@ -49,4 +67,4 @@ Belgeler gerekçeyle reddedilip yeniden yüklenebilir. PDF, JPG/JPEG, PNG ve DOC
 - [624 senaryo ve 5056 adımlı Excel test planı](docs/testler/Iskur_Tum_Moduller_Detayli_Test_Caseleri.xlsx)
 - [Kurgusal test verisi kuralları](docs/vize/Test_Verileri.md)
 
-Personel kullanıcı adları `isim_soyisim@selcuk.edu.tr` biçimindedir; personel parolası altı küçük harf, öğrenci parolası altı rakamdır. Örnek sistem yöneticisi oluşturma komutunda `-Username sistem_yoneticisi` kullanın. Fakülte hesabı oluştururken `-Role FACULTY -Title 'Dekan'` veya `-Title 'Fakülte sekreteri'` seçin.
+Personel kullanıcı adları kurumsal `@selcuk.edu.tr` e-posta adresidir; personel parolası altı küçük harf, öğrenci parolası altı rakamdır. Güncel personel rolleri teknik yönetici, fakülte sekreteri, Birim Sorumlusu ve Sorumlu Personel'dir.

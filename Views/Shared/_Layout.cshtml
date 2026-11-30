@@ -37,7 +37,9 @@
     @if (programPage) { <link rel="stylesheet" href="~/css/program-product.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/institutional-workspace.css" asp-append-version="true" /> }
     @if (signedIn) { <link rel="stylesheet" href="~/css/mobile-workspace.css" asp-append-version="true" /> }
+    @if (signedIn) { <link rel="stylesheet" href="~/css/staff-mobile.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/program-plan-editor.css" asp-append-version="true" /> }
+    @if (programPage) { <link rel="stylesheet" href="~/css/program-leave-calendar.css" asp-append-version="true" /> }
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light @(workspacePage ? "su-workspace-page" : "") @(programPage || signedIn ? "program-workspace" : "")">
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>

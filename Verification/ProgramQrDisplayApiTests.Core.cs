@@ -36,7 +36,7 @@ internal static partial class ProgramQrDisplayApiTests
         await db.Database.EnsureCreatedAsync();
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
-            "CREATE TABLE StudentAccountLink (AccountId TEXT PRIMARY KEY, ProgramStudentId TEXT NOT NULL, MemberId TEXT NOT NULL)");
+            "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
         var clock = new MutableClock(new DateTimeOffset(2026, 11, 23, 8, 45, 0,
             TimeSpan.FromHours(3)));

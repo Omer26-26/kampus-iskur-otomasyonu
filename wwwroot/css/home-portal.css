@@ -11,3 +11,58 @@
 
 #su-web-options-wrap button,
 #su-web-options-wrap [role="button"] { pointer-events:auto!important; cursor:pointer!important; opacity:1!important; filter:none!important; }
+
+/* The desktop İŞKUR action lives in a menu hidden at phone widths. Keep a
+   separate, reachable entry beside the mobile menu control. */
+.su-navbar__iskur-brand-btn.su-mobile-login { display:none!important; }
+@media (max-width:1023.98px) {
+    .su-navbar__iskur-brand-btn.su-mobile-login {
+        display:inline-flex!important;
+        align-items:center;
+        justify-content:center;
+        gap:7px;
+        flex:none;
+        min-height:44px;
+        min-width:74px;
+        margin-left:auto;
+        margin-right:8px;
+        padding:7px 11px;
+        position:relative;
+        z-index:5;
+        line-height:1;
+        white-space:nowrap;
+    }
+    .su-navbar__iskur-brand-btn.su-mobile-login:focus-visible {
+        outline:3px solid #e0a926;
+        outline-offset:3px;
+    }
+}
+
+@media (max-width:575px) {
+    /* The imported university header uses a two-row grid for controls that
+       this prototype deliberately disables. Keep the working portal entry
+       beside the logo in one compact row on phones. */
+    .su-navbar.su-navbar--homepage .su-navbar__wrapper {
+        display:flex!important;
+        align-items:center!important;
+        flex-wrap:nowrap!important;
+        gap:12px;
+        min-height:68px!important;
+        height:68px!important;
+    }
+    .su-navbar.su-navbar--homepage .su-navbar__mobile-fast-menu,
+    .su-navbar.su-navbar--homepage .navbar-toggler {
+        display:none!important;
+    }
+    .su-navbar.su-navbar--homepage .su-navbar__brand-container {
+        position:static!important;
+        transform:none!important;
+        width:auto!important;
+        margin:0!important;
+        flex:0 0 auto!important;
+    }
+    .su-navbar__iskur-brand-btn.su-mobile-login {
+        margin-left:auto!important;
+        margin-right:0!important;
+    }
+}

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using IskurOtomasyonu.Models.Sql;
 
 namespace IskurOtomasyonu.Data
@@ -27,7 +27,7 @@ namespace IskurOtomasyonu.Data
                 entity.ToTable("Staff");
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => e.Username).IsUnique();
-                entity.HasIndex(e => e.PersonnelNumber).IsUnique().HasFilter("[PersonnelNumber] IS NOT NULL");
+                entity.HasIndex(e => e.PersonnelNumber).IsUnique().HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[PersonnelNumber] IS NOT NULL"));
             });
 
             modelBuilder.Entity<SqlApplicationEntity>(entity =>
@@ -114,6 +114,7 @@ namespace IskurOtomasyonu.Data
                 entity.HasIndex(e => e.TcNo).IsUnique();
                 entity.HasIndex(e => e.StudentNo).IsUnique();
             });
+            TurkishDatabaseNames.Apply(modelBuilder);
         }
     }
 }

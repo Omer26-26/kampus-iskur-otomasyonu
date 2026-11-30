@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateScrollControls() {
         if (!scrollArea || !scrollControls) return;
         const overflow = scrollArea.scrollWidth > scrollArea.clientWidth + 2;
-        scrollControls.hidden = !window.matchMedia('(max-width: 767px)').matches || !overflow;
+        scrollControls.hidden = calendar.classList.contains('read-calendar-agenda-mode') || !window.matchMedia('(max-width: 767px)').matches || !overflow;
         scrollControls.querySelector('[data-calendar-scroll="-1"]').disabled = scrollArea.scrollLeft <= 2;
         scrollControls.querySelector('[data-calendar-scroll="1"]').disabled = scrollArea.scrollLeft >= scrollArea.scrollWidth - scrollArea.clientWidth - 2;
     }
@@ -57,6 +57,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const modeButtons = [...calendar.querySelectorAll('[data-calendar-mode]')];
     const weekNavigation = calendar.querySelector('.read-calendar-week-nav');
     const weekLabel = calendar.querySelector('[data-calendar-week-label]');
+    const agenda = calendar.querySelector('.read-calendar-agenda');
+    const agendaFilters = [...calendar.querySelectorAll('[data-calendar-agenda-filter]')];
+    const agendaDays = [...calendar.querySelectorAll('[data-calendar-agenda-day]')];
+    const agendaEmpty = calendar.querySelector('[data-calendar-agenda-empty]');
     const dialog = calendar.querySelector('[data-calendar-dialog]');
     const dialogTitle = calendar.querySelector('[data-calendar-dialog-title]');
     const dialogBody = calendar.querySelector('[data-calendar-dialog-body]');
@@ -77,7 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setMode(mode) {
         const weekly = mode === 'week';
+        const listing = mode === 'agenda';
         calendar.classList.toggle('read-calendar-weekly', weekly);
+        calendar.classList.toggle('read-calendar-agenda-mode', listing);
+        agenda.hidden = !listing;
         if (scrollArea) scrollArea.scrollLeft = 0;
         weeks.forEach((week, index) => { week.hidden = weekly && index !== weekIndex; });
         weekNavigation.hidden = !weekly;
@@ -89,18 +96,34 @@ document.addEventListener('DOMContentLoaded', () => {
         calendar.querySelector('[data-calendar-week-step="-1"]').disabled = weekIndex === 0;
         calendar.querySelector('[data-calendar-week-step="1"]').disabled = weekIndex === weeks.length - 1;
         const url = new URL(location.href);
-        if (weekly) url.searchParams.set('calendarMode', 'week'); else url.searchParams.delete('calendarMode');
+        if (mode === 'month') url.searchParams.delete('calendarMode'); else url.searchParams.set('calendarMode', mode);
         history.replaceState(null, '', url);
         calendar.querySelectorAll('a[href]').forEach(link => {
             const destination = new URL(link.href, location.href);
             if (destination.searchParams.get('view') !== 'calendar') return;
-            if (weekly) destination.searchParams.set('calendarMode', 'week'); else destination.searchParams.delete('calendarMode');
+            if (mode === 'month') destination.searchParams.delete('calendarMode'); else destination.searchParams.set('calendarMode', mode);
             link.href = destination.toString();
         });
         requestAnimationFrame(updateScrollControls);
     }
 
     modeButtons.forEach(button => button.addEventListener('click', () => setMode(button.dataset.calendarMode)));
+    function filterAgenda(kind) {
+        let visibleDays = 0;
+        agendaFilters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.calendarAgendaFilter === kind)));
+        agendaDays.forEach(day => {
+            let matches = 0;
+            day.querySelectorAll('[data-agenda-kind]').forEach(item => {
+                const visible = kind === 'all' || (kind === 'academic' ? ['class', 'exam'].includes(item.dataset.agendaKind) : item.dataset.agendaKind === kind);
+                item.hidden = !visible;
+                if (visible) matches++;
+            });
+            day.hidden = matches === 0;
+            if (matches) visibleDays++;
+        });
+        agendaEmpty.hidden = visibleDays !== 0;
+    }
+    agendaFilters.forEach(button => button.addEventListener('click', () => filterAgenda(button.dataset.calendarAgendaFilter)));
     calendar.querySelectorAll('[data-calendar-week-step]').forEach(button => button.addEventListener('click', () => {
         weekIndex = Math.max(0, Math.min(weeks.length - 1, weekIndex + Number(button.dataset.calendarWeekStep)));
         setMode('week');
@@ -128,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     calendar.querySelectorAll('[data-calendar-date]').forEach(button => button.addEventListener('click', () => openDay(button.dataset.calendarDate)));
+    agendaDays.forEach(button => button.addEventListener('click', () => openDay(button.dataset.calendarAgendaDay)));
     calendar.querySelectorAll('[data-calendar-dialog-step]').forEach(button => button.addEventListener('click', () => {
         const index = calendarDays.indexOf(dialog.dataset.activeDate) + Number(button.dataset.calendarDialogStep);
         if (index >= 0 && index < calendarDays.length) openDay(calendarDays[index]);
@@ -141,6 +165,8 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         openDay(calendarDays[index]);
     });
-    setMode(new URLSearchParams(location.search).get('calendarMode') === 'week' ? 'week' : 'month');
+    const initialMode = new URLSearchParams(location.search).get('calendarMode');
+    setMode(['week', 'agenda'].includes(initialMode) ? initialMode : 'month');
+    filterAgenda('all');
     if (requestedDay && !calendar.closest('[data-workspace-section]')?.hidden && calendar.querySelector(`[data-calendar-date="${requestedDay}"]`)) openDay(requestedDay);
 });

@@ -1,4 +1,4 @@
-.program-mobile-nav,.program-mobile-menu-header,.program-mobile-backdrop,.program-mobile-session{display:none}
+.program-mobile-nav,.program-mobile-menu-header,.program-mobile-backdrop,.program-mobile-session,.program-mobile-menu-trigger,.student-overview-identity,.student-overview-actions,.student-profile-shortcuts,.student-puantaj-list{display:none}
 
 @media(max-width:767px){
   body.program-workspace{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -12,6 +12,9 @@
   .program-mobile-nav span{overflow:hidden;max-width:100%;text-overflow:ellipsis;white-space:nowrap}
   .program-mobile-nav .active,.program-mobile-nav [aria-current=page]{background:#edf2f9;color:#102248;box-shadow:inset 0 3px #e5bc39}
   .program-mobile-nav :is(a,button):focus-visible,.program-mobile-menu-header button:focus-visible{outline:3px solid #d9ad24;outline-offset:-3px}
+  .program-mobile-menu-trigger{position:fixed;top:8px;right:12px;z-index:1040;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff55;border-radius:11px;background:#ffffff1b;color:white;box-shadow:0 2px 7px #07142e33}
+  .program-mobile-menu-trigger i{font-size:1.35rem;line-height:1}
+  .program-mobile-menu-trigger:focus-visible{outline:3px solid #e5bc39;outline-offset:2px}
   .program-mobile-backdrop:not([hidden]){position:fixed;inset:0;z-index:1050;display:block;width:100%;height:100%;border:0;background:#0b183ab3}
   .program-sidebar{position:fixed!important;top:0;bottom:0;left:0;z-index:1060;width:min(340px,calc(100vw - 32px));max-height:100dvh!important;min-height:0!important;padding:16px!important;overflow-y:auto!important;border:0;box-shadow:16px 0 40px #07142e44;transform:translateX(-105%);visibility:hidden;pointer-events:none;transition:transform .22s ease,visibility .22s}
   .program-sidebar.is-open{transform:translateX(0);visibility:visible;pointer-events:auto}
@@ -41,6 +44,77 @@
   .program-product .program-metrics{gap:8px}
   .program-product .program-metrics article{padding:13px 11px}
   .program-product .program-metrics strong{font-size:1.45rem}
+  .student-overview-identity{display:block;margin:0 0 12px;padding:17px 16px;border-radius:15px;border-top:3px solid #e5bc39;background:#102248;color:#fff;box-shadow:0 8px 18px #10224820}
+  .student-overview-identity-main{display:flex;align-items:center;gap:11px;min-width:0}
+  .student-overview-avatar{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:13px;background:#ffffff1b;color:#f1cc60;font-size:1.4rem}
+  .student-overview-identity-main div{min-width:0}
+  .student-overview-identity-main small{display:block;color:#c6d4eb;font-size:.7rem;font-weight:650}
+  .student-overview-identity-main h2{margin:2px 0 3px;color:#fff;font-size:1.08rem;line-height:1.3}
+  .student-overview-identity-main p{margin:0;color:#d9e3f3;font-size:.72rem;overflow-wrap:anywhere}
+  .student-overview-identity-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff30;color:#e0e8f5;font-size:.71rem;line-height:1.4}
+  .student-overview-identity-meta i{margin-right:3px;color:#e5bc39}
+  .student-overview-state{margin-left:auto;padding:3px 7px;border-radius:999px;background:#ffffff20;color:#fff;font-weight:700}
+  .program-product[data-user-role="STUDENT"] .program-metrics{gap:9px;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .program-product[data-user-role="STUDENT"] .program-metrics article{min-width:0;padding:12px 11px;border:1px solid #dce5ef!important;border-radius:12px!important;background:#fff!important;color:#102248!important;box-shadow:0 4px 12px #1022480a}
+  .program-product[data-user-role="STUDENT"] .program-metrics article:first-child{border-top:3px solid #e5bc39!important}
+  .program-product[data-user-role="STUDENT"] .program-metrics article:nth-child(2){border-top:3px solid #337e6b!important}
+  .program-product[data-user-role="STUDENT"] .program-metrics article:nth-child(3){border-top:3px solid #6f81b7!important}
+  .program-product[data-user-role="STUDENT"] .program-metrics article:nth-child(4){border-top:3px solid #a98545!important}
+  .program-product[data-user-role="STUDENT"] .program-metrics article :is(span,strong,small){color:inherit!important}
+  .program-product[data-user-role="STUDENT"] .program-metrics article>span{display:block;min-height:2.4em;font-size:.68rem!important;line-height:1.25}
+  .program-product[data-user-role="STUDENT"] .program-metrics strong{display:block;margin:7px 0 3px;font-size:1.5rem;line-height:1.1}
+  .program-product[data-user-role="STUDENT"] .program-metrics article>small{display:block;color:#65748b!important;font-size:.61rem;line-height:1.3}
+  .student-overview-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:2px 0 16px}
+  .student-overview-action{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;min-height:112px;padding:13px;border:1px solid #dce5ef;border-radius:13px;background:#fff;color:#102248;text-decoration:none;box-shadow:0 4px 12px #1022480a}
+  .student-overview-action.is-primary{border-color:#102248;background:#102248;color:#fff}
+  .student-overview-action>i:first-child{font-size:1.3rem;color:#a78631}
+  .student-overview-action.is-primary>i:first-child{color:#e5bc39}
+  .student-overview-action>i:last-child{display:none}
+  .student-overview-action span{display:grid;gap:3px}
+  .student-overview-action strong{font-size:.78rem;line-height:1.2}
+  .student-overview-action small{color:#61718b;font-size:.65rem;line-height:1.3}
+  .student-overview-action.is-primary small{color:#cbd6e8}
+  .student-overview-action:focus-visible{outline:3px solid #d9ad24;outline-offset:2px}
+  .student-overview-action:hover{color:#102248;border-color:#a9b9d0}
+  .student-overview-action.is-primary:hover{color:#fff;background:#18375d}
+  .program-product[data-user-role="STUDENT"] .overview-grid .product-panel{border-top:0;border-radius:13px}
+  .program-product[data-user-role="STUDENT"] .overview-grid .product-panel-heading h2{font-size:1.05rem}
+  .program-product[data-user-role="STUDENT"] .overview-grid .product-panel-heading p{font-size:.72rem}
+  .student-profile-shortcuts{display:grid;gap:8px;margin:0 0 15px}
+  .student-profile-shortcuts a{display:flex;align-items:center;gap:11px;min-height:48px;padding:10px 12px;border:1px solid #dce5ef;border-radius:11px;background:#fff;color:#102248;text-decoration:none;font-size:.83rem;font-weight:700}
+  .student-profile-shortcuts a>i:first-child{display:grid;place-items:center;flex:none;width:31px;height:31px;border-radius:8px;background:#edf2f9;color:#203d68;font-size:1rem}
+  .student-profile-shortcuts a>i:last-child{margin-left:auto;color:#62728c;font-size:.8rem}
+  .student-profile-shortcuts a:focus-visible{outline:3px solid #d9ad24;outline-offset:2px}
+  .program-product[data-user-role="STUDENT"] .program-profile-grid dd,.program-product[data-user-role="STUDENT"] .program-student>p{overflow-wrap:anywhere}
+  .program-product[data-user-role="STUDENT"] .program-panel .d-flex:has(>.btn){align-items:stretch}
+  .program-product[data-user-role="STUDENT"] .program-panel .d-flex:has(>.btn)>.btn{min-height:44px}
+  .program-product[data-user-role="STUDENT"] .weekly-classes-form>.btn,.program-product[data-user-role="STUDENT"] .plan-editor-save{min-height:46px;width:100%}
+  .program-product[data-user-role="STUDENT"] .leave-calendar-month-nav a,.program-product[data-user-role="STUDENT"] .leave-calendar-week-nav button,.program-product[data-user-role="STUDENT"] .leave-calendar-dialog-head button{width:44px;height:44px;flex:none}
+  .program-product[data-user-role="STUDENT"] .leave-calendar-switch button{min-height:44px}
+  .program-product[data-user-role="STUDENT"] .leave-calendar-dialog form .btn{min-height:46px;width:100%}
+  .training-page .btn,.attendance-page .btn{min-height:44px}
+  .training-page form[method=get],.attendance-page form[method=get]{max-width:100%;min-width:0}
+  .training-page input[type=month],.attendance-page input[type=month]{min-width:0}
+  .student-puantaj-list{display:block;margin:14px 0 20px}
+  .student-puantaj-list h2{margin:0 0 12px;color:#102248;font-size:1.08rem}
+  .student-puantaj-list h3{margin:16px 0 9px;color:#425572;font-size:.86rem}
+  .student-puantaj-summary{display:flex;flex-wrap:wrap;gap:7px 14px;margin:0 0 11px;padding:11px 12px;border:1px solid #dce5ef;border-radius:10px;background:#fff;color:#65748b;font-size:.72rem}
+  .student-puantaj-summary span{display:grid;gap:2px;min-width:0}
+  .student-puantaj-summary strong{color:#102248;font-size:.81rem;overflow-wrap:anywhere}
+  .student-puantaj-list ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+  .student-puantaj-card{display:flex;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid #dce5ef;border-radius:12px;background:#fff;box-shadow:0 3px 10px #1022480a}
+  .student-puantaj-card time{display:grid;place-items:center;flex:none;width:53px;min-height:54px;padding:5px;border-radius:9px;background:#edf2f9;color:#102248;text-align:center}
+  .student-puantaj-card time strong{font-size:1.1rem;line-height:1}
+  .student-puantaj-card time span{font-size:.62rem;line-height:1.1;text-transform:capitalize}
+  .student-puantaj-card>div{display:grid;gap:5px;min-width:0}
+  .student-puantaj-card small{color:#65748b;font-size:.72rem;overflow-wrap:anywhere}
+  .student-puantaj-state{display:inline-block;width:fit-content;max-width:100%;padding:4px 7px;border-radius:6px;background:#edf2f9;color:#2c4772;font-size:.76rem;font-weight:700;overflow-wrap:anywhere}
+  .student-puantaj-state.is-present,.student-puantaj-state.is-training{background:#e4f4ec;color:#175c3a}
+  .student-puantaj-state.is-absent{background:#ffebeb;color:#8e2828}
+  .student-puantaj-state.is-leave{background:#f0eafb;color:#553b83}
+  .student-puantaj-state.is-planned-training{background:#fff1d3;color:#755713}
+  .student-puantaj-empty{padding:16px;border:1px dashed #cbd5e1;border-radius:10px;background:#fff;color:#61718b;font-size:.83rem}
+  .attendance-page.student-timesheet .puantaj-scroll{display:none}
   .program-product .program-section-title{margin:18px 0 12px}
   .qr-scan-panel .product-panel-heading{margin-bottom:14px}
   .qr-scan-panel .product-panel-heading p{margin-top:4px}
@@ -61,30 +135,30 @@
   .read-calendar-month-nav h2{min-width:0;font-size:1.05rem}
   .read-calendar-actions{justify-content:space-between;width:100%}
   .read-calendar-editor{margin:8px 0}
-  .read-calendar-legend{gap:6px 10px;margin:10px 0;font-size:.66rem}
+  .read-calendar-legend{gap:6px 10px;margin:10px 0;font-size:.72rem}
   .read-calendar-note{display:none}
   .read-calendar-scroll{overflow-x:visible}
   .read-calendar-grid{min-width:0;width:100%}
-  .read-calendar-weekdays span{padding:6px 1px;text-align:center;font-size:.62rem}
-  .read-calendar-day{min-height:58px;padding:3px 2px}
-  .read-calendar-date{width:23px;height:23px;font-size:.72rem}
-  .read-calendar-events{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px;padding-left:3px}
-  .read-calendar-chip{width:7px;height:7px;padding:0;border:0;border-radius:50%;font-size:0;line-height:0}
-  .read-calendar-chip.work{background:#167d61}.read-calendar-chip.class{background:#b58213}.read-calendar-chip.exam{background:#c54c52}.read-calendar-chip.holiday{background:#627bb0}.read-calendar-chip.training{background:#7a4b9b}
-  .read-calendar-chip.leave{background:#4f9b75}.read-calendar-chip.task{background:#c69d22}.read-calendar-chip.attendance{background:#5976b7}
-  .read-calendar-more{font-size:.57rem;line-height:1}
+  .read-calendar-weekdays span{padding:7px 1px;text-align:center;font-size:.68rem}
+  .read-calendar-day{min-height:96px;padding:4px 2px}
+  .read-calendar-date{width:26px;height:26px;font-size:.82rem}
+  .read-calendar-events{display:grid;gap:2px;min-width:0;margin-top:4px;padding:0}
+  .read-calendar-chip{display:block;width:100%;min-width:0;min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:3px solid;border-radius:3px;padding:2px 1px;font-size:.6rem;line-height:1.2;font-weight:700}
+  .read-calendar-chip.work{background:#e7f5ef;border-color:#167d61;color:#176449}.read-calendar-chip.class{background:#fff5d9;border-color:#b58213;color:#805c0e}.read-calendar-chip.exam{background:#fff0f0;border-color:#c54c52;color:#9b363c}.read-calendar-chip.holiday{background:#edf1fa;border-color:#627bb0;color:#3e568b}.read-calendar-chip.training{background:#f3eafa;border-color:#7a4b9b;color:#603b7c}
+  .read-calendar-chip.leave{background:#e5f3ed;border-color:#4f9b75;color:#15583c}.read-calendar-chip.task{background:#fff3cf;border-color:#c69d22;color:#664c00}.read-calendar-chip.attendance{background:#e6edf9;border-color:#5976b7;color:#193c75}
+  .read-calendar-more{font-size:.62rem;line-height:1.2}
   .read-calendar-scroll-controls{display:none!important}
   .read-calendar-weekly .read-calendar-weekdays{display:none}
   .read-calendar-weekly .read-calendar-week{grid-template-columns:1fr}
-  .read-calendar-weekly .read-calendar-day{display:flex;align-items:flex-start;gap:10px;min-height:65px;padding:8px 10px;border-bottom:1px solid #e4eaf2}
+  .read-calendar-weekly .read-calendar-day{display:flex;align-items:flex-start;gap:10px;min-height:76px;padding:10px;border-bottom:1px solid #e4eaf2}
   .read-calendar-weekly .read-calendar-date{display:flex;align-items:center;gap:5px;flex:none;width:74px;height:auto}
   .read-calendar-weekly .read-calendar-day-today .read-calendar-date{padding:3px 5px;border-radius:6px}
   .read-calendar-weekly .read-calendar-date::after{content:attr(data-weekday);font-size:.68rem;font-weight:600;color:#63738b}
   .read-calendar-weekly .read-calendar-events{display:grid;flex:1;gap:4px;min-width:0;margin:0;padding:0}
-  .read-calendar-weekly .read-calendar-chip{width:auto;height:auto;padding:4px 6px;border-left:3px solid;border-radius:4px;font-size:.7rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .read-calendar-weekly .read-calendar-chip{width:auto;height:auto;min-height:26px;padding:5px 7px;border-left:3px solid;border-radius:4px;font-size:.78rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .read-calendar-weekly .read-calendar-chip.work{background:#e7f5ef;border-color:#167d61}.read-calendar-weekly .read-calendar-chip.class{background:#fff5d9;border-color:#b58213}.read-calendar-weekly .read-calendar-chip.exam{background:#fff0f0;border-color:#c54c52}.read-calendar-weekly .read-calendar-chip.holiday{background:#edf1fa;border-color:#627bb0}.read-calendar-weekly .read-calendar-chip.training{background:#f3eafa;border-color:#7a4b9b}
   .read-calendar-weekly .read-calendar-chip.leave{background:#e5f3ed;border-color:#4f9b75}.read-calendar-weekly .read-calendar-chip.task{background:#fff3cf;border-color:#c69d22}.read-calendar-weekly .read-calendar-chip.attendance{background:#e6edf9;border-color:#5976b7}
   .read-calendar-dialog{width:100vw;height:100dvh;border-radius:0}
 }
 @media(max-width:767px) and (prefers-reduced-motion:reduce){.program-sidebar{transition:none}}
-@media print{.program-mobile-nav,.program-mobile-backdrop,.program-mobile-menu-header{display:none!important}body.program-workspace{padding-bottom:0}}
+@media print{.program-mobile-nav,.program-mobile-backdrop,.program-mobile-menu-header,.program-mobile-menu-trigger{display:none!important}body.program-workspace{padding-bottom:0}}
