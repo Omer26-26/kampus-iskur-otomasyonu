@@ -14,7 +14,7 @@ Varsayılan veri kaynağı SQL Server'dır. İsteğe bağlı Supabase yapıland�
 
 ## İlk gerçek teknik yönetici hesabı
 
-Bu tek seferlik işlem yalnız yerel/yönetici konsolundan çalışır; web üzerinden bootstrap uç noktası yoktur. Önce bağlantı dizesini proje deposu dışında, erişimi kısıtlı bir metin dosyasına koyun. Dosyayı Git'e eklemeyin ve konsol çıktısını günlük dosyasına yönlendirmeyin. SQL Server şeması ve migration'ları uygulanmış olmalıdır.
+Yerel kurulumda aşağıdaki konsol komutu kullanılabilir; web üzerinden bootstrap uç noktası yoktur. Önce bağlantı dizesini proje deposu dışında, erişimi kısıtlı bir metin dosyasına koyun. Dosyayı Git'e eklemeyin ve konsol çıktısını günlük dosyasına yönlendirmeyin. SQL Server şeması ve migration'ları uygulanmış olmalıdır.
 
 ```powershell
 dotnet run --project Verification/Verification.csproj -- --bootstrap-real-super `
@@ -28,7 +28,16 @@ dotnet run --project Verification/Verification.csproj -- --bootstrap-real-super 
 
 `--expect-server` ve `--expect-database` değerleri bağlantı dosyasındaki hedefle birebir eşleşmelidir. `--username` yalnız ilk teknik yönetici için dokuz haneli numara kabul eder; mevcut öğrenci hesabını değiştirmeden ayrı bir personel kaydı oluşturur. Kurumsal e-postası bulunan yönetici için bunun yerine `--email` kullanılabilir. Araç gerçek bir teknik yönetici zaten varsa reddeder; sabit demo yönetici hesabını gerçek hesap saymaz. Teknik yönetici parolası 24 karakterlik rastgele harf ve rakamlardan üretilir, PBKDF2 ile saklanır ve başarılı commit sonrasında yalnız bir kez konsolda gösterilir. Hesap ve işlem izi aynı SQL transaction içinde kaydedilir. İlk giriş bilgilerini güvenli iletin, gerçek teknik yöneticiyle giriş yapın ve gerekiyorsa fakülte sekreterini **Birim ve sorumlu yönetimi** ekranından oluşturun. Barındırılan demo personel kimlikleri giriş ve oturum kontrolünde reddedilir.
 
-Canlı geçiş bir bakım aralığında birlikte yapılmalıdır: uygulama trafiğini durdurun, yeni sürümü ve `App_Data/apply-program-migrations-20261130.once` işaretini yerleştirin, ilk başlatmada Program ve Legacy migration geçmişlerinin tamamlandığını doğrulayın, sonra yukarıdaki konsol komutuyla gerçek teknik yöneticiyi oluşturun. Yeni kod sabit demo yönetici ve öğrenci kimliklerini ilk açılıştan itibaren reddeder; bu nedenle gerçek yönetici hesabı oluşturulmadan uygulamayı kullanıcılara açmayın. Gerçek yönetici giriş yapıp gerçek sekreter hesabını oluşturduktan ve girişini doğruladıktan sonra **Test hesaplarını kaldır** ekranında bağlı kayıtları inceleyip uygun test girişlerini devreden çıkarın. SQL Server'a erişebilen güvenilir bir yönetici konsolu yoksa bu geçişi başlatmayın.
+Canlı Plesk sunucusunda SQL konsolu yoksa, yalnız `233301066` / Ömer Atıcı için tek kullanımlık başlangıç işaretçisi hazırlanabilir. Komutu yerelde çalıştırın; `--expect-server` değerini canlı bağlantı dizesinin `Server` alanıyla birebir eşleştirin:
+
+```powershell
+$marker = Join-Path (Resolve-Path ./outputs).Path 'create-real-super-233301066.once.json'
+dotnet run --project Verification/Verification.csproj -- --generate-real-super-marker `
+  --marker-file $marker `
+  --expect-server '<CANLI_SQL_SERVER>' --expect-database 'softetro_iskur'
+```
+
+Araç 24 karakterlik ilk parolayı yalnız bir kez gösterir. İşaretçi yalnız PBKDF2 tuzu ve özetini içerir; `outputs/` ve `App_Data/` Git tarafından yok sayılır. Parolayı ve işaretçiyi Git'e koymayın. Canlı geçişte trafiği kısa süre durdurup yeni sürümü, `App_Data/apply-program-migrations-20261130.once` ve `App_Data/create-real-super-233301066.once.json` dosyalarını yerleştirin. İlk başlatma önce migration'ı, ardından yalnız beklenen SQL sunucusu/veritabanında gerçek SUPER hesabını ve işlem kaydını oluşturur. Başarılı işlemden sonra iki işaretçi silinir; aynı hesap ikinci kez açılmaz. Hesabın girişini doğrulamadan trafiği açmayın. Demo kimlikleri yeni sürümde reddedilir. Test hesaplarını devreden çıkarma ekranı ayrıca gerçek fakülte sekreteri ve atama bağımlılıklarının incelenmesini gerektirir.
 
 Yerel gösterimde tek tık demo girişini kullanmak için ayrı bir test veritabanı kurup `ASPNETCORE_ENVIRONMENT=Development` ve `DemoLogin__Enabled=true` ortam değişkenlerini ayarlayın. Giriş penceresindeki **Demo hesaplarını göster** bölümü yalnız geliştirme ortamında ve sentetik veritabanında kullanılmalıdır. Gerçek başvuru/katılım verisi oluşturmaz. Barındırılan ortamın test hesaplarıyla hızlı giriş uç noktası kaldırılmıştır; sabit demo personel kimlikleri normal girişte de reddedilir.
 

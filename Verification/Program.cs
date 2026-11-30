@@ -9,6 +9,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 if(args.Contains("--bootstrap-real-super")){await RealSuperBootstrap.Run(args);return;}
+if(args.Contains("--generate-real-super-marker")){await RealSuperMarkerGenerator.Run(args);return;}
+if(args.Contains("--real-super-marker-tests")){RealSuperMarkerTests.Run();return;}
 
 if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}
 
