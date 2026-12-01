@@ -256,7 +256,9 @@ def verify_rename(ftp: FTP_TLS, nonce: str) -> None:
     source = f"App_Data/codex-ftp-probe-{nonce}.tmp"
     target = f"App_Data/codex-ftp-probe-{nonce}.renamed"
     try:
+        print("Checking FTPS staging upload", flush=True)
         ftp.storbinary(f"STOR {source}", io.BytesIO(b"probe"))
+        print("Checking FTPS staging rename", flush=True)
         ftp.rename(source, target)
     finally:
         remove_if_present(ftp, source)
@@ -342,7 +344,7 @@ def deploy(args: argparse.Namespace) -> None:
             for relative, file in files.items()
             if prior_hashes.get(relative) != file[1]
         }
-        print(f"Deploying {len(changed_files)} of {len(files)} publish files; live data is preserved.")
+        print(f"Deploying {len(changed_files)} of {len(files)} publish files; live data is preserved.", flush=True)
         nonce = secrets.token_hex(8)
         staged: list[str] = []
         swaps: list[dict[str, object]] = []
@@ -351,6 +353,7 @@ def deploy(args: argparse.Namespace) -> None:
         rollback_complete = False
         try:
             if changed_files:
+                print("Checking existing maintenance marker", flush=True)
                 if OFFLINE_PATH.lower() in remote_names(ftp):
                     raise RuntimeError("The site is already in maintenance mode; nothing was changed")
                 verify_rename(ftp, nonce)
@@ -443,7 +446,7 @@ def main() -> int:
     try:
         deploy(args)
     except Exception as exc:
-        print(f"Deployment stopped: {exc}", file=sys.stderr)
+        print(f"Deployment stopped ({type(exc).__name__}): {exc}", file=sys.stderr)
         return 1
     return 0
 

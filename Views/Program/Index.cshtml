@@ -42,7 +42,7 @@
     <section data-workspace-section="unit-assignment" hidden="@(selected!="unit-assignment")" aria-label="Öğrenciyi çalışma birimine ata"><partial name="Workspace/_UnitAssignments" model="Model"/></section>
     }
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
-        @if(Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
+        @if(Model.Role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
             <partial name="Workspace/_QrCreate" model="Model"/>
         }
         @if(Model.Role=="STUDENT"){

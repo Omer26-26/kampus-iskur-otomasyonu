@@ -13,14 +13,14 @@ public sealed class ProgramQrDisplayService(
     public async Task<bool> CanUseQrUnitAsync(Guid unitId,
         CancellationToken cancellationToken = default)
     {
-        if (access.Role is not (ProgramRoles.Secretary or
+        if (access.Role is not (ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or
             ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff))
             return false;
         var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u =>
             u.Id == unitId && u.Active && u.Faculty == Faculty, cancellationToken);
         if (unit is null || unit.OutsideFaculty || unit.AttendanceMethod != "QR")
             return false;
-        if (access.Role == ProgramRoles.Secretary) return true;
+        if (access.Role is ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary) return true;
         var today = ProgramRules.Today(clock.GetUtcNow());
         var scoped = access.Scope(db.Participations.Include(p => p.Student));
         return await scoped.AnyAsync(p => p.Student.Active && p.Start <= today &&

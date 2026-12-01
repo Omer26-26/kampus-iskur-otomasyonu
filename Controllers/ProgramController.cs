@@ -212,6 +212,15 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var assignedUnitIds = people.Where(p => p.UnitId != null).Select(p => p.UnitId!.Value).ToList();
         if(datedStaff)assignedUnitIds=await db.UnitStaffAssignments.AsNoTracking().Where(a=>a.StaffId==access.ActorId&&a.From<=today&&(a.Until==null||a.Until>=today)).Select(a=>a.UnitId).Distinct().ToListAsync();
         var units = await db.Units.Where(u => u.Faculty == ProgramFaculty && (access.Role=="SUPER"||access.Role=="SECRETARY"||assignedUnitIds.Contains(u.Id))).AsNoTracking().OrderBy(u => u.Name).ToListAsync();
+        var qrUnitIds=units.Where(u=>u.Active&&!u.OutsideFaculty&&u.AttendanceMethod=="QR").Select(u=>u.Id).ToArray();
+        var qrDayStart=new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue),TimeSpan.FromHours(3));
+        var qrDayEnd=qrDayStart.AddDays(1);
+        var qrWindows=access.Role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"
+            ? await db.Windows.AsNoTracking().Where(w=>w.Faculty==ProgramFaculty&&w.UnitId.HasValue&&
+                qrUnitIds.Contains(w.UnitId.Value)&&w.GroupId!=null).ToListAsync()
+            : new List<QrWindow>();
+        ViewBag.TodayQrWindows=qrWindows.Where(w=>w.Start>=qrDayStart&&w.Start<qrDayEnd)
+            .OrderBy(w=>w.Start).ToList();
         var result = new ProgramDashboard { QrToday=today, WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans, PlanReviewNotes = planReviewNotes, AcademicEvents = academicEvents,
             PlanChangeRequests = datedStaff?[]:(await db.PlanChangeRequests.AsNoTracking().Where(r=>ids.Contains(r.Plan.ParticipationId)&&r.Plan.Year==y&&r.Plan.Month==m&&r.State=="Bekliyor").ToListAsync()).OrderByDescending(r=>r.SubmittedAt).ToList(),
             Trainings = await db.Trainings.AsNoTracking().Where(t=>t.Faculty==ProgramFaculty&&t.Date.Year==y&&t.Date.Month==m).OrderBy(t=>t.Date).ToListAsync(),
@@ -783,7 +792,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> SaveQrSchedule(TimeOnly entryTime, TimeOnly exitTime, int windowMinutes, DateOnly? date=null)
     {
-        return System.Threading.Tasks.Task.FromResult<IActionResult>(access.Role!="SECRETARY"?StatusCode(403):StatusCode(410,"Eski QR saat ayarı kapatıldı; programın sabit giriş/çıkış pencereleri kullanılıyor."));
+        return System.Threading.Tasks.Task.FromResult<IActionResult>(access.Role!="SECRETARY"?StatusCode(403):StatusCode(410,"Eski QR saat ayarı kapatıldı; birim bazlı günlük QR saatlerini devam ekranından düzenleyiniz."));
     }
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> DeleteQrDayOverride(DateOnly date)
@@ -791,18 +800,14 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         return System.Threading.Tasks.Task.FromResult<IActionResult>(access.Role!="SECRETARY"?StatusCode(403):StatusCode(410,"Eski güne özel QR saat ayarı kapatıldı."));
     }
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> StartDailyQr(TimeOnly entryTime, TimeOnly exitTime, Guid unitId = default)
+    public async Task<IActionResult> StartDailyQr(TimeOnly entryTime, TimeOnly exitTime, Guid unitId = default,
+        TimeOnly? entryEndTime = null, TimeOnly? exitEndTime = null, string? reason = null)
     {
         if(!await CanUseQrUnit(unitId))return StatusCode(403);
-        if(entryTime!=new TimeOnly(8,30)||exitTime!=new TimeOnly(16,30))return BadRequest("QR giriş aralığı 08.30–09.00, çıkış aralığı 16.30–17.00 olmalıdır.");
-        var today=ProgramRules.Today(clock.GetUtcNow());var scope=ProgramFaculty;
-        DateTimeOffset At(TimeOnly time)=>new(today.ToDateTime(time),TimeSpan.FromHours(3));
-        var starts=At(entryTime);var ends=starts.AddMinutes(30);var exitStarts=At(exitTime);var exitEnds=exitStarts.AddMinutes(30);
-        if(exitEnds<=clock.GetUtcNow())return BadRequest("Bugünün çıkış okutma süresi sona erdi. Saatleri kontrol ediniz.");
-        var existing=await db.Windows.AsNoTracking().FirstOrDefaultAsync(w=>w.Faculty==scope&&w.UnitId==unitId&&w.Operation=="Entry"&&w.Start==starts&&w.End==ends&&w.GroupId!=null&&db.Windows.Any(x=>x.GroupId==w.GroupId&&x.Operation=="Exit"&&x.Start==exitStarts&&x.End==exitEnds));
-        if(existing!=null){Audit("QR günlük ekran açıldı",existing.Id,"Aynı saatlerdeki mevcut giriş/çıkış oturumu kullanıldı.");await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=existing.Id});}
+        var today=ProgramRules.Today(clock.GetUtcNow());
         string Stamp(TimeOnly time)=>today.ToString("yyyy-MM-dd")+"T"+time.ToString("HH:mm");
-        return await CreateAttendanceWindows(Stamp(entryTime),Stamp(entryTime.AddMinutes(30)),Stamp(exitTime),Stamp(exitTime.AddMinutes(30)),unitId);
+        return await CreateAttendanceWindows(Stamp(entryTime),Stamp(entryEndTime ?? entryTime.AddMinutes(30)),
+            Stamp(exitTime),Stamp(exitEndTime ?? exitTime.AddMinutes(30)),unitId,reason);
     }
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult CreateWindow(string start, string end, string operation = "Entry")
@@ -810,22 +815,50 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         return StatusCode(410,"Tekil eski QR oturumu kapatıldı. Birime bağlı giriş ve çıkış oturumunu açınız.");
     }
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateAttendanceWindows(string entryStart, string entryEnd, string exitStart, string exitEnd, Guid unitId = default)
+    public async Task<IActionResult> CreateAttendanceWindows(string entryStart, string entryEnd, string exitStart, string exitEnd,
+        Guid unitId = default, string? reason = null)
     {
         if (!await CanUseQrUnit(unitId)) return StatusCode(403);
         DateTimeOffset? Parse(string value) => DateTime.TryParseExact(value,["yyyy-MM-ddTHH:mm","yyyy-MM-ddTHH:mm:ss"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var parsed) ? new DateTimeOffset(DateTime.SpecifyKind(parsed,DateTimeKind.Unspecified),TimeSpan.FromHours(3)) : null;
         var a=Parse(entryStart);var b=Parse(entryEnd);var c=Parse(exitStart);var d=Parse(exitEnd);
-        if(a==null||b==null||c==null||d==null||a>=b||b>c||c>=d||d<=clock.GetUtcNow()||b-a>TimeSpan.FromHours(12)||d-c>TimeSpan.FromHours(12)||ProgramRules.Today(a.Value)!=ProgramRules.Today(d.Value.AddTicks(-1)))
-            return BadRequest("Aynı çalışma günü için sıralı ve çakışmayan giriş/çıkış aralıkları giriniz. Bitiş saatleri aralığa dahil değildir.");
+        var now=clock.GetUtcNow();var today=ProgramRules.Today(now);
+        if(a==null||b==null||c==null||d==null||a>=b||b>c||c>=d||d<=now||
+           ProgramRules.Today(a.Value)!=today||ProgramRules.Today(b.Value)!=today||
+           ProgramRules.Today(c.Value)!=today||ProgramRules.Today(d.Value)!=today)
+            return BadRequest("Bugün için sıralı ve çakışmayan giriş/çıkış aralıkları giriniz. Çıkış süresi henüz dolmamış olmalıdır.");
         TimeOnly LocalTime(DateTimeOffset value)=>TimeOnly.FromDateTime(value.ToOffset(TimeSpan.FromHours(3)).DateTime);
-        if(LocalTime(a.Value)!=new TimeOnly(8,30)||LocalTime(b.Value)!=new TimeOnly(9,0)||LocalTime(c.Value)!=new TimeOnly(16,30)||LocalTime(d.Value)!=new TimeOnly(17,0))
-            return BadRequest("QR aralıkları giriş için 08.30–09.00, çıkış için 16.30–17.00 olmalıdır.");
+        if(LocalTime(a.Value)<new TimeOnly(6,0)||LocalTime(d.Value)>new TimeOnly(22,0)||
+           b.Value-a.Value<TimeSpan.FromMinutes(5)||b.Value-a.Value>TimeSpan.FromMinutes(120)||
+           d.Value-c.Value<TimeSpan.FromMinutes(5)||d.Value-c.Value>TimeSpan.FromMinutes(120))
+            return BadRequest("QR giriş ve çıkış aralıkları 06.00–22.00 arasında ve ayrı ayrı 5–120 dakika olmalıdır.");
+
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var dayStart=new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue),TimeSpan.FromHours(3));
+        var dayEnd=dayStart.AddDays(1);
+        var oldWindows=(await db.Windows.Where(w=>w.Faculty==ProgramFaculty&&w.UnitId==unitId&&w.GroupId!=null)
+            .ToListAsync()).Where(w=>w.Start>=dayStart&&w.Start<dayEnd).ToList();
+        var existing=oldWindows.FirstOrDefault(w=>w.Operation=="Entry"&&w.Start==a.Value&&w.End==b.Value&&
+            oldWindows.Any(x=>x.GroupId==w.GroupId&&x.Operation=="Exit"&&x.Start==c.Value&&x.End==d.Value));
+        if(existing!=null){Audit("QR günlük ekran açıldı",existing.Id,"Aynı saatlerdeki mevcut giriş/çıkış oturumu kullanıldı.");await db.SaveChangesAsync();await tx.CommitAsync();return RedirectToAction(nameof(Qr),new{id=existing.Id});}
+        if(oldWindows.Count>0)
+        {
+            if(!Text(reason,500))return BadRequest("Açılmış QR saatlerini değiştirmek için gerekçe giriniz.");
+            var ids=oldWindows.Select(w=>w.Id).ToArray();
+            if(await db.Attendance.AnyAsync(x=>(x.WindowId.HasValue&&ids.Contains(x.WindowId.Value))||
+                (x.CheckoutWindowId.HasValue&&ids.Contains(x.CheckoutWindowId.Value))))
+                return Conflict("Bu QR oturumundan okutma yapılmış. Kanıtı korumak için saatler artık değiştirilemez.");
+            db.Windows.RemoveRange(oldWindows);
+        }
         var group=Guid.NewGuid();
         QrWindow Window(string operation,DateTimeOffset start,DateTimeOffset end) => new() { GroupId=group,UnitId=unitId,Operation=operation,CreatedBy=access.ActorId,Faculty=ProgramFaculty,Start=start,End=end,Secret=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
         var entry=Window("Entry",a.Value,b.Value);var exit=Window("Exit",c.Value,d.Value);
         db.Windows.AddRange(entry,exit);
-        Audit("QR giriş/çıkış aralıkları",group,JsonSerializer.Serialize(new { entry.Faculty,Entry=new{entry.Id,entry.Start,entry.End},Exit=new{exit.Id,exit.Start,exit.End} }));
-        await db.SaveChangesAsync();return RedirectToAction(nameof(Qr),new{id=entry.Id});
+        Audit(oldWindows.Count>0?"QR saat değişikliği":"QR giriş/çıkış aralıkları",group,
+            JsonSerializer.Serialize(new { UnitId=unitId,Previous=oldWindows.Select(w=>new{w.Id,w.GroupId,w.Operation,w.Start,w.End}),
+                Entry=new{entry.Id,entry.Start,entry.End},Exit=new{exit.Id,exit.Start,exit.End},Reason=reason?.Trim() }));
+        try{await db.SaveChangesAsync();await tx.CommitAsync();}
+        catch(DbUpdateException){await tx.RollbackAsync();return Conflict("QR saatleri eşzamanlı bir işlemle değişti. Sayfayı yenileyip tekrar deneyiniz.");}
+        return RedirectToAction(nameof(Qr),new{id=entry.Id});
     }
     [HttpGet]
     public async Task<IActionResult> Qr(Guid id)
@@ -1015,7 +1048,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Settings([ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal leaveDays, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal dailyHours, [ModelBinder(BinderType=typeof(InvariantDecimalBinder))] decimal warningDays, int absenceLimit, int editFromDay, int editUntilDay,int maxPlanningMonthsAhead=1)
     {
-        if (access.Role != "SUPER") return StatusCode(403);
+        if (access.Role is not ("SUPER" or "SECRETARY")) return StatusCode(403);
         if (leaveDays != 10 || dailyHours <= 0 || dailyHours > 12 || warningDays < 0 || warningDays > leaveDays || absenceLimit < 1 || editFromDay < 1 || editUntilDay > 31 || editUntilDay < editFromDay||maxPlanningMonthsAhead<0||maxPlanningMonthsAhead>12) return BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var p = await db.Policies.SingleOrDefaultAsync(p => p.Id == 1); if (p == null) { p = new(){Id=0}; db.Policies.Add(p); }
@@ -1026,7 +1059,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Holiday(DateOnly date, string name)
     {
-        if (access.Role != "SUPER" || date == default || !Text(name,200)) return BadRequest();
+        if (access.Role is not ("SUPER" or "SECRETARY")) return StatusCode(403);
+        if (date == default || !Text(name,200)) return BadRequest();
         if (await db.Days.AnyAsync(d => d.Date == date &&
             !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(d.Plan.Participation.Student.StudentNo) &&
             !d.Plan.Participation.Student.StudentNo.StartsWith("269901")))

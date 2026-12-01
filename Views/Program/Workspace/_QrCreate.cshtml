@@ -1,20 +1,58 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
-@using IskurOtomasyonu.Services
-@{var manager=Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
-  var qrUnits=Model.WorkUnits.Where(u=>u.Active&&!u.OutsideFaculty&&u.AttendanceMethod=="QR").ToList();}
-@if(manager){
+@using IskurOtomasyonu.Models
+@{
+    var manager = Model.Role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
+    var qrUnits = Model.WorkUnits.Where(u => u.Active && !u.OutsideFaculty && u.AttendanceMethod == "QR").ToList();
+    var todayWindows = ViewBag.TodayQrWindows as List<QrWindow> ?? [];
+    var localOffset = TimeSpan.FromHours(3);
+}
+@if (manager)
+{
     <section class="card p-3 mb-3 program-staff-qr" aria-labelledby="daily-qr-heading">
         <h2 id="daily-qr-heading" class="h5">Dinamik giriş ve çıkış QR kodu</h2>
-        <p>Teknoloji Fakültesi içindeki birim için giriş 08.30–09.00, çıkış 16.30–17.00. Kod 20 saniyede yenilenir. Okutma yalnız kanıttır; günlük devamı yetkili personel kesinleştirir.</p>
-        @if(qrUnits.Count==0){<p role="status">Yetki alanınızda QR kullanan aktif birim bulunmuyor.</p>}
-        else{
-            <form asp-action="StartDailyQr" method="post">
-                <label>Birim<select name="unitId" class="form-select" required>@foreach(var unit in qrUnits){<option value="@unit.Id">@unit.Name</option>}</select></label>
-                <input name="entryTime" type="hidden" value="08:30"/>
-                <input name="exitTime" type="hidden" value="16:30"/>
-                <button class="btn btn-primary">Bugünün QR ekranını aç</button>
-            </form>
+        <p>Yetkili olduğunuz birim için bugünün giriş ve çıkış saatlerini belirleyin. Her aralık 5–120 dakika sürmeli ve 06.00–22.00 arasında olmalıdır. Kod 20 saniyede yenilenir; okutma günlük devam kararına kanıttır.</p>
+        @if (qrUnits.Count == 0)
+        {
+            <p role="status">Yetki alanınızda QR kullanan aktif birim bulunmuyor.</p>
         }
-        <p class="product-help mt-3">Bugün: @Model.QrToday.ToString("dd.MM.yyyy") · QR yalnız seçilen çalışma birimindeki öğrencilerin onaylı plan gününde geçerlidir.</p>
+        else
+        {
+            @for (var index = 0; index < qrUnits.Count; index++)
+            {
+                var unit = qrUnits[index];
+                var pairs = todayWindows.Where(w => w.UnitId == unit.Id && w.GroupId.HasValue)
+                    .GroupBy(w => w.GroupId!.Value)
+                    .Select(g => new { Entry = g.FirstOrDefault(w => w.Operation == "Entry"), Exit = g.FirstOrDefault(w => w.Operation == "Exit") })
+                    .Where(p => p.Entry != null && p.Exit != null)
+                    .OrderByDescending(p => p.Entry!.Start)
+                    .ToList();
+                var current = pairs.FirstOrDefault();
+                var entryStart = current?.Entry?.Start.ToOffset(localOffset).ToString("HH:mm") ?? "08:30";
+                var entryEnd = current?.Entry?.End.ToOffset(localOffset).ToString("HH:mm") ?? "09:00";
+                var exitStart = current?.Exit?.Start.ToOffset(localOffset).ToString("HH:mm") ?? "16:30";
+                var exitEnd = current?.Exit?.End.ToOffset(localOffset).ToString("HH:mm") ?? "17:00";
+                <details class="border rounded p-3 mb-2" open="@(index == 0)">
+                    <summary class="fw-semibold">@unit.Name · @(current == null ? "QR saatlerini ayarla" : $"Giriş {entryStart}–{entryEnd}, çıkış {exitStart}–{exitEnd}")</summary>
+                    @if (current?.Entry != null)
+                    {
+                        <p class="mt-2 mb-1"><a asp-action="Qr" asp-route-id="@current.Entry.Id">Bugünün QR ekranını aç</a></p>
+                    }
+                    <form asp-action="StartDailyQr" method="post" class="mt-3">
+                        <input name="unitId" type="hidden" value="@unit.Id" />
+                        <div class="row g-2">
+                            <div class="col-6 col-lg-3"><label class="form-label w-100">Giriş başlangıcı<input name="entryTime" type="time" min="06:00" max="22:00" step="300" required value="@entryStart" class="form-control" /></label></div>
+                            <div class="col-6 col-lg-3"><label class="form-label w-100">Giriş bitişi<input name="entryEndTime" type="time" min="06:00" max="22:00" step="300" required value="@entryEnd" class="form-control" /></label></div>
+                            <div class="col-6 col-lg-3"><label class="form-label w-100">Çıkış başlangıcı<input name="exitTime" type="time" min="06:00" max="22:00" step="300" required value="@exitStart" class="form-control" /></label></div>
+                            <div class="col-6 col-lg-3"><label class="form-label w-100">Çıkış bitişi<input name="exitEndTime" type="time" min="06:00" max="22:00" step="300" required value="@exitEnd" class="form-control" /></label></div>
+                        </div>
+                        <label class="form-label w-100 mt-2">Değişiklik gerekçesi <span class="fw-normal">(açılmış QR saatleri değiştirilecekse zorunlu)</span>
+                            <textarea name="reason" maxlength="500" rows="2" class="form-control" placeholder="Örn. birimin çalışma başlangıcı değişti"></textarea>
+                        </label>
+                        <button class="btn btn-primary">@(current == null ? "Bugünün QR ekranını oluştur" : "QR ekranını aç / saatleri güncelle")</button>
+                    </form>
+                </details>
+            }
+        }
+        <p class="product-help mt-3 mb-0">Bugün: @Model.QrToday.ToString("dd.MM.yyyy") · Saat değişikliği yalnız bu güne ve seçilen birime uygulanır. Okutma yapılmış bir oturumun saatleri değiştirilemez. QR, yalnız onaylı çalışma planındaki öğrenciler için geçerlidir.</p>
     </section>
 }

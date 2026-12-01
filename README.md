@@ -68,7 +68,7 @@ Yerel veritabanı, yedekler, yüklenen kişisel belgeler, hesap bilgileri, çal�
 
 ## Dinamik QR ve güncel iş akışı
 
-Yetkili giriş ve çıkış saatlerini kaydeder, sonra Devam takibinden o günün QR ekranını açar. Giriş ve çıkış kodları ayrıdır; her biri yalnız kendi aralığında gösterilir ve 30 saniyede yenilenir. Öğrenci kendi hesabıyla kodu okutur. Kodun süresi, onaylı plan, aktif katılım, izin ve zorunlu yerleşke konumu sunucuda denetlenir. İki geçerli okutma tamamlandığında gün var sayılır. Eski sabit QR afişleri artık yoklama için kabul edilmez.
+Yetkili personel kendi QR biriminde o güne ait giriş ve çıkış saat aralıklarını seçerek QR ekranını açar. Giriş ve çıkış kodları ayrıdır; her biri yalnız kendi aralığında gösterilir ve 20 saniyede yenilenir. Öğrenci kendi hesabıyla kodu okutur. Kodun süresi, onaylı plan, aktif katılım, birim ve izin durumu sunucuda denetlenir. Okutmalar yalnız devam kanıtıdır; gerçekleşen çalışma süresini yetkili personel ayrıca karara bağlar. Eski sabit QR afişleri artık yoklama için kabul edilmez.
 
 Belgeler gerekçeyle reddedilip yeniden yüklenebilir. PDF, JPG/JPEG, PNG ve DOCX kabul edilir; belge uygunluğunu yetkili değerlendirir. Dekan, fakülte sekreteri ve sistem yöneticisi aktif kazanan öğrenciyi başlangıç tarihi ve gerekçeyle belge beklemeden başlatabilir.
 

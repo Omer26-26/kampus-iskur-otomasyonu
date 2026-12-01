@@ -510,10 +510,12 @@ var activeHttp=new DefaultHttpContext{Session=studentSession};var activeRoute=ne
 var activeContext=new Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext(new ActionContext(activeHttp,activeRoute,new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()),[],new Dictionary<string,object?>(),new object());var activeExecuted=false;
 await new LegacyRoleFilter(accounts,db).OnActionExecutionAsync(activeContext,()=>{activeExecuted=true;return Task.FromResult(new Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext(activeContext,[],new object()));});
 Check(activeExecuted&&activeContext.Result==null,"Mevcut öğrenci hesabının oturumu çalışmaya devam eder");
+var qrConfigUnit=new ProgramWorkUnit{Faculty=person.Faculty,Name="Saat ayarı sınama birimi"};
+db.Units.Add(qrConfigUnit);await db.SaveChangesAsync();
 var qrWindowCount=await db.Windows.CountAsync();
-Check(await managerApi.CreateAttendanceWindows("2026-10-20T08:30","2026-10-20T09:00","2026-10-20T16:30","2026-10-20T17:00",testUnit.Id) is RedirectToActionResult,"Sekreter sabit saatli ve birime bağlı giriş/çıkış QR çiftini oluşturur");
-Check(await db.Windows.CountAsync()==qrWindowCount+2&&await db.Windows.CountAsync(w=>w.UnitId==testUnit.Id&&w.GroupId!=null)>=2,"Aynı birime ait iki ayrı giriş/çıkış QR kaydı oluşur");
-Check(await managerApi.CreateAttendanceWindows("2026-10-20T09:00","2026-10-20T09:30","2026-10-20T09:15","2026-10-20T10:00",testUnit.Id) is BadRequestObjectResult,"Sabit saat dışı ve çakışan QR aralıkları reddedilir");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T08:30","2026-10-20T09:00","2026-10-20T16:30","2026-10-20T17:00",qrConfigUnit.Id) is RedirectToActionResult,"Sekreter birime bağlı giriş/çıkış QR çiftini oluşturur");
+Check(await db.Windows.CountAsync()==qrWindowCount+2&&await db.Windows.CountAsync(w=>w.UnitId==qrConfigUnit.Id&&w.GroupId!=null)==2,"Aynı birime ait iki ayrı giriş/çıkış QR kaydı oluşur");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T09:00","2026-10-20T09:30","2026-10-20T09:15","2026-10-20T10:00",qrConfigUnit.Id) is BadRequestObjectResult,"Çakışan QR aralıkları reddedilir");
 Check(await managerApi.MarkAttendance(missedDay.Id,true,"QR saatini kaçırdı; katılım yüz yüze doğrulandı",3.75m) is RedirectToActionResult,"Sekreter kanıt eksikliğini gerekçeyle düzeltip geçmiş güne var yazabilir");
 Check((await db.Attendance.SingleAsync(a=>a.PlannedDayId==missedDay.Id)).Hours==3.75m,"Yetkili var kararı yarım gün plan saatini korur");
 Check(await managerApi.MarkAttendance(missedDay.Id,false,"İnceleme sonucu yok") is RedirectToActionResult,"Yetkili sonradan yok kararına çevirebilir");
@@ -529,9 +531,24 @@ Check(await managerApi.SaveQrSchedule(new(17,0),new(9,0),15) is ObjectResult{Sta
 Check(await managerApi.SaveQrSchedule(new(9,0),new(17,0),20) is ObjectResult{StatusCode:410},"Eski varsayılan QR saat ayarı kapalıdır");
 Check(await managerApi.SaveQrSchedule(new(10,0),new(18,0),30,new(2026,10,21)) is ObjectResult{StatusCode:410},"Eski güne özel QR saat ayarı kapalıdır");
 Check(await db.QrSchedules.CountAsync()==qrScheduleCount,"Kapatılan QR ayar yolu eski veriye dokunmaz");
-Check(await managerApi.StartDailyQr(new(8,30),new(16,30),testUnit.Id) is RedirectToActionResult,"Birim için sabit saatli günlük QR pencereleri açılır");
+Check(await managerApi.StartDailyQr(new(8,30),new(16,30),qrConfigUnit.Id) is RedirectToActionResult,"Birim için günlük QR pencereleri açılır");
 var dailyWindows=await db.Windows.CountAsync();
-Check(await managerApi.StartDailyQr(new(8,30),new(16,30),testUnit.Id) is RedirectToActionResult&&await db.Windows.CountAsync()==dailyWindows,"Aynı birimde günlük QR tekrar açılınca yeni oturum oluşmaz");
+Check(await managerApi.StartDailyQr(new(8,30),new(16,30),qrConfigUnit.Id) is RedirectToActionResult&&await db.Windows.CountAsync()==dailyWindows,"Aynı birimde günlük QR tekrar açılınca yeni oturum oluşmaz");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T10:00","2026-10-20T10:20","2026-10-20T17:00","2026-10-20T17:20",qrConfigUnit.Id) is BadRequestObjectResult,"QR saat değişikliği gerekçesiz yapılamaz");
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T10:00","2026-10-20T10:20","2026-10-20T17:00","2026-10-20T17:20",qrConfigUnit.Id,"Birim çalışma saatleri değişti") is RedirectToActionResult,"Sekreter QR saatini gerekçeyle değiştirir");
+var configuredQrWindows=await db.Windows.AsNoTracking().Where(w=>w.UnitId==qrConfigUnit.Id).ToListAsync();
+Check(configuredQrWindows.Count==2&&configuredQrWindows.Any(w=>w.Operation=="Entry"&&w.Start.ToOffset(TimeSpan.FromHours(3)).TimeOfDay==new TimeSpan(10,0,0))&&
+      configuredQrWindows.Any(w=>w.Operation=="Exit"&&w.Start.ToOffset(TimeSpan.FromHours(3)).TimeOfDay==new TimeSpan(17,0,0)),"Değişen QR saatleri eski çiftin yerini alır");
+Check(await superApi.StartDailyQr(new(10,0),new(17,0),qrConfigUnit.Id,new(10,20),new(17,20)) is RedirectToActionResult,"Teknik yönetici QR ekranını açabilir");
+Check(await headApi.StartDailyQr(new(10,0),new(17,0),qrConfigUnit.Id,new(10,20),new(17,20)) is StatusCodeResult{StatusCode:403},"Birim sorumlusu başka birimin QR saatine erişemez");
+Check(await controller.StartDailyQr(new(10,0),new(17,0),qrConfigUnit.Id,new(10,20),new(17,20)) is StatusCodeResult{StatusCode:403},"Öğrenci QR saatini değiştiremez");
+var qrEvidenceDay=new PlannedDay{PlanId=plan.Id,Date=new(2026,10,23),Slot="Tam",Hours=7.5m};
+db.Days.Add(qrEvidenceDay);await db.SaveChangesAsync();
+var qrEntryWindow=configuredQrWindows.Single(w=>w.Operation=="Entry");
+var qrEvidence=new ProgramAttendance{PlannedDayId=qrEvidenceDay.Id,WindowId=qrEntryWindow.Id,State="Open",Hours=0};
+db.Attendance.Add(qrEvidence);await db.SaveChangesAsync();
+Check(await managerApi.CreateAttendanceWindows("2026-10-20T11:00","2026-10-20T11:20","2026-10-20T18:00","2026-10-20T18:20",qrConfigUnit.Id,"Saatleri tekrar değiştirme") is ConflictObjectResult,"QR okutması başladıktan sonra saatler değiştirilemez");
+db.Attendance.Remove(qrEvidence);db.Days.Remove(qrEvidenceDay);await db.SaveChangesAsync();
 Check(await managerApi.DeleteQrDayOverride(new(2026,10,21)) is ObjectResult{StatusCode:410}&&await db.QrSchedules.CountAsync()==qrScheduleCount,"Eski QR gün ayarı silme yolu da kapalıdır");
 var facultyName=ProgramRoles.ProgramFaculty;
 Check(managerApi.StaticPoster(Guid.NewGuid()) is RedirectToActionResult{ActionName:"Index"},"Yetkili eski afiş bağlantısından devam takibine döner");
@@ -585,6 +602,10 @@ async Task<bool> ReachesAction(string action)
 }
 Check(await ReachesAction("Scan"),"Dinamik QR tarama yolu giriş yapan öğrenciye açıktır");
 Check(!await ReachesAction("StaticScan"),"Sabit afiş QR yolu dinamik doğrulamayı atlayamaz");
+Check(await managerApi.Settings(10,7.5m,2m,3,1,25,1) is RedirectToActionResult,"Fakülte sekreteri program parametrelerini düzenler");
+var secretaryHoliday=new DateOnly(2026,12,25);
+Check(await managerApi.Holiday(secretaryHoliday,"Sentetik kurum tatili") is RedirectToActionResult&&
+      await db.Holidays.AnyAsync(h=>h.Date==secretaryHoliday&&h.Name=="Sentetik kurum tatili"),"Fakülte sekreteri tatil kaydı ekler");
 Console.WriteLine($"RESULT: {passed} kontrol başarılı.");
 
 sealed class FrozenClock(DateTimeOffset now):TimeProvider {public override DateTimeOffset GetUtcNow()=>now;}
