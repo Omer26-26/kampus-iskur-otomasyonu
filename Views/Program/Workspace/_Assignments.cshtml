@@ -18,7 +18,7 @@
         .OrderByDescending(a => a.From).ToList();
     <section class="product-panel product-assignment" data-participation-id="@period.Id">
         <div class="product-panel-heading">
-            <div><h2>@period.Student.Name</h2><p>@period.Student.StudentNo · @period.Student.Department</p></div>
+            <div><h2>@period.Student.Name @if(IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(period.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2><p>@period.Student.StudentNo · @period.Student.Department</p></div>
             <span class="product-status">@period.Start.ToString("dd.MM.yyyy") – @(period.End?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</span>
         </div>
         <dl class="program-profile-grid">

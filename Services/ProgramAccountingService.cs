@@ -230,6 +230,9 @@ public sealed class ProgramAccountingService(ProgramDbContext db, ApplicationDbC
                 .AsNoTracking().SingleOrDefaultAsync(c => c.Id == selectedId
                     && c.Faculty == ProgramRoles.ProgramFaculty && c.Year == year && c.Month == month,
                     cancellationToken);
+        if (selected is not null)
+            selected.Rows = selected.Rows.Where(row =>
+                !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)).ToList();
         return new AccountingPreview
         {
             Year = year, Month = month, Rows = rows, Issues = issues, Versions = versions,
@@ -279,6 +282,9 @@ public sealed class ProgramAccountingService(ProgramDbContext db, ApplicationDbC
             .AsNoTracking().SingleOrDefaultAsync(c => c.Id == closeId
                 && c.Faculty == ProgramRoles.ProgramFaculty && c.State == "Locked", cancellationToken);
         if (close is null) return null;
+        // Keep all consumers of this close, including audit counts, on official rows.
+        close.Rows = close.Rows.Where(row =>
+            !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)).ToList();
         var periodStart = close.Month >= 9 ? close.Year : close.Year - 1;
         var period = $"{periodStart}-{periodStart + 1}";
         var headers = new[]

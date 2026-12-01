@@ -27,7 +27,7 @@
                     <option value="">Öğrenci seçiniz</option>
                     @foreach (var student in studentOptions)
                     {
-                        <option value="@student.Id" selected="@(selectedStudent == student.Id)">@student.Name · @student.StudentNo</option>
+                        <option value="@student.Id" selected="@(selectedStudent == student.Id)">@student.Name · @student.StudentNo @(IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(student.StudentNo)?"· TEST":"")</option>
                     }
                 </select>
             </label>
@@ -45,7 +45,7 @@
     {
         <section class="product-panel mt-3">
             <div class="product-panel-heading">
-                <div><h2>@period.Student.Name</h2><p>@period.Student.StudentNo · @period.Student.Faculty · @period.Student.Department</p></div>
+                <div><h2>@period.Student.Name @if(IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(period.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2><p>@period.Student.StudentNo · @period.Student.Faculty · @period.Student.Department</p></div>
                 <span class="product-status">@period.Start.ToString("dd.MM.yyyy") tarihinden beri</span>
             </div>
             <dl class="program-profile-grid">

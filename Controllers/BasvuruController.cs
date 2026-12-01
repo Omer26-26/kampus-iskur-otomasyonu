@@ -36,6 +36,8 @@ namespace IskurOtomasyonu.Controllers
         [HttpGet]
         public IActionResult DownloadTaahhutname(string? tcNo, string? fullName, string? studentNo, string? faculty, string? department, string? iban, string? phone, string? appType)
         {
+            if (SyntheticAccountCatalog.IsSyntheticStudentNo(HttpContext.Session.GetString(IskurController.StudentNoKey)))
+                return StatusCode(403, "Pilot test hesabı için resmî taahhütname oluşturulmaz.");
             var docBytes = _taahhutnameService.GenerateTaahhutnameWord(tcNo, fullName, studentNo, faculty, department, iban, phone, appType);
             var fileName = "ISKUR_Genclik_Programi_Katilimci_Taahhutnamesi.docx";
             return File(docBytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileName);
@@ -48,6 +50,8 @@ namespace IskurOtomasyonu.Controllers
         [RequestFormLimits(MultipartBodyLengthLimit = 140 * 1024 * 1024)]
         public async Task<IActionResult> Submit(ApplicationSubmitViewModel model)
         {
+            if (SyntheticAccountCatalog.IsSyntheticStudentNo(HttpContext.Session.GetString(IskurController.StudentNoKey)))
+                return StatusCode(403, "Pilot test hesabıyla gerçek başvuru belgesi yüklenemez.");
             using var lease = await _registration.LockAsync(HttpContext.Session.GetString(IskurController.StudentTcNoKey) ?? "");
             var member = await CurrentMemberAsync();
             if (member == null || !member.IsActive) return StatusCode(StatusCodes.Status403Forbidden);
@@ -214,6 +218,8 @@ namespace IskurOtomasyonu.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UploadMissingDocument(MissingDocumentUploadViewModel model)
         {
+            if (SyntheticAccountCatalog.IsSyntheticStudentNo(HttpContext.Session.GetString(IskurController.StudentNoKey)))
+                return StatusCode(403, "Pilot test hesabıyla gerçek başvuru belgesi yüklenemez.");
             using var lease = await _registration.LockAsync(HttpContext.Session.GetString(IskurController.StudentTcNoKey) ?? "");
             var member = await CurrentMemberAsync();
             if (member == null || !member.IsActive) return StatusCode(StatusCodes.Status403Forbidden);

@@ -24,6 +24,8 @@ public class MemberService
     }
     public async Task<string?> SaveAsync(MemberViewModel member, string? scope)
     {
+        if (PilotCohortProvisioningService.IsPilotLogin(member.StudentNo))
+            return "Bu öğrenci numarası geçici pilot hesaplarına ayrılmıştır.";
         member.Email = $"{member.StudentNo}@ogr.selcuk.edu.tr";
         await _gate.WaitAsync();
         try
@@ -33,6 +35,8 @@ public class MemberService
             await RelationalAttendanceStore.Lock(db);
             var members = await db.Members.ToListAsync();
             var existing = members.FirstOrDefault(m => m.Id == member.Id);
+            if (existing != null && PilotCohortProvisioningService.IsPilotLogin(existing.StudentNo))
+                return "Geçici pilot kaydı standart üye ekranından değiştirilemez.";
             if (member.Id != Guid.Empty && existing == null) return "Kayıt bulunamadı.";
             if (scope != null && (member.Faculty != scope || (existing != null && existing.Faculty != scope)))
                 return "Bu fakültenin kayıtlarını değiştirme yetkiniz yok.";
@@ -75,6 +79,7 @@ UPDATE s SET Ad={member.FirstName},Soyad={member.LastName},TcNo={member.TcNo},Og
             var list = await db.Members.ToListAsync();
             var member = list.FirstOrDefault(m => m.Id == id && (scope == null || m.Faculty == scope));
             if (member == null || !member.IsActive) return false;
+            if (PilotCohortProvisioningService.IsPilotLogin(member.StudentNo)) return false;
             member.IsActive = false;
             member.ClosureReason = reason;
             if(db.Database.IsSqlServer())await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE p SET Aktif=0 FROM ProgramOgrenciler p JOIN OgrenciHesapBaglantilari l ON l.ProgramOgrenciId=p.Id WHERE l.UyeId={member.Id}");

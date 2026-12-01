@@ -116,6 +116,12 @@ namespace IskurOtomasyonu.Controllers
             {
                 model.ActiveTab="register";ViewBag.RegisterError=AccountConventions.StudentNumberMessage+" Öğrenci parolası tam 6 rakamdan oluşmalıdır.";return View("~/Views/Home/Index.cshtml", model);
             }
+            if (PilotCohortProvisioningService.IsPilotLogin(reg.StudentNo))
+            {
+                model.ActiveTab = "register";
+                ViewBag.RegisterError = "Bu öğrenci numarası geçici pilot hesaplarına ayrılmıştır.";
+                return View("~/Views/Home/Index.cshtml", model);
+            }
             if (string.IsNullOrWhiteSpace(reg.TcNo) || reg.TcNo.Length != 11 ||
                 string.IsNullOrWhiteSpace(reg.FirstName) || string.IsNullOrWhiteSpace(reg.LastName) ||
                 string.IsNullOrWhiteSpace(reg.StudentNo) || string.IsNullOrWhiteSpace(reg.StudentEmail) ||

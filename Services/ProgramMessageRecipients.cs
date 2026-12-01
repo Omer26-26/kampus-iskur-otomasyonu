@@ -39,6 +39,8 @@ public static class ProgramMessageRecipients
                     p.Student.Active && p.Start <= today && (p.End == null || p.End >= today))
                 .OrderByDescending(p => p.Start).FirstOrDefaultAsync(cancellationToken);
             if (own is null) return [];
+            // A pilot account never offers real staff as manual message recipients.
+            if (SyntheticAccountCatalog.IsSyntheticStudentNo(own.Student.StudentNo)) return [];
             foreach (var secretary in staff.Where(s => s.Role == ProgramRoles.Secretary))
                 AddStaff(secretary.Id, own.Id);
 
@@ -88,7 +90,9 @@ public static class ProgramMessageRecipients
         else
         {
             var periods = await access.Scope(db.Participations.AsNoTracking().Include(p => p.Student), today)
-                .Where(p => p.Student.Active && p.Start <= today && (p.End == null || p.End >= today))
+                .Where(p => p.Student.Active && p.Start <= today && (p.End == null || p.End >= today) &&
+                    !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+                    !p.Student.StudentNo.StartsWith("269901"))
                 .ToListAsync(cancellationToken);
             var periodIds = periods.Select(p => p.Id).ToArray();
             var studentIds = periods.Select(p => p.StudentId).Distinct().ToArray();

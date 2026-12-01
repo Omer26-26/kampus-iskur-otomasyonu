@@ -16,6 +16,7 @@ if(args.Contains("--synthetic-quick-login-tests")){await SyntheticQuickLoginTest
 if(args.Contains("--placement-parse")){await PlacementCohortCli.Run(args, import:false);return;}
 if(args.Contains("--placement-import")){await PlacementCohortCli.Run(args, import:true);return;}
 if(args.Contains("--pilot-provisioning-tests")){PilotProvisioningTests.Run();return;}
+if(args.Contains("--pilot-isolation-tests")){await PilotIsolationTests.Run();return;}
 if(args.Contains("--pilot-provisioning-sql-tests")){await PilotProvisioningSqlTests.Run(args);return;}
 if(args.Contains("--real-super-marker-tests")){RealSuperMarkerTests.Run();return;}
 

@@ -103,6 +103,11 @@ public sealed class ProgramMessagesController(
     public async Task<IActionResult> Send(string destination, string subject, string body,
         string? relatedKind = null, Guid? relatedRecordId = null)
     {
+        if (access.Role == ProgramRoles.Student && await db.Students.AsNoTracking().AnyAsync(s =>
+                s.Id == access.ProgramStudentId &&
+                (SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(s.StudentNo) ||
+                 s.StudentNo.StartsWith("269901")), HttpContext.RequestAborted))
+            return StatusCode(403, "Pilot test hesabından gerçek personele manuel mesaj gönderilemez.");
         subject = subject?.Trim() ?? "";
         body = body?.Trim() ?? "";
         if (destination?.Length is not > 0 or > 160 || subject.Length is < 3 or > 150 ||
@@ -112,6 +117,11 @@ public sealed class ProgramMessagesController(
             HttpContext.RequestAborted);
         var recipient = destinations.SingleOrDefault(d => d.Key == destination);
         if (recipient is null) return StatusCode(StatusCodes.Status403Forbidden);
+        if (recipient.ParticipationId is Guid participantId &&
+            await db.Participations.AsNoTracking().AnyAsync(p => p.Id == participantId &&
+                (SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) ||
+                 p.Student.StudentNo.StartsWith("269901")), HttpContext.RequestAborted))
+            return StatusCode(403, "Pilot test katılımına gerçek personel mesajı gönderilemez.");
         if (relatedKind is not null || relatedRecordId is not null)
         {
             if (recipient.ParticipationId is null || relatedRecordId is null ||

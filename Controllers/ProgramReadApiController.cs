@@ -105,16 +105,23 @@ public sealed class ProgramReadApiController(ProgramDbContext db, ProgramAccess 
     }
 
     [HttpGet("students")]
-    public async Task<IActionResult> Students([FromQuery] int skip = 0, [FromQuery] int take = 50)
+    public async Task<IActionResult> Students([FromQuery] int skip = 0, [FromQuery] int take = 50,
+        [FromQuery] bool testKayitlari = false)
     {
         if (skip < 0 || take is < 1 or > 100) return BadRequest("skip veya take sınırı geçersiz.");
-        var rows = await ScopedParticipations
+        var scoped = ScopedParticipations;
+        if (!testKayitlari && access.Role != ProgramRoles.Student)
+            scoped = scoped.Where(p =>
+                !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+                !p.Student.StudentNo.StartsWith("269901"));
+        var rows = await scoped
             .Select(p => new { p.StudentId, p.Student.StudentNo, p.Student.Name,
                 p.Student.Department, p.Student.Active })
             .Distinct().OrderBy(s => s.Name).ThenBy(s => s.StudentNo)
             .Skip(skip).Take(take).ToListAsync();
         return Ok(rows.Select(s => new ProgramApiStudent(s.StudentId, s.StudentNo,
-            s.Name, s.Department, s.Active)).ToList());
+            s.Name, s.Department, s.Active,
+            SyntheticAccountCatalog.IsSyntheticStudentNo(s.StudentNo))).ToList());
     }
 
     [HttpGet("students/{studentId:guid}")]
@@ -122,7 +129,9 @@ public sealed class ProgramReadApiController(ProgramDbContext db, ProgramAccess 
     {
         var row = await ScopedParticipations.Where(p => p.StudentId == studentId)
             .Select(p => new ProgramApiStudent(p.StudentId, p.Student.StudentNo, p.Student.Name,
-                p.Student.Department, p.Student.Active)).FirstOrDefaultAsync();
+                p.Student.Department, p.Student.Active,
+                SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) ||
+                p.Student.StudentNo.StartsWith("269901"))).FirstOrDefaultAsync();
         return row is null ? NotFound() : Ok(row);
     }
 
@@ -282,7 +291,8 @@ public sealed class ProgramReadApiController(ProgramDbContext db, ProgramAccess 
 public sealed record ProgramApiIdentity(Guid ActorId, string Role, Guid? StudentId, string Faculty);
 public sealed record ProgramApiSessionIdentity(Guid KullaniciKimligi,
     IReadOnlyList<string> Roller, IReadOnlyList<Guid> BirimKimlikleri, bool EtkinMi);
-public sealed record ProgramApiStudent(Guid Id, string StudentNo, string Name, string Department, bool Active);
+public sealed record ProgramApiStudent(Guid Id, string StudentNo, string Name, string Department,
+    bool Active, bool TestKaydi = false);
 public sealed record ProgramApiPlanHeader(Guid Id, Guid ParticipationId, string State, DateTime ChangedAt);
 public sealed record ProgramApiPlanDay(Guid PlanId, DateOnly Date, string Slot, decimal Hours,
     TimeOnly? StartTime, TimeOnly? EndTime, Guid Id);

@@ -1,5 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramSignaturePage
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @{
     ViewData["Title"] = "İmzalı devam föyü";
     var selectedUnit = Model.Units.FirstOrDefault(u => u.Id == Model.SelectedUnitId);
@@ -20,7 +21,7 @@
                 @foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(unit.Id == Model.SelectedUnitId)">@unit.Name</option> }
             </select></label>
             <button class="btn btn-primary">Günü göster</button>
-            @if (Model.Role == ProgramRoles.UnitResponsible && selectedUnit != null && Model.Rows.Count > 0) {
+            @if (Model.Role == ProgramRoles.UnitResponsible && selectedUnit != null && Model.Rows.Any(row => !SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo))) {
                 <a asp-action="Print" asp-route-unitId="@selectedUnit.Id" asp-route-date="@dateValue" class="btn btn-outline-primary"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> Word imza föyü indir</a>
             }
         </form>
@@ -38,7 +39,7 @@
                     : $"{row.Day.Slot} · {row.Day.Hours:0.##} saat";
                 <article class="card p-3 mb-2">
                     <div class="d-flex flex-wrap justify-content-between gap-2"><div>
-                        <h3 class="h5 mb-1">@row.Participation.Student.Name</h3>
+                        <h3 class="h5 mb-1">@row.Participation.Student.Name @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI · resmî föyde yok</span>}</h3>
                         <p class="mb-1">Öğrenci no: @row.Participation.Student.StudentNo · Plan: @planned</p>
                     </div><div>
                         @if (row.Attendance != null) { <span class="badge bg-secondary">Nihai devam: @row.Attendance.State · @row.Attendance.Hours saat</span> }

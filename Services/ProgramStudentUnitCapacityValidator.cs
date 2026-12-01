@@ -101,12 +101,16 @@ public sealed class ProgramStudentUnitCapacityValidator(
                 .Where(a => a.Kind == "Actual" && relevantUnitIds.Contains(a.UnitId) &&
                     a.From <= periodEnd && (a.Until == null || a.Until >= from) &&
                     a.Participation.Student.Faculty == ProgramRoles.ProgramFaculty &&
+                    !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(a.Participation.Student.StudentNo) &&
+                    !a.Participation.Student.StudentNo.StartsWith("269901") &&
                     a.Participation.Student.Active && a.Participation.Start <= periodEnd &&
                     (a.Participation.End == null || a.Participation.End >= from))
                 .ToListAsync();
             var legacy = await db.Participations.AsNoTracking().Include(p => p.Student).Where(p =>
                 p.UnitId != null && relevantUnitIds.Contains(p.UnitId.Value) &&
                 p.Student.Faculty == ProgramRoles.ProgramFaculty &&
+                !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+                !p.Student.StudentNo.StartsWith("269901") &&
                 p.Student.Active && p.Start <= periodEnd && (p.End == null || p.End >= from))
                 .ToListAsync();
             var legacyIds = legacy.Select(p => p.Id).ToList();
@@ -147,7 +151,10 @@ public sealed class ProgramStudentUnitCapacityValidator(
                     !otherActual.Any(a => a.ParticipationId == p.Id && a.From <= checkpoint &&
                         (a.Until == null || a.Until >= checkpoint))).Select(p => p.Id);
                 var occupied = assignedAt.Concat(legacyAt).Distinct().Count();
-                var arriving = selected.Count(p => p.End == null || p.End >= checkpoint);
+                // Pilot assignments can exercise the workflow without consuming real seats.
+                var arriving = selected.Count(p =>
+                    !SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo) &&
+                    (p.End == null || p.End >= checkpoint));
                 var projected = occupied + arriving;
                 maximum = Math.Max(maximum, projected);
                 if (capacityUnit.Capacity.HasValue && projected > capacityUnit.Capacity)

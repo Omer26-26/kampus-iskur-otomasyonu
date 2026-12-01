@@ -114,7 +114,9 @@ public sealed class ProgramQrScanService(
             JsonSerializer.Serialize(new
             {
                 AttendanceId = attendance.Id, WindowId = windowId,
-                UnitId = window.UnitId, attendance.State, attendance.Hours
+                UnitId = window.UnitId, attendance.State, attendance.Hours,
+                PilotTest = SyntheticAccountCatalog.IsSyntheticStudentNo(
+                    day.Plan.Participation.Student.StudentNo)
             }), requestId);
         try
         {

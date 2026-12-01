@@ -111,6 +111,7 @@ public class SqlApplicationStore(ApplicationDbContext db,IWebHostEnvironment env
     public async Task<bool> RegisterStudentAsync(StudentEntity student)
     {
         var row=ConvertTo<SqlStudentEntity>(student);row.StudentEmail=row.StudentEmail.Trim().ToLowerInvariant();
+        if (PilotCohortProvisioningService.IsPilotLogin(row.StudentNo)) return false;
         if(!AccountConventions.ValidStudentPassword(row.Password)||!Regex.IsMatch(row.TcNo,@"^[1-9][0-9]{10}$")||!AccountConventions.TryParseStudentNumber(row.StudentNo,out _)||!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(row.StudentEmail))return false;
         if(await db.Students.AnyAsync(s=>s.TcNo==row.TcNo||s.StudentNo==row.StudentNo||s.StudentEmail==row.StudentEmail))return false;
         if(!StudentPassword.IsHash(row.Password))row.Password=StudentPassword.Hash(row.Password);db.Students.Add(row);

@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace IskurOtomasyonu.Services;
 
 /// <summary>
-/// Turns explicitly selected placement rows into usable accounts in an
-/// isolated pilot database. Source identity and placement fields are never
-/// represented as verified institutional data.
+/// Turns explicitly selected placement rows into usable pilot accounts.
+/// Source identity and placement fields are never represented as verified
+/// institutional data, including when the operational database is shared.
 /// </summary>
 public sealed class PilotCohortProvisioningService(
     ApplicationDbContext accounts, IConfiguration configuration, TimeProvider clock)
@@ -31,15 +31,18 @@ public sealed class PilotCohortProvisioningService(
 
     public static bool IsReadyForProvision(PlacementCohortRow row) =>
         row.Selected && row.IsPilot && row.PilotFacultyConfirmed &&
-        !string.IsNullOrWhiteSpace(row.PilotFacultyEvidence) &&
+        row.SelectedAt.HasValue && row.SelectedBy.HasValue &&
+        row.PilotFacultyConfirmedAt.HasValue && row.PilotFacultyConfirmedBy.HasValue &&
+        row.PilotFacultyEvidence.Trim().Length is >= 10 and <= 500 &&
+        row.ReviewNote.Length == 0 &&
         row.SourceNumber is >= 1 and <= 150 &&
         row.PilotLoginId == LoginForSourceNumber(row.SourceNumber) &&
         ValidHash(row.PilotPasswordHash) &&
-        !string.IsNullOrWhiteSpace(row.FullName) &&
+        row.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length >= 2 &&
         !string.IsNullOrWhiteSpace(row.Department);
 
     public async Task<int> ProvisionSelectedAsync(Guid batchId, Guid actorId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, int? expectedSelectedCount = null)
     {
         PilotEnvironmentGuard.EnsureProvisioningAllowed(configuration, accounts);
         if (batchId == Guid.Empty || actorId == Guid.Empty)
@@ -59,11 +62,16 @@ public sealed class PilotCohortProvisioningService(
         var batch = await program.PlacementCohortBatches.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == batchId, cancellationToken)
             ?? throw new InvalidDataException("Pilot yerleştirme partisi bulunamadı.");
+        PilotEnvironmentGuard.EnsureProvisioningBatchAllowed(configuration, batch);
         var rows = await program.PlacementCohortRows
             .Where(row => row.BatchId == batchId && row.Selected)
             .OrderBy(row => row.SourceNumber).ToListAsync(cancellationToken);
         if (rows.Count == 0)
             throw new InvalidDataException("Hesabı açılacak seçili öğrenci bulunmuyor.");
+        if (configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled") &&
+            (expectedSelectedCount is < 1 or > PlacementCohortImportService.MaximumRows ||
+             rows.Count != expectedSelectedCount))
+            throw new InvalidDataException("Seçili öğrenci sayısı doğrulanmadı veya işlem sırasında değişti.");
 
         var now = clock.GetUtcNow().UtcDateTime;
         var today = ProgramRules.Today(clock.GetUtcNow());
@@ -84,14 +92,19 @@ public sealed class PilotCohortProvisioningService(
                     .SingleOrDefaultAsync(item => item.StudentNo == login, cancellationToken);
                 var existingProfile = await program.Students.AsNoTracking()
                     .SingleOrDefaultAsync(item => item.StudentNo == login, cancellationToken);
+                var existingLink = existingAccount is null || existingProfile is null ? null :
+                    await accounts.AccountLinks.AsNoTracking().SingleOrDefaultAsync(link =>
+                        link.AccountId == existingAccount.Id &&
+                        link.ProgramStudentId == existingProfile.Id, cancellationToken);
                 if (existingAccount is null || existingProfile is null ||
                     existingAccount.TcNo != tcNo || existingProfile.TcNo != tcNo ||
                     existingAccount.Password != row.PilotPasswordHash ||
-                    !await accounts.AccountLinks.AnyAsync(link => link.AccountId == existingAccount.Id &&
-                        link.ProgramStudentId == existingProfile.Id, cancellationToken) ||
+                    existingLink is null ||
+                    !await program.LegacyMembers.AnyAsync(member => member.Id == existingLink.MemberId &&
+                        member.StudentNo == login && member.TcNo == tcNo, cancellationToken) ||
                     !await program.Participations.AnyAsync(period => period.StudentId == existingProfile.Id,
                         cancellationToken))
-                    throw new InvalidDataException($"{row.SourceNumber}. sıra etkin görünüyor ancak hesap eksik veya kimliği değişmiş.");
+                    throw new InvalidDataException($"{row.SourceNumber}. sıra için oluşturulmuş hesap eksik veya kimliği değişmiş.");
                 continue;
             }
 
@@ -126,7 +139,7 @@ public sealed class PilotCohortProvisioningService(
             {
                 StudentId = profileId, Start = today,
                 Unit = "Pilot test birimi - doğrulanmadı",
-                Decision = $"Yalnız ayrı test veritabanında sentetik katılım; parti {batch.Id}, sıra {row.SourceNumber}."
+                Decision = $"SENTETİK PİLOT — resmî katılım ve ödeme kaydı değildir; parti {batch.Id}, sıra {row.SourceNumber}."
             };
             program.Participations.Add(participation);
             AddSampleAcademicEvents(program, participation.Id, today);
@@ -154,7 +167,7 @@ public sealed class PilotCohortProvisioningService(
             {
                 At = now, Actor = actorId.ToString(), Faculty = ProgramRoles.ProgramFaculty,
                 Action = "Pilot yerleştirme hesapları açıldı", Record = batchId.ToString(),
-                RequestId = "pilot-cohort", Detail = $"Ayrı test veritabanı; {provisioned} sentetik hesap."
+                RequestId = "pilot-cohort", Detail = $"Sentetik pilot; parti {batch.Id}; kaynak SHA-256 {batch.FileSha256}; {provisioned} hesap. Resmî kayıtlardan ayrıdır."
             });
             await program.SaveChangesAsync(cancellationToken);
             await accounts.SaveChangesAsync(cancellationToken);

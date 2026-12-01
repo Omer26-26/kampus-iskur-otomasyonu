@@ -21,9 +21,11 @@ var usedLeave=ProgramRules.Used(Model.Leaves.Where(l=>l.ParticipationId==current
 <article><span><i class="bi bi-calendar2-heart" aria-hidden="true"></i> Kalan izin hakkı</span><strong>@(current==null?"—":(ProgramLeaveRules.Entitlement(current)-usedLeave).ToString()) <small>gün</small></strong><small>Güncel katılım döneminizde</small></article>
 <article><span><i class="bi bi-list-check" aria-hidden="true"></i> Bekleyen görevler</span><strong>@Model.Tasks.Count(t=>!t.Completed)</strong><small>Görüntülenen katılım dönemlerinde</small></article>
 }else{
-<article><span>Öğrenci sayısı</span><strong>@Model.Students.Select(p=>p.StudentId).Distinct().Count()</strong><small>Seçili filtreler kapsamında</small></article>
-<article><span>Onay bekleyen plan</span><strong>@(Model.Plans.Count(p=>p.State=="Bekliyor")+Model.PlanChangeRequests.Count)</strong><small>İlk plan ve düzeltme talepleri</small></article>
-<article><span>Bekleyen izin talebi</span><strong>@Model.Leaves.Count(p=>p.State=="Bekliyor")</strong><small>Görüntülenen katılım dönemlerinde</small></article>
-<article><span>Doğrulanan çalışma</span><strong>@Model.Attendance.Where(a=>a.PlannedDay.Date.Year==Model.Year&&a.PlannedDay.Date.Month==Model.Month).Sum(a=>a.Hours) <small>saat</small></strong><small>Seçili ayın devam kayıtları</small></article>
+var officialIds=Model.Students.Where(p=>!SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo)).Select(p=>p.Id).ToHashSet();
+var pilotCount=Model.Students.Where(p=>SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo)).Select(p=>p.StudentId).Distinct().Count();
+<article><span>Gerçek öğrenci sayısı</span><strong>@Model.Students.Where(p=>officialIds.Contains(p.Id)).Select(p=>p.StudentId).Distinct().Count()</strong><small>Seçili filtreler kapsamında · @pilotCount pilot test ayrı</small></article>
+<article><span>Onay bekleyen gerçek plan</span><strong>@(Model.Plans.Count(p=>officialIds.Contains(p.ParticipationId)&&p.State=="Bekliyor")+Model.PlanChangeRequests.Count(r=>Model.Plans.Any(p=>p.Id==r.PlanId&&officialIds.Contains(p.ParticipationId))))</strong><small>İlk plan ve düzeltme talepleri</small></article>
+<article><span>Bekleyen gerçek izin</span><strong>@Model.Leaves.Count(p=>officialIds.Contains(p.ParticipationId)&&p.State=="Bekliyor")</strong><small>Görüntülenen katılım dönemlerinde</small></article>
+<article><span>Doğrulanan gerçek çalışma</span><strong>@Model.Attendance.Where(a=>officialIds.Contains(a.PlannedDay.Plan.ParticipationId)&&a.PlannedDay.Date.Year==Model.Year&&a.PlannedDay.Date.Month==Model.Month).Sum(a=>a.Hours) <small>saat</small></strong><small>Seçili ayın devam kayıtları</small></article>
 }</div>
 

@@ -45,6 +45,8 @@ public class RegistrationDecisionsController(ProgramDbContext db, ProgramAccess 
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var member=await db.LegacyMembers.SingleOrDefaultAsync(m=>m.Id==memberId);
         if(member==null)return NotFound();
+        if(PilotCohortProvisioningService.IsPilotLogin(member.StudentNo))
+            return Conflict("Geçici pilot kaydı standart katılım akışında başlatılamaz.");
         if(access.Role!="SUPER" && member.Faculty!=access.Faculty)return StatusCode(403);
         if(!member.IsActive)return Conflict("Yalnız aktif kazanan öğrenci başlatılabilir.");
         if(await db.EnrollmentOverrides.AnyAsync(o=>o.MemberId==memberId))return Conflict("Öğrenci zaten belge beklemeden başlatılmış.");

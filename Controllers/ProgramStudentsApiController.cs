@@ -38,7 +38,8 @@ public sealed class ProgramStudentsApiController(
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int? yil, [FromQuery] int? ay,
         [FromQuery] Guid? bolumKimligi, [FromQuery] Guid? birimKimligi,
-        [FromQuery] string? durum = "tum", [FromQuery] int sayfa = 1)
+        [FromQuery] string? durum = "tum", [FromQuery] int sayfa = 1,
+        [FromQuery] bool testKayitlari = false)
     {
         if (!TryMonth(yil, ay, out var monthStart, out var asOf) ||
             sayfa is < 1 or > 1000 || durum is not ("tum" or "aktif" or "pasif" or "gelecek"))
@@ -53,6 +54,10 @@ public sealed class ProgramStudentsApiController(
             return BadRequest("Birim filtresi geçersiz.");
 
         var selected = Participations(monthStart, asOf);
+        if (!testKayitlari && access.Role != ProgramRoles.Student)
+            selected = selected.Where(p =>
+                !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+                !p.Student.StudentNo.StartsWith("269901"));
         if (bolumKimligi is Guid filterDepartment)
             selected = selected.Where(p => p.Student.DepartmentId == filterDepartment);
         selected = Status(selected, durum!, asOf);
@@ -79,12 +84,17 @@ public sealed class ProgramStudentsApiController(
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Detail(Guid id,
-        [FromQuery] int? yil, [FromQuery] int? ay)
+        [FromQuery] int? yil, [FromQuery] int? ay,
+        [FromQuery] bool testKayitlari = false)
     {
         if (!TryMonth(yil, ay, out var monthStart, out var asOf))
             return BadRequest("Yıl veya ay geçersiz.");
-        var row = await WithDatedUnit(Participations(monthStart, asOf)
-                .Where(p => p.StudentId == id), asOf)
+        var selected = Participations(monthStart, asOf).Where(p => p.StudentId == id);
+        if (!testKayitlari && access.Role != ProgramRoles.Student)
+            selected = selected.Where(p =>
+                !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+                !p.Student.StudentNo.StartsWith("269901"));
+        var row = await WithDatedUnit(selected, asOf)
             .Select(p => new ProgramStudentQueryRow(
                 p.Participation.StudentId, p.Participation.Student.StudentNo,
                 p.Participation.Student.Name, p.Participation.Student.DepartmentId,
@@ -163,7 +173,8 @@ public sealed class ProgramStudentsApiController(
         row.StudentId, row.StudentNo, row.Name, row.DepartmentId,
         row.Department, row.ParticipationId, row.Start, row.End,
         row.UnitId, row.UnitId is Guid unitId ? unitNames.GetValueOrDefault(unitId) : null,
-        !row.Active || row.End < asOf ? "pasif" : row.Start > asOf ? "gelecek" : "aktif");
+        !row.Active || row.End < asOf ? "pasif" : row.Start > asOf ? "gelecek" : "aktif",
+        SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo));
 
     private bool TryMonth(int? year, int? month,
         out DateOnly monthStart, out DateOnly asOf)
@@ -194,7 +205,7 @@ public sealed class ProgramStudentsApiController(
 public sealed record ProgramStudentResponse(Guid OgrenciKimligi, string OgrenciNo,
     string AdSoyad, Guid? BolumKimligi, string Bolum, Guid KatilimKimligi,
     DateOnly Baslangic, DateOnly? Bitis, Guid? BirimKimligi,
-    string? Birim, string Durum);
+    string? Birim, string Durum, bool TestKaydi = false);
 
 public sealed record ProgramStudentsPageResponse(int Yil, int Ay,
     DateOnly GorunumTarihi, string Durum, int Sayfa, int SayfaBoyutu,

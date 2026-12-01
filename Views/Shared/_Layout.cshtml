@@ -1,5 +1,6 @@
 @using IskurOtomasyonu.Controllers
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @using Microsoft.Extensions.Configuration
 @using Microsoft.Extensions.Hosting
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHostEnvironment
@@ -8,6 +9,7 @@
     var staffSignedIn = LoginController.IsAdminLoggedIn(Context.Session);
     var studentSignedIn = IskurController.IsStudentLoggedIn(Context.Session);
     var signedIn = staffSignedIn || studentSignedIn;
+    var pilotStudent = studentSignedIn && SyntheticAccountCatalog.IsSyntheticStudentNo(Context.Session.GetString(IskurController.StudentNoKey));
     var programPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Program";
     var workspacePage = signedIn || new[] { "Admin", "Uyeler", "Kayit", "Basvuru", "Ayarlar", "Program" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString());
 }
@@ -124,6 +126,11 @@
                 </div>
             </div>
         </nav>
+        @if (pilotStudent) {
+            <div class="text-center fw-bold px-3 py-2" role="status" style="background:#fff1bb;color:#6b3000;border-bottom:2px solid #a84900">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> TEST HESABI — Sentetik veriler; resmî katılım, belge veya ödeme kaydı değildir.
+            </div>
+        }
     </header>
 
     <!-- Main Content Container -->

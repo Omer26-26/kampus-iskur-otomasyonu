@@ -131,6 +131,8 @@ public sealed class TrainingController(ProgramDbContext db, ProgramAccess access
 
         var active = db.Participations.AsNoTracking().Where(p =>
             p.Student.Active && p.Student.Faculty == TrainingRules.ProgramFaculty &&
+            !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
+            !p.Student.StudentNo.StartsWith("269901") &&
             p.Start <= date && (p.End == null || p.End >= date));
         var withWork = active.Where(p => db.Days.Any(day =>
             day.Plan.ParticipationId == p.Id && day.Plan.State == "Onaylandı" &&
@@ -214,6 +216,8 @@ public sealed class TrainingController(ProgramDbContext db, ProgramAccess access
         IFormFile? document, [FromServices] IWebHostEnvironment env)
     {
         if (!IsStudent || access.ProgramStudentId is null) return StatusCode(403);
+        if (document is not null && SyntheticAccountCatalog.IsSyntheticStudentNo(HttpContext.Session.GetString(IskurController.StudentNoKey)))
+            return StatusCode(403,"Pilot test hesabıyla gerçek eğitim mazeret belgesi yüklenemez.");
         explanation = explanation?.Trim() ?? "";
         if (explanation.Length is < 10 or > 1000)
             return BadRequest("Mazereti 10–1000 karakter arasında açıklayın; sağlık tanısı yazmayın.");

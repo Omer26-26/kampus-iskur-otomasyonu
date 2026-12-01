@@ -1,5 +1,7 @@
 @model IskurOtomasyonu.Models.TrainingPageViewModel
 @using System.Globalization
+@using IskurOtomasyonu.Controllers
+@using IskurOtomasyonu.Services
 @{
     ViewData["Title"] = "Ortak eğitimler";
     var month = new DateOnly(Model.Year, Model.Month, 1);
@@ -8,6 +10,7 @@
     var next = month.AddMonths(1).ToString("yyyy-MM");
     var current = month.ToString("yyyy-MM");
     var draftDate = Model.DraftDate?.ToString("yyyy-MM-dd") ?? "";
+    var pilot = SyntheticAccountCatalog.IsSyntheticStudentNo(Context.Session.GetString(IskurController.StudentNoKey));
 }
 <div class="container py-4 py-lg-5 training-page">
     <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
@@ -108,9 +111,8 @@
                                             <input type="hidden" name="participationId" value="@participationId" />
                                             <label class="form-label mb-0" for="excuse-@item.Training.Id">Açıklama</label>
                                             <textarea id="excuse-@item.Training.Id" name="explanation" class="form-control" rows="3" minlength="10" maxlength="1000" required></textarea>
-                                            <label class="form-label mb-0" for="report-@item.Training.Id">Destekleyici rapor (isteğe bağlı)</label>
-                                            <input id="report-@item.Training.Id" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
-                                            <small class="text-secondary">PDF/JPG/PNG, en çok 10 MB. Sağlık tanısı yazmayın. Beyan, otomatik katılım doğrulaması sağlamaz.</small>
+                                            @if(!pilot){<label class="form-label mb-0" for="report-@item.Training.Id">Destekleyici rapor (isteğe bağlı)</label><input id="report-@item.Training.Id" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />}
+                                            <small class="text-secondary">@(pilot ? "Pilot test hesabında gerçek rapor yüklenmez. Mazeret yalnız test kaydıdır." : "PDF/JPG/PNG, en çok 10 MB. Sağlık tanısı yazmayın. Beyan, otomatik katılım doğrulaması sağlamaz.")</small>
                                             <button class="btn btn-outline-primary btn-sm" type="submit">Mazereti kaydet</button>
                                         </form>
                                     </details>
@@ -126,7 +128,7 @@
                 <section class="col-12 col-xl-8" aria-labelledby="training-roster-title">
                     <div class="card border-0 shadow-sm"><div class="card-body p-4">
                         <h2 id="training-roster-title" class="h5 fw-bold">@Model.SelectedTraining.Title katılımı</h2>
-                        <p class="text-secondary small">@Model.SelectedTraining.Date.ToString("dd.MM.yyyy") · Aktif katılımcılar: @Model.Participants.Count. Mazeret kaydı ve doğrulanmış katılım ayrı tutulur.</p>
+                        <p class="text-secondary small">@Model.SelectedTraining.Date.ToString("dd.MM.yyyy") · Gerçek aktif katılımcılar: @Model.Participants.Count(row=>!SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)) · Pilot test: @Model.Participants.Count(row=>SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)). Mazeret kaydı ve doğrulanmış katılım ayrı tutulur.</p>
                         @if (Model.Participants.Count == 0) { <div class="alert alert-light border">Bu eğitim tarihinde aktif katılımcı bulunmuyor.</div> }
                         else
                         {
@@ -134,7 +136,7 @@
                             @foreach (var row in Model.Participants)
                             {
                                 <tr>
-                                    <td><strong>@row.Participation.Student.Name</strong><br /><small class="text-secondary">@row.Participation.Student.StudentNo</small></td>
+                                    <td><strong>@row.Participation.Student.Name</strong> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}<br /><small class="text-secondary">@row.Participation.Student.StudentNo</small></td>
                                     <td>@if (row.Attendance is not null) { <span class="badge text-bg-success">Doğrulandı</span> } else { <span class="badge text-bg-secondary">Bekliyor</span> }</td>
                                     <td>@if (row.Excuse is not null) { <span class="badge text-bg-warning">Beyan var</span><div class="small mt-1">@row.Excuse.Explanation</div>@if (row.Excuse.StoredFileName is not null) { <a class="small" asp-action="ExcuseDocument" asp-route-id="@row.Excuse.Id">Raporu indir</a> } } else { <span class="text-secondary">—</span> }</td>
                                     <td>

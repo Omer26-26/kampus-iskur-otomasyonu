@@ -54,7 +54,8 @@ public sealed class PlacementCohortController(
         if (batch == null) return NotFound();
         batch.Rows = batch.Rows.OrderBy(r => r.SourceRow).ToList();
         ViewBag.PilotEnabled = PilotEnvironmentGuard.IsAllowed(configuration, accounts);
-        ViewBag.ProvisionEnabled = PilotEnvironmentGuard.IsProvisioningAllowed(configuration, accounts);
+        ViewBag.ProvisionEnabled = PilotEnvironmentGuard.IsProvisioningAllowed(configuration, accounts) &&
+            PilotEnvironmentGuard.IsProvisioningBatchAllowed(configuration, batch);
         ViewBag.SharedDatabaseStaging = configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled");
         return View(batch);
     }
@@ -133,7 +134,7 @@ public sealed class PlacementCohortController(
             HttpContext.RequestAborted);
         if (row == null) return NotFound();
         if (row.PilotActive || row.ReviewNote.Length > 0)
-            return Conflict("Etkin pilot veya hatalı kaynak satırının fakültesi bu ekranda doğrulanamaz.");
+            return Conflict("Hesabı oluşturulmuş pilotun veya hatalı kaynak satırının fakültesi bu ekranda doğrulanamaz.");
         row.PilotFacultyConfirmed = true;
         row.PilotFacultyConfirmedAt = clock.GetUtcNow().UtcDateTime;
         row.PilotFacultyConfirmedBy = access.ActorId;
@@ -173,17 +174,18 @@ public sealed class PlacementCohortController(
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Provision(Guid id)
+    public async Task<IActionResult> Provision(Guid id, int? expectedSelectedCount)
     {
         if (!PilotEnvironmentGuard.IsProvisioningAllowed(configuration, accounts)) return StatusCode(403);
         try
         {
             var count = await provisioning.ProvisionSelectedAsync(id, access.ActorId,
-                HttpContext.RequestAborted);
-            TempData["SuccessMessage"] = $"Pilot ortamında {count} seçili hesap açıldı.";
+                HttpContext.RequestAborted, expectedSelectedCount);
+            TempData["SuccessMessage"] = $"{count} seçili sentetik pilot hesabı açıldı.";
             return RedirectToAction(nameof(Detail), new { id });
         }
         catch (InvalidDataException ex) { return Conflict(ex.Message); }
+        catch (InvalidOperationException ex) { return Conflict(ex.Message); }
         catch (UnauthorizedAccessException) { return StatusCode(403); }
         catch (DbUpdateException) { return Conflict("Pilot hesapları veri bütünlüğü kuralına uymuyor."); }
     }

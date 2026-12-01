@@ -1,12 +1,12 @@
 @model IskurOtomasyonu.Models.PlacementCohortBatch
-@{ ViewData["Title"] = "Yerleştirme partisi"; var selectedCount = Model.Rows.Count(r => r.Selected); var activeCount = Model.Rows.Count(r => r.PilotActive); }
+@{ ViewData["Title"] = "Yerleştirme partisi"; var selectedCount = Model.Rows.Count(r => r.Selected); var activeCount = Model.Rows.Count(r => r.PilotActive); var readyCount = Model.Rows.Count(IskurOtomasyonu.Services.PilotCohortProvisioningService.IsReadyForProvision); }
 <div class="container py-4">
     <a asp-action="Index">← Yerleştirme paketleri</a>
     <h1 class="mt-3">@Model.Period yerleştirme listesi</h1>
-    <p class="text-muted">@Model.SourceFileName · @Model.RowCount satır · @selectedCount seçili · @activeCount pilot hesabı açık</p>
+    <p class="text-muted">@Model.SourceFileName · @Model.RowCount satır · @selectedCount seçili · @readyCount açılmaya uygun · @activeCount sentetik pilot hesabı oluşturuldu</p>
     <p class="small">Dosya SHA-256: <code>@Model.FileSha256</code></p>
     @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success">@success</div> }
-    <div class="alert alert-info">Bu listede T.C. kimlik, resmî öğrenci numarası ve fakülte yoktur. Her seçili öğrenci için Teknoloji Fakültesi uygunluğu ayrıca gerekçeyle doğrulanmalıdır. Hazırlık satırları öğrenci hesabı veya katılım kaydı oluşturmaz.</div>
+    <div class="alert alert-info">Bu listede T.C. kimlik, resmî öğrenci numarası ve fakülte yoktur. Her seçili öğrenci için Teknoloji Fakültesi uygunluğu ayrıca gerekçeyle doğrulanmalıdır. Hazırlık satırları öğrenci hesabı veya katılım kaydı oluşturmaz. Açılan hesaplar sentetik pilot içindir; resmî katılım ve ödeme kayıtlarına alınmaz.</div>
 
     <form asp-action="Select" method="post">
         <input type="hidden" name="id" value="@Model.Id" />
@@ -25,7 +25,7 @@
                     <td>@row.Department @if (IskurOtomasyonu.Services.PlacementCohortImportService.PossibleOutsideFaculty(row.Department)) { <span class="badge bg-warning text-dark">Bölümü ayrıca incele</span> }</td>
                     <td>@(row.ReviewNote.Length == 0 ? "—" : row.ReviewNote)</td>
                     <td>@(row.PilotFacultyConfirmed ? "Doğrulandı" : "Bekliyor")</td>
-                    <td>@(row.PilotActive ? "Pilot aktif" : row.PilotLoginId != null ? "Giriş hazır; inaktif" : "—")</td>
+                    <td>@(row.PilotActive ? "TEST · hesap oluşturuldu (katılım durumu ayrı)" : row.PilotLoginId != null ? "Giriş hazır; inaktif" : "—")</td>
                 </tr>
             }
             </tbody>
@@ -57,16 +57,19 @@
                 <div><label for="manifest" class="form-label">Özet manifesti (.json)</label><input id="manifest" name="manifest" type="file" accept=".json" class="form-control" required /></div>
                 <button class="btn btn-outline-primary">Pilot bilgilerini hazırla</button>
             </form>
-            @if (ViewBag.ProvisionEnabled == true)
+            @if (ViewBag.ProvisionEnabled == true && selectedCount > 0)
             {
                 <form asp-action="Provision" method="post" class="mt-3">
                     <input type="hidden" name="id" value="@Model.Id" />
-                    <button class="btn btn-warning">Seçili ve fakültesi doğrulanmış pilot hesaplarını aç</button>
+                    <p class="small text-muted mb-2">Yalnız seçili ve fakülte dayanağı kayıtlı öğrenciler açılır. @selectedCount seçili satırın tamamını işlemden önce doğrulayın.</p>
+                    <label class="form-label" for="expectedSelectedCount">Seçili öğrenci sayısını yazın (@selectedCount)</label>
+                    <input id="expectedSelectedCount" name="expectedSelectedCount" class="form-control mb-2" type="number" min="1" max="@Model.RowCount" required autocomplete="off" />
+                    <button class="btn btn-warning" disabled="@(readyCount != selectedCount)">Seçili sentetik pilot hesaplarını aç</button>
                 </form>
             }
             else if (ViewBag.SharedDatabaseStaging == true)
             {
-                <p class="alert alert-warning mt-3 mb-0">Canlı veritabanında yalnız hazırlık yapılır. Pilot hesaplarını açma işlemi kapalıdır; seçilen kullanıcı sayısı netleşince resmî kayıtlarla ayrımı ayrıca tamamlanacaktır.</p>
+                <p class="alert alert-warning mt-3 mb-0">Pilot hesap açma işlemi şu anda kapalı veya bu kaynak parti için yetkilendirilmemiştir. Hazırlanan girişler inaktiftir.</p>
             }
         </div>
     }

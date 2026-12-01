@@ -1,4 +1,5 @@
 @model IskurOtomasyonu.Models.UnitHierarchyBulkPreview
+@using IskurOtomasyonu.Services
 @{
     ViewData["Title"] = "Çoklu atama önizlemesi";
     var target = Model.TargetUnit;
@@ -8,13 +9,14 @@
         <h1>Çoklu atama önizlemesi</h1><p>Onaydan önce seçilen tüm öğrencileri ve hedef kapasitesini kontrol edin.</p></div></header>
     <section class="product-panel p-3 mb-3">
         <p><strong>Dönem:</strong> @Model.Period · <strong>Başlangıç:</strong> @Model.From.ToString("dd.MM.yyyy")</p>
-        <p><strong>Hedef:</strong> @(target?.Name ?? "Belirlenmedi") · <strong>Dönemde öngörülen en yüksek doluluk:</strong> @Model.ProjectedOccupancy @(Model.Capacity.HasValue ? $"/ {Model.Capacity}" : "(sınır tanımlı değil)")</p>
+        <p><strong>Hedef:</strong> @(target?.Name ?? "Belirlenmedi") · <strong>Dönemde öngörülen en yüksek gerçek doluluk:</strong> @Model.ProjectedOccupancy @(Model.Capacity.HasValue ? $"/ {Model.Capacity}" : "(sınır tanımlı değil)")</p>
+        @if(Model.Participants.Any(p=>SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo))){<p class="alert alert-warning">Pilot test atamaları gerçek birim kapasitesine sayılmaz.</p>}
         @if (Model.Errors.Count > 0) {
             <div class="alert alert-danger" role="alert"><strong>Atama yapılamaz</strong><ul>@foreach (var error in Model.Errors) { <li>@error</li> }</ul></div>
         }
         @if (Model.Participants.Count > 0) {
             <div class="table-responsive"><table class="table product-table"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Akademik bölüm</th><th>Mevcut birim</th></tr></thead><tbody>
-                @foreach (var person in Model.Participants) { <tr><td>@person.Student.StudentNo</td><td>@person.Student.Name</td><td>@person.Student.Department</td><td>@person.Unit</td></tr> }
+                @foreach (var person in Model.Participants) { <tr><td>@person.Student.StudentNo @if(SyntheticAccountCatalog.IsSyntheticStudentNo(person.Student.StudentNo)){<span class="badge text-bg-warning">TEST</span>}</td><td>@person.Student.Name</td><td>@person.Student.Department</td><td>@person.Unit</td></tr> }
             </tbody></table></div>
         }
         <div class="d-flex flex-wrap gap-2">

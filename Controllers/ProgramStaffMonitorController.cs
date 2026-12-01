@@ -241,6 +241,8 @@ public sealed class ProgramStaffMonitorController(
         if (participationStatus != "all") rows = rows.Where(r =>
             r.ParticipationActive == (participationStatus == "active")).ToList();
 
+        var officialRows = scopedRows.Where(row =>
+            !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)).ToList();
         return View(new ProgramStaffMonitorPage
         {
             Role = access.Role, Period = period, Date = selectedDate,
@@ -252,10 +254,11 @@ public sealed class ProgramStaffMonitorController(
             Staff = visibleStaffIds.OrderBy(id => staff[id].FullName)
                 .Select(id => new ProgramStaffMonitorPerson(id, staff[id].FullName)).ToArray(),
             Rows = rows.OrderBy(r => r.StudentName).ThenBy(r => r.StudentNo).ToArray(),
-            Total = scopedRows.Count,
-            Unassigned = scopedRows.Count(r => r.State == "unassigned"),
-            Conflicts = scopedRows.Count(r => r.State == "conflict" || r.State == "inactive"),
-            EndingSoon = scopedRows.Count(r => r.State == "ending")
+            Total = officialRows.Count,
+            PilotTests = scopedRows.Count - officialRows.Count,
+            Unassigned = officialRows.Count(r => r.State == "unassigned"),
+            Conflicts = officialRows.Count(r => r.State == "conflict" || r.State == "inactive"),
+            EndingSoon = officialRows.Count(r => r.State == "ending")
         });
     }
 

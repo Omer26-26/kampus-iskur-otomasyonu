@@ -61,6 +61,8 @@ public sealed class ProgramIbanController(ProgramDbContext db, ProgramAccess acc
                 &&(p.End==null||p.End>=ProgramRules.Today(clock.GetUtcNow()))&&p.Student.Active);
         if(participation==null)return StatusCode(403);
         var student=participation.Student;
+        if(SyntheticAccountCatalog.IsSyntheticStudentNo(student.StudentNo))
+            return StatusCode(403,"Test hesabında gerçek IBAN beyanı değiştirilemez.");
         if(student.Iban==iban&&string.Equals(student.IbanOwnerName,ownerName,StringComparison.Ordinal))
         {
             TempData["IbanMessage"]="Hesap bilgileri değişmedi; mevcut doğrulama durumu korundu.";
@@ -85,6 +87,8 @@ public sealed class ProgramIbanController(ProgramDbContext db, ProgramAccess acc
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var student=await db.Students.SingleOrDefaultAsync(s=>s.Id==studentId&&s.Faculty==ProgramRoles.ProgramFaculty);
         if(student==null)return NotFound();
+        if(SyntheticAccountCatalog.IsSyntheticStudentNo(student.StudentNo))
+            return StatusCode(403,"Sentetik pilot hesabı için hesap sahipliği doğrulanamaz.");
         if(string.IsNullOrWhiteSpace(student.IbanOwnerName))return Conflict("Öğrencinin hesap sahibi beyanı olmadan doğrulama yapılamaz.");
         if(!TurkishIban.IsValid(student.Iban))return Conflict("IBAN biçimi veya kontrol basamakları geçersiz; öğrenci yeni hesap bilgisi girmelidir.");
         var previous=student.IbanVerificationStatus;

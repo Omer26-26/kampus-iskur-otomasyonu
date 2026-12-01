@@ -82,6 +82,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> AttachLeaveDocument(Guid id,IFormFile document,[FromServices] IWebHostEnvironment env)
     {
         if(access.Role!="STUDENT"||document==null)return StatusCode(403);
+        if(SyntheticAccountCatalog.IsSyntheticStudentNo(HttpContext.Session.GetString(IskurController.StudentNoKey)))
+            return StatusCode(403,"Pilot test hesabıyla gerçek izin belgesi yüklenemez.");
         var scoped=db.Leaves.Where(l=>l.Id==id&&Scoped.Select(p=>p.Id).Contains(l.ParticipationId));
         if(!await scoped.AnyAsync())return StatusCode(403);
         var error=RegistrationService.ValidateFile(document);if(error!=null)return BadRequest(error);
@@ -244,6 +246,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var person=await db.Students.SingleOrDefaultAsync(s=>s.Id==studentId&&s.Faculty==ProgramFaculty);
         if(person==null)return NotFound();
+        if (PilotCohortProvisioningService.IsPilotLogin(person.StudentNo))
+            return Conflict("Geçici pilot kaydı standart katılım akışında başlatılamaz.");
         if(await db.Participations.AnyAsync(p=>p.StudentId==studentId))return Conflict("Bu öğrenci için katılım zaten var. Yeni dönem işlemini kullanınız.");
         db.Participations.Add(new(){Student=person,Start=start,IsReserve=isReserve,Decision="Yetkili tarafından başlangıç tarihi doğrulanarak açıldı."});
         Audit("İlk katılım",studentId,start.ToString("yyyy-MM-dd"));await db.SaveChangesAsync();await tx.CommitAsync();return Done("Hesaba bağlı ilk katılım açıldı.");
@@ -253,6 +257,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start, bool isReserve=false)
     {
         if (access.Role != "SECRETARY" || faculty != ProgramFaculty) return StatusCode(403);
+        if (string.IsNullOrWhiteSpace(studentNo)) return BadRequest("Öğrenci numarası gereklidir.");
+        if (PilotCohortProvisioningService.IsPilotLogin(studentNo.Trim()))
+            return BadRequest("Bu öğrenci numarası geçici pilot hesaplarına ayrılmıştır.");
         var person = new ProgramStudent { TcNo = tcNo, StudentNo = studentNo, Name = name, Faculty = faculty, Department = department, Email = email?.Trim().ToLowerInvariant() ?? "", Phone = phone, Iban = TurkishIban.Normalize(iban), RegistrationYear = start.Year };
         var validation = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
         if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(person, new(person), validation, true) || !System.Text.RegularExpressions.Regex.IsMatch(tcNo ?? "", @"^[1-9][0-9]{10}$") || !TurkishIban.IsValid(person.Iban) || start == default) return BadRequest("Profil alanları geçersiz.");
@@ -271,6 +278,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     {
         if (access.Role != "SECRETARY" || start == default) return StatusCode(403);
         var p = await Scoped.SingleOrDefaultAsync(p => p.Id == id); if (p == null) return StatusCode(403);
+        if (PilotCohortProvisioningService.IsPilotLogin(p.Student.StudentNo))
+            return Conflict("Geçici pilot kaydı standart yeni dönem akışına alınamaz.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await db.Participations.AnyAsync(x => x.StudentId == p.StudentId && (x.End == null || x.End >= start))) return BadRequest("Önce önceki katılımı bitiriniz; dönemler çakışamaz.");
         db.Participations.Add(new() { StudentId = p.StudentId, Start = start, IsReserve = isReserve }); p.Student.Active = true; Audit("Yeni katılım", p.StudentId);
@@ -1018,7 +1027,10 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public async Task<IActionResult> Holiday(DateOnly date, string name)
     {
         if (access.Role != "SUPER" || date == default || !Text(name,200)) return BadRequest();
-        if (await db.Days.AnyAsync(d => d.Date == date)) return Conflict("Bu tarihte plan var; önce yetkili plan düzeltmesi gerekir.");
+        if (await db.Days.AnyAsync(d => d.Date == date &&
+            !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(d.Plan.Participation.Student.StudentNo) &&
+            !d.Plan.Participation.Student.StudentNo.StartsWith("269901")))
+            return Conflict("Bu tarihte plan var; önce yetkili plan düzeltmesi gerekir.");
         var h = await db.Holidays.FindAsync(date); if (h == null) db.Holidays.Add(new() { Date = date, Name = name }); else h.Name = name;
         Audit("Tatil tanımı",date); await db.SaveChangesAsync(); return Done("Tatil kaydedildi.");
     }
@@ -1109,7 +1121,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
         if(completed!=null)q=q.Where(p=>db.Tasks.Any(t=>t.ParticipationId==p.Id&&t.Completed==completed));
         var people = await q.AsNoTracking().ToListAsync();
-        if (export) people = people.Where(p =>
+        people = people.Where(p =>
             !SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo)).ToList();
         var ids=people.Select(p=>p.Id).ToList();
         var plans=await db.Plans.Include(p=>p.Days).Where(p=>ids.Contains(p.ParticipationId)&&p.Year==year&&(month==null||p.Month==month)).AsNoTracking().ToListAsync();

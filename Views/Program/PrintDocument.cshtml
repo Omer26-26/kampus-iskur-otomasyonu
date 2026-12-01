@@ -1,10 +1,12 @@
 @model IskurOtomasyonu.Models.ProgramPrintPage
+@using IskurOtomasyonu.Services
 @{
     Layout = null;
     var student = Model.Participation.Student;
     var title = Model.IsTimesheet ? "Aylık Çalışma ve Devam Çizelgesi" : "Aylık Çalışma Planı";
     var period = new DateTime(Model.Plan.Year, Model.Plan.Month, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
     var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var pilot = SyntheticAccountCatalog.IsSyntheticStudentNo(student.StudentNo);
 }
 <!doctype html>
 <html lang="tr">
@@ -36,20 +38,23 @@
         .signatures div { text-align: center; min-height: 75px; }
         .signatures span { display: block; margin-top: 45px; border-top: 1px solid #5f6b80; padding-top: 5px; }
         .foot { margin-top: 18px; color: #52617c; font-size: 10px; }
+        .pilot-document-banner { margin: 12px 0; border: 3px solid #a61b1b; padding: 10px; color: #8f1414; text-align: center; font-size: 19px; font-weight: 800; letter-spacing: .04em; }
         @@media print {
             body { margin: 0; padding: 0; max-width: none; color: #000; print-color-adjust: exact; }
             .toolbar { display: none; }
             thead { display: table-header-group; }
             tr { break-inside: avoid; }
             .meta, .masthead, .note { break-inside: avoid; }
+            body.pilot-document::before { content: "SENTETİK TEST · RESMÎ BELGE DEĞİLDİR"; position: fixed; top: 48%; left: 2%; width: 96%; transform: rotate(-28deg); color: rgba(166, 27, 27, .16); font-size: 44px; font-weight: 800; text-align: center; pointer-events: none; z-index: 10; }
             @@page { size: @(Model.IsTimesheet ? "A4 landscape" : "A4 portrait"); margin: 12mm; }
         }
     </style>
 </head>
-<body>
-    <div class="toolbar"><span>Onaylı sistem kaydından oluşturuldu. Yazdırma penceresinden PDF olarak da kaydedebilirsiniz.</span><button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
+<body class="@(pilot ? "pilot-document" : "")">
+    <div class="toolbar"><span>@(pilot ? "Bu yalnız sentetik pilot hesabının test çıktısıdır." : "Onaylı sistem kaydından oluşturuldu. Yazdırma penceresinden PDF olarak da kaydedebilirsiniz.")</span><button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
+    @if (pilot) { <div class="pilot-document-banner" role="note">SENTETİK TEST — RESMÎ BELGE DEĞİLDİR</div> }
     <header class="masthead"><div><strong>SELÇUK ÜNİVERSİTESİ</strong><small>İŞKUR Gençlik Programı · Öğrenci Çalışma ve Takip Sistemi</small></div><div><small>Kayıt no: @Model.Plan.Id</small><small>Oluşturulma: @Model.GeneratedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm", tr) (TSİ)</small></div></header>
-    <h1>@title</h1><p class="subtitle">@period · Onaylı aylık plan</p>
+    <h1>@title</h1><p class="subtitle">@period · @(pilot ? "Test amaçlı aylık plan" : "Onaylı aylık plan")</p>
     <section class="meta" aria-label="Öğrenci ve plan bilgileri">
         <div><small>Öğrenci</small><strong>@Model.StudentName</strong></div><div><small>Öğrenci numarası</small><strong>@student.StudentNo</strong></div><div><small>Fakülte / MYO</small><strong>@student.Faculty</strong></div>
         <div><small>Bölüm</small><strong>@Model.Department</strong></div><div><small>Plan kaydındaki birim</small><strong>@Model.Unit</strong></div><div><small>Önceki danışman kaydı</small><strong>@Model.AdvisorName</strong></div>
@@ -70,6 +75,6 @@
     @if(!string.IsNullOrWhiteSpace(Model.Plan.Explanation)){<p><strong>Plan açıklaması:</strong> @Model.Plan.Explanation</p>}
     <p class="note">@(Model.IsTimesheet ? "Bu çizelge oluşturulduğu andaki kayıtları gösterir. QR veya imza giriş ve çıkışı devam kanıtıdır; gerçekleşen süre ve günlük var/yok kararı yetkili personel tarafından kaydedilir. Açık kanıtlar ve ilerideki günler kesinleşmiş puantaj sayılmaz." : "Bu form sistemde onaylanmış çalışma günlerini gösterir. Ders/sınav ve fiilî devam kayıtları ayrıca değerlendirilir. İmza alanları fiziksel onay içindir.")</p>
     <section class="signatures" aria-label="İmza alanları"><div><span>Öğrenci · Ad soyad / imza</span></div><div><span>Sorumlu personel · Ad soyad / imza</span></div><div><span>Birim sorumlusu · Ad soyad / imza</span></div></section>
-    <p class="foot">Bu çıktı elektronik sistem kayıtlarının yazdırılabilir görünümüdür; ıslak imza veya kurumun ayrıca belirlediği onay işlemi tamamlanmadan resmî onay yerine geçmez.</p>
+    <p class="foot">@(pilot ? "Bu belge sentetik pilot verisinden üretildi; kurum işlemlerinde ve ödeme sürecinde kullanılamaz." : "Bu çıktı elektronik sistem kayıtlarının yazdırılabilir görünümüdür; ıslak imza veya kurumun ayrıca belirlediği onay işlemi tamamlanmadan resmî onay yerine geçmez.")</p>
 </body>
 </html>

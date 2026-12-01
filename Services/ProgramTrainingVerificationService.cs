@@ -76,7 +76,8 @@ public sealed class ProgramTrainingVerificationService(
             RequestId = requestId,
             Action = "Eğitim katılımı doğrulama",
             Record = trainingId.ToString(),
-            Detail = JsonSerializer.Serialize(new { participationId, training.Date })
+            Detail = JsonSerializer.Serialize(new { participationId, training.Date,
+                PilotTest = SyntheticAccountCatalog.IsSyntheticStudentNo(participant.Student.StudentNo) })
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

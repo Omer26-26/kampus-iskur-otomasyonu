@@ -29,7 +29,9 @@ public class UyelerController(MemberService members, RegistrationService registr
     {
         ViewBag.CanImport = await CanImportAsync();
         ViewBag.CanReviewManually = await access.Load(HttpContext.Session) && (access.Role == "SUPER" || access.Role == "FACULTY" && access.Title is "Dekan" or "Fakülte sekreteri");
-        var list = (await members.GetAllAsync()).Where(m => Scope == null || m.Faculty == Scope);
+        var list = (await members.GetAllAsync()).Where(m =>
+            (Scope == null || m.Faculty == Scope) &&
+            !SyntheticAccountCatalog.IsSyntheticStudentNo(m.StudentNo));
         if (!string.IsNullOrWhiteSpace(search))
             list = list.Where(m => $"{m.FirstName} {m.LastName} {m.StudentNo} {m.Department}".Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
         ViewBag.Search = search;
@@ -50,6 +52,8 @@ public class UyelerController(MemberService members, RegistrationService registr
     {
         var member = (await members.GetAllAsync()).FirstOrDefault(m => m.Id == id);
         if (member == null) return NotFound();
+        if (PilotCohortProvisioningService.IsPilotLogin(member.StudentNo))
+            return Conflict("Pilot test kaydı bu ekrandan kapatılamaz.");
         if (Scope != null && member.Faculty != Scope) return StatusCode(StatusCodes.Status403Forbidden);
         using var lease = await registration.LockAsync(member.TcNo);
         member = (await members.GetAllAsync()).First(m => m.Id == id);
@@ -69,6 +73,8 @@ public class UyelerController(MemberService members, RegistrationService registr
     {
         var model = id.HasValue ? (await members.GetAllAsync()).FirstOrDefault(m => m.Id == id) : new MemberViewModel { Faculty = Scope ?? "" };
         if (model == null) return NotFound();
+        if (PilotCohortProvisioningService.IsPilotLogin(model.StudentNo))
+            return Conflict("Pilot test kaydı yerleştirme hazırlığı ekranından yönetilir.");
         if (Scope != null && model.Faculty != Scope) return StatusCode(StatusCodes.Status403Forbidden);
         ViewBag.Scope = Scope;
         return View(model);

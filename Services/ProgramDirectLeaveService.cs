@@ -57,8 +57,9 @@ public sealed class ProgramDirectLeaveService(
             remaining))
             throw new DirectLeaveFailure(400, "Katılımın son ayında izin hakkının tamamı tüketilemez.");
 
-        var recipient = await NotificationRecipient(participant, start, cancellationToken);
-        if (recipient is null)
+        var pilot = SyntheticAccountCatalog.IsSyntheticStudentNo(participant.Student.StudentNo);
+        var recipient = pilot ? null : await NotificationRecipient(participant, start, cancellationToken);
+        if (!pilot && recipient is null)
             throw new DirectLeaveFailure(409,
                 "İzin bildirimi için etkin sorumlu personel, birim sorumlusu veya fakülte sekreteri bulunamadı. İzin kaydedilmedi.");
 
@@ -75,16 +76,17 @@ public sealed class ProgramDirectLeaveService(
             ParticipationId = participationId, LeaveId = leave.Id, Delta = -requestedDays,
             Kind = "Use", Reason = reason.Trim(), ActorId = access.ActorId, At = clock.GetUtcNow()
         });
-        db.Messages.Add(new ProgramMessage
-        {
-            Faculty = Faculty, SenderId = access.ActorId, SenderRole = ProgramRoles.Student,
-            RecipientId = recipient.Value.StaffId, RecipientRole = recipient.Value.Role,
-            ParticipationId = participationId, UnitId = recipient.Value.UnitId,
-            RelatedKind = "Leave", RelatedRecordId = leave.Id,
-            Subject = $"İzin alındı · {start:dd.MM.yyyy}",
-            Body = $"{participant.Student.Name}, {start:dd.MM.yyyy} tarihindeki çalışma günü için izin aldı.",
-            SentAt = clock.GetUtcNow()
-        });
+        if (recipient is { } staffRecipient)
+            db.Messages.Add(new ProgramMessage
+            {
+                Faculty = Faculty, SenderId = access.ActorId, SenderRole = ProgramRoles.Student,
+                RecipientId = staffRecipient.StaffId, RecipientRole = staffRecipient.Role,
+                ParticipationId = participationId, UnitId = staffRecipient.UnitId,
+                RelatedKind = "Leave", RelatedRecordId = leave.Id,
+                Subject = $"İzin alındı · {start:dd.MM.yyyy}",
+                Body = $"{participant.Student.Name}, {start:dd.MM.yyyy} tarihindeki çalışma günü için izin aldı.",
+                SentAt = clock.GetUtcNow()
+            });
         db.Audits.Add(new ProgramAudit
         {
             At = clock.GetUtcNow().UtcDateTime, Actor = access.ActorId.ToString(),
@@ -93,8 +95,9 @@ public sealed class ProgramDirectLeaveService(
             Detail = JsonSerializer.Serialize(new
             {
                 Date = start, Days = requestedDays, Remaining = remaining,
-                NotificationRecipient = recipient.Value.StaffId,
-                NotificationRole = recipient.Value.Role
+                PilotTest = pilot,
+                NotificationRecipient = recipient?.StaffId,
+                NotificationRole = recipient?.Role
             })
         });
         await db.SaveChangesAsync(cancellationToken);

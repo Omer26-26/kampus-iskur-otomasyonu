@@ -102,7 +102,9 @@ public sealed class ProgramAttendanceDecisionService(
             {
                 Previous = previous, Present = present, Hours = row.Hours,
                 Reason = row.Reason, Faculty = day.Plan.Participation.Student.Faculty,
-                day.Date
+                day.Date,
+                PilotTest = SyntheticAccountCatalog.IsSyntheticStudentNo(
+                    day.Plan.Participation.Student.StudentNo)
             })
         });
         try

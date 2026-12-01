@@ -154,7 +154,9 @@ public sealed class ProgramContractReadController(
         var versions = await query.OrderByDescending(c => c.Year).ThenByDescending(c => c.Month)
             .ThenByDescending(c => c.Version).Take(100)
             .Select(c => new ProgramApiCloseVersion(c.Id, c.Year, c.Month, c.Version,
-                c.PreviousVersionId, c.LockedAt, c.Reason, c.SourceSha256, c.Rows.Count))
+                c.PreviousVersionId, c.LockedAt, c.Reason, c.SourceSha256,
+                c.Rows.Count(r => !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(r.StudentNo)
+                    && !r.StudentNo.StartsWith("269901"))))
             .ToArrayAsync();
         return Ok(versions);
     }
@@ -264,6 +266,8 @@ public sealed class ProgramContractReadController(
                 .Include(c => c.Rows).ThenInclude(r => r.Days)
                 .FirstOrDefaultAsync(HttpContext.RequestAborted);
             if (exportClose is null) return NotFound();
+            exportClose.Rows = exportClose.Rows.Where(row =>
+                !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)).ToList();
             var isExcel = string.Equals(bicim, "xlsx", StringComparison.OrdinalIgnoreCase);
             var content = isExcel
                 ? ProgramAccountingSummaryExport.BuildXlsx(exportClose)
@@ -322,7 +326,9 @@ public sealed class ProgramContractReadController(
             .Include(c => c.Rows).ThenInclude(r => r.Days).FirstOrDefaultAsync();
         if (close is null) return (NotFound(), null);
 
-        IEnumerable<ProgramMonthlyCloseRow> rows = close.Rows;
+        // Older locked snapshots may predate the synthetic-account exclusion.
+        IEnumerable<ProgramMonthlyCloseRow> rows = close.Rows.Where(row =>
+            !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo));
         if (departmentId.HasValue)
         {
             var department = await db.Departments.AsNoTracking()

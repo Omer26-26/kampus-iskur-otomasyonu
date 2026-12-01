@@ -16,6 +16,7 @@ public sealed class ProgramStaffMonitorPage
     public IReadOnlyList<string> Departments { get; init; } = [];
     public IReadOnlyList<ProgramStaffMonitorRow> Rows { get; init; } = [];
     public int Total { get; init; }
+    public int PilotTests { get; init; }
     public int Unassigned { get; init; }
     public int Conflicts { get; init; }
     public int EndingSoon { get; init; }

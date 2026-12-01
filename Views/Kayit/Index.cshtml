@@ -1,8 +1,12 @@
 @model IskurOtomasyonu.Models.RegistrationViewModel
-@{ ViewData["Title"] = "Kayıt İşlemleri"; }
+@using IskurOtomasyonu.Controllers
+@using IskurOtomasyonu.Services
+@{ ViewData["Title"] = "Kayıt İşlemleri";
+   var pilot = SyntheticAccountCatalog.IsSyntheticStudentNo(Context.Session.GetString(IskurController.StudentNoKey)); }
 <div class="container py-4">
     <header class="su-page-heading"><span class="su-page-kicker">İŞKUR / ÖĞRENCİ İŞLEMLERİ</span><h1>Kayıt İşlemleri</h1>
     <p class="text-muted">Kazanan öğrenci kaydınız, gerekli evraklar ve yetkili onayı.</p></header>
+    @if(pilot){<div class="alert alert-warning" role="note"><strong>TEST KAYDI</strong> · Bu pilot hesabında gerçek evrak yükleme ve resmî başvuru kapalıdır. Plan, ders, izin ve devam akışlarını sentetik verilerle deneyebilirsiniz.</div>}
     @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
     @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success" role="status">@success</div> }
     <div class="alert @(Model.State == "ONAYLANDI" ? "alert-success" : "alert-info")"><strong>@Model.StateLabel</strong>
@@ -30,7 +34,7 @@
                 <div class="d-flex justify-content-between gap-2"><strong>@requirement.Value</strong><span class="badge @(uploaded.Count > 0 ? "bg-success" : "bg-warning text-dark")">@(uploaded.Count > 0 ? "Yüklendi" : "Eksik")</span></div>
                 @foreach (var document in rejected) { var review=Model.Reviews.Single(r=>r.DocumentId==document.Id); <div class="alert alert-danger mt-2 mb-2"><strong>Reddedildi: @document.FileName</strong><p class="mb-0">@review.Reason · @review.At.AddHours(3).ToString("dd.MM.yyyy HH:mm")</p></div> }
                 @foreach (var document in uploaded) { <div class="small text-muted mt-2">@document.FileName · @document.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div> }
-                @if (Model.State != "ONAYLANDI" && Model.State != "REDDEDILDI")
+                @if (!pilot && Model.State != "ONAYLANDI" && Model.State != "REDDEDILDI")
                 {
                     <form asp-controller="Basvuru" asp-action="UploadMissingDocument" method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mt-3">
                         <input type="hidden" name="ApplicationId" value="@Model.Application.Id" /><input type="hidden" name="DocumentCategory" value="@requirement.Key" />
@@ -45,7 +49,7 @@
         </div>
         <p class="text-muted small mt-3">PDF, JPG/JPEG, PNG veya DOCX · Her dosya en fazla 10 MB. Hane belgelerinde her bireyin belgesini ayrı ayrı ekleyebilirsiniz.</p>
     }
-@if (Model.Member != null && Model.Member.IsActive && Model.Application == null)
+@if (!pilot && Model.Member != null && Model.Member.IsActive && Model.Application == null)
 {
     @await Html.PartialAsync("~/Views/Basvuru/_EvrakForm.cshtml", Model.Form)
 }

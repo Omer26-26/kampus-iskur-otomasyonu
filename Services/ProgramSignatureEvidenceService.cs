@@ -23,10 +23,13 @@ public sealed class ProgramSignatureEvidenceService(
         if (page.SelectedUnitId != unitId)
             throw new SignatureEvidenceFailure(403, "Birim tarihli yetki kapsamınızda değil.");
         var unit = page.Units.Single(u => u.Id == unitId);
-        if (page.Rows.Count == 0)
+        var officialRows = page.Rows.Where(row =>
+            !SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo))
+            .ToList();
+        if (officialRows.Count == 0)
             throw new SignatureEvidenceFailure(404,
-                "Bu tarihte birimde onaylı çalışma günü bulunmuyor.");
-        var bytes = SignatureSheetDocument.Build(unit, date, page.Rows);
+                "Bu tarihte birimde resmî imza föyüne alınacak çalışma günü bulunmuyor.");
+        var bytes = SignatureSheetDocument.Build(unit, date, officialRows);
         var safeCode = string.IsNullOrWhiteSpace(unit.Code)
             ? unit.Id.ToString("N")[..8] : unit.Code;
         return new SignatureDocumentResult(bytes,
@@ -116,7 +119,7 @@ public sealed class ProgramSignatureEvidenceService(
             RequestId = requestId,
             Action = kind == "Entry" ? "Fiziksel giriş imzası" : "Fiziksel çıkış imzası",
             Record = day.Id.ToString(),
-            Detail = $"UnitId={unitId}; Sheet={eventRow.SheetReference}; SignedAt={signedAt:O}"
+            Detail = $"UnitId={unitId}; Sheet={eventRow.SheetReference}; SignedAt={signedAt:O}; PilotTest={SyntheticAccountCatalog.IsSyntheticStudentNo(day.Plan.Participation.Student.StudentNo)}"
         });
         try
         {

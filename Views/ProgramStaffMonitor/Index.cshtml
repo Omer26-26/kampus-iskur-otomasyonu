@@ -1,5 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramStaffMonitorPage
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @{
     ViewData["Title"] = "Sorumlu Personel izlemesi";
     var student = Model.Role == ProgramRoles.Student;
@@ -68,7 +69,8 @@
             </div>
         </form>
         <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Atama özeti">
-            <span class="badge text-bg-light border p-2">Kapsamdaki öğrenci: @Model.Total</span>
+            <span class="badge text-bg-light border p-2">Gerçek öğrenci: @Model.Total</span>
+            @if (Model.PilotTests > 0) { <span class="badge text-bg-warning p-2">Pilot test kaydı: @Model.PilotTests</span> }
             <span class="badge text-bg-danger p-2">Atanmamış: @Model.Unassigned</span>
             <span class="badge text-bg-warning p-2">Yakında biten: @Model.EndingSoon</span>
             <span class="badge text-bg-secondary p-2">Çakışma / pasif: @Model.Conflicts</span>
@@ -101,7 +103,7 @@
                         @foreach (var row in Model.Rows)
                         {
                             <tr>
-                                <td><strong>@row.StudentName</strong><br /><small class="text-secondary">@row.StudentNo · @row.Department</small>
+                                <td><strong>@row.StudentName</strong> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI</span>}<br /><small class="text-secondary">@row.StudentNo · @row.Department</small>
                                     @if (!row.ParticipationActive) { <span class="badge text-bg-secondary ms-1">Katılım pasif</span> }
                                 </td>
                                 <td>@row.UnitName</td>

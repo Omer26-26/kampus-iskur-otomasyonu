@@ -181,6 +181,8 @@ public sealed class UnitHierarchyController(
         if (participant is null || participant.Student.Faculty != ProgramRoles.ProgramFaculty)
             return StatusCode(403);
         var person = participant.Student;
+        if (PilotCohortProvisioningService.IsPilotLogin(person.StudentNo))
+            return Error("Geçici pilot numarası için standart öğrenci hesabı oluşturulamaz.", period);
         var member = await db.LegacyMembers.AsNoTracking().SingleOrDefaultAsync(m =>
             m.TcNo == person.TcNo && m.StudentNo == person.StudentNo);
         if (member is null || !AccountProvisioningPolicy.MatchesStudentRecord(person, member))

@@ -1,5 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @{
     var actions = Model.Role switch {
         "SUPER" => new[]{("management","Sistem ayarları"),("registration","Öğrenci ve katılım kayıtları"),("reports","Teknoloji Fakültesi raporları")},
@@ -14,6 +15,8 @@
     <ul class="workspace-shortcut-grid">
     @foreach(var action in actions){<li><a asp-action="Index" asp-route-view="@action.Item1" data-workspace-view="@action.Item1"><span>@action.Item2</span><span aria-hidden="true">↗</span></a></li>}
     </ul>
-    <p class="product-help">@Model.Students.Count katılım · @(Model.Plans.Count(p=>p.State=="Bekliyor")+Model.PlanChangeRequests.Count) bekleyen plan veya düzeltme · @Model.Tasks.Count(t=>!t.Completed) açık görev</p>
+    @if(Model.Role=="STUDENT") { <p class="product-help">@Model.Students.Count katılım · @(Model.Plans.Count(p=>p.State=="Bekliyor")+Model.PlanChangeRequests.Count) bekleyen plan veya düzeltme · @Model.Tasks.Count(t=>!t.Completed) açık görev</p> }
+    else { var officialIds=Model.Students.Where(p=>!SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo)).Select(p=>p.Id).ToHashSet();
+        <p class="product-help">@officialIds.Count gerçek katılım · @Model.Plans.Count(p=>officialIds.Contains(p.ParticipationId)&&p.State=="Bekliyor") bekleyen gerçek plan · @Model.Tasks.Count(t=>officialIds.Contains(t.ParticipationId)&&!t.Completed) açık gerçek görev · @(Model.Students.Count-officialIds.Count) pilot test katılımı</p> }
     @if(Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE") {<p class="mt-3 mb-0"><a asp-controller="UnitHierarchy" asp-action="Index" class="btn btn-outline-primary">Birim ve sorumlu yönetimini aç</a></p>}
 </section>

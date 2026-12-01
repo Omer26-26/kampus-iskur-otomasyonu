@@ -42,6 +42,9 @@ public sealed class ProgramMessageVisibility(
             var participation = db.Participations.AsNoTracking().Where(p =>
                 p.Id == participationId && p.Student.Faculty == Faculty &&
                 p.Start <= date && (p.End == null || p.End >= date));
+            if (access.Role != ProgramRoles.Student && await participation.AnyAsync(p =>
+                SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) ||
+                p.Student.StudentNo.StartsWith("269901"), cancellation)) return false;
             var ownsPeriod = access.Role == ProgramRoles.Student
                 ? await participation.AnyAsync(p => p.StudentId == access.ProgramStudentId,
                     cancellation)

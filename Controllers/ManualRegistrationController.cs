@@ -69,6 +69,8 @@ public class ManualRegistrationController(ProgramDbContext db, ProgramAccess acc
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var member = await db.LegacyMembers.SingleOrDefaultAsync(m => m.Id == memberId);
         if (member == null) return NotFound();
+        if (PilotCohortProvisioningService.IsPilotLogin(member.StudentNo))
+            return Conflict("Geçici pilot kaydı standart katılım akışında başlatılamaz.");
         if (access.Role != "SUPER" && member.Faculty != access.Faculty) return StatusCode(403);
         if (!member.IsActive || !await db.ManualRegistrationReviews.AnyAsync(r => r.MemberId == memberId && r.Period == period)) return Conflict("Önce aktif kaydın manuel kontrolünü tamamlayınız.");
         var person = await db.Students.SingleOrDefaultAsync(s => s.TcNo == member.TcNo || s.StudentNo == member.StudentNo);
