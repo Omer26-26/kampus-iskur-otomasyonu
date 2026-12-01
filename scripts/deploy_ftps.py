@@ -402,19 +402,21 @@ def deploy(args: argparse.Namespace) -> None:
                     if ftp.size(sidecar) != local.stat().st_size:
                         raise RuntimeError(f"Staged file size mismatch: {relative}")
                     if index % 50 == 0 or index == len(changed_files):
-                        print(f"Staged {index}/{len(changed_files)} files")
+                        print(f"Staged {index}/{len(changed_files)} files", flush=True)
                 if remote_file_exists(ftp, OFFLINE_PATH):
                     raise RuntimeError("Maintenance mode appeared during staging; no live files changed")
                 offline_created = True
                 write_offline(ftp)
                 # Let ASP.NET Core Module stop the process before swapping DLLs.
                 time.sleep(5)
-                for relative in sorted(changed_files):
+                for index, relative in enumerate(sorted(changed_files), 1):
                     backup = f"{relative}.codex-backup-{nonce}" if remote_file_exists(ftp, relative) else None
                     swaps.append({"destination": relative, "backup": backup})
                     if backup:
                         ftp.rename(relative, backup)
                     ftp.rename(f"{relative}.codex-stage-{nonce}", relative)
+                    if index % 50 == 0 or index == len(changed_files):
+                        print(f"Swapped {index}/{len(changed_files)} files", flush=True)
                 ftp.delete(OFFLINE_PATH)
                 offline_created = False
             health_check(args.health_url)
