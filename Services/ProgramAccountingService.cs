@@ -25,6 +25,9 @@ public sealed class ProgramAccountingService(ProgramDbContext db, ApplicationDbC
         var issues = new List<AccountingIssue>();
         var people = await db.Participations.Include(p => p.Student).AsNoTracking()
             .Where(p => p.Student.Faculty == ProgramRoles.ProgramFaculty
+                        && !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo)
+                        && !SyntheticAccountCatalog.ProgramStudentIds.Contains(p.StudentId)
+                        && !SyntheticAccountCatalog.ParticipationIds.Contains(p.Id)
                         && p.Start < next && (p.End == null || p.End >= first))
             .OrderBy(p => p.Student.Name).ToListAsync(cancellationToken);
         if (people.Count == 0) issues.Add(new(null, "", "Bu ay Teknoloji Fakültesi katılımcısı bulunmuyor."));

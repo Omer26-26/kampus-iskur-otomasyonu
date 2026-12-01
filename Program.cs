@@ -92,6 +92,7 @@ builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 var app = builder.Build();
 await OneTimeProgramMigration.ApplyIfRequestedAsync(app);
 await OneTimeRealSuperBootstrap.ApplyIfRequestedAsync(app);
+await OneTimeSyntheticAccountsBootstrap.ApplyIfRequestedAsync(app);
 app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.

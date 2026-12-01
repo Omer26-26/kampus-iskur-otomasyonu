@@ -1,6 +1,23 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @if(Model.Role is "SUPER" or "SECRETARY"){
 <div id="program-management" class="program-management"><h2 class="program-section-title">Yönetim işlemleri</h2>
+    @if(Model.Role=="SUPER"){
+    <details class="card p-3 mb-3">
+        <summary>Sentetik hesaplara hızlı giriş · yalnız yönetici</summary>
+        <p class="mt-3 mb-2">Rol ekranlarını denemek için bir hesaba geçin. Bu işlem mevcut yönetici oturumunuzu kapatır; yöneticiye dönmek için yeniden giriş yapmanız gerekir.</p>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach(var account in IskurOtomasyonu.Services.SyntheticAccountCatalog.Accounts){
+            <form asp-controller="Login" asp-action="PreviewSyntheticAccount" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="key" value="@account.Key" />
+                <button type="submit" class="btn btn-outline-primary" aria-label="@account.Label sentetik hesabına geç">
+                    @account.Label <small class="d-block">@account.Login</small>
+                </button>
+            </form>
+            }
+        </div>
+    </details>
+    }
     <div class="card p-3 mb-3"><h3>Çalışma birimleri</h3><p>Üst ve alt birimleri, dönemin sorumlusunu ve öğrencilerin fiilî çalışma yerlerini tarihli olarak yönetin.</p><a asp-controller="UnitHierarchy" asp-action="Index" class="btn btn-outline-primary">Birim ve sorumlu yönetimini aç</a></div>
     @if(Model.Role=="SECRETARY"){
     <details class="card p-3 mb-3"><summary>Akademik bölüm kataloğu</summary>

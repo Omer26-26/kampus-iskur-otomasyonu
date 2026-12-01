@@ -80,7 +80,9 @@ public static class ProgramAccountingSummaryExport
         yield return Headers;
         var periodStart = close.Month >= 9 ? close.Year : close.Year - 1;
         foreach (var row in close.Rows.OrderBy(r => r.StudentNo, StringComparer.Ordinal)
-                     .ThenBy(r => r.ParticipationId))
+                     .ThenBy(r => r.ParticipationId)
+                     .Where(r => !SyntheticAccountCatalog.IsSyntheticParticipation(r.ParticipationId)
+                                 && !SyntheticAccountCatalog.IsSyntheticStudentNo(r.StudentNo)))
             yield return
             [
                 $"{periodStart}-{periodStart + 1}",

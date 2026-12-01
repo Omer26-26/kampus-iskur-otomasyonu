@@ -1,9 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using IskurOtomasyonu.Data;
+using IskurOtomasyonu.Models;
 using IskurOtomasyonu.Services;
 
 namespace IskurOtomasyonu.Controllers
 {
     public class LoginController(StaffService staffService, DemoLoginService demoLogin,
+        ApplicationDbContext accounts, ProgramDbContext programDb, ProgramAccess access,
         IWebHostEnvironment environment, IConfiguration configuration, ILogger<LoginController> logger) : Controller
     {
         public const string AdminSessionKey = "IsAdminLoggedIn";
@@ -72,6 +76,82 @@ namespace IskurOtomasyonu.Controllers
                 TempData["StaffLoginError"] = "Demo hesabı hazırlanamadı. Veritabanı bağlantısını kontrol edin.";
                 return RedirectToAction("Index", "Home", new { login = "staff" });
             }
+        }
+
+        // Only a current, database-verified technical administrator can open a
+        // synthetic account for role preview. No password or one-click access is
+        // published on the anonymous login page.
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> PreviewSyntheticAccount(string? key)
+        {
+            if (!await access.Load(HttpContext.Session) ||
+                access.Role != ProgramRoles.TechnicalAdmin ||
+                HostedDemoAccountCatalog.IsHostedStaff(access.ActorId))
+                return StatusCode(403);
+
+            var account = SyntheticAccountCatalog.Find(key);
+            if (account == null) return BadRequest();
+
+            StudentEntity? student = null;
+            IskurOtomasyonu.Models.Sql.SqlStaffEntity? staff = null;
+            if (account.Role == ProgramRoles.Student)
+            {
+                var identity = SyntheticAccountCatalog.StudentIdentity(account.Id);
+                if (identity == null) return BadRequest();
+                var programStudentId = identity.Value.ProgramStudentId;
+                var memberId = identity.Value.MemberId;
+                var participationId = identity.Value.ParticipationId;
+                var today = ProgramRules.Today(TimeProvider.System.GetUtcNow());
+                var row = await accounts.Students.AsNoTracking().SingleOrDefaultAsync(s =>
+                    s.Id == account.Id && s.StudentNo == account.Login &&
+                    s.Faculty == ProgramRoles.ProgramFaculty);
+                if (row == null || HostedDemoAccountCatalog.IsHostedStudent(row.Id) ||
+                    !await accounts.AccountLinks.AsNoTracking().AnyAsync(l =>
+                        l.AccountId == row.Id && l.ProgramStudentId == programStudentId &&
+                        l.MemberId == memberId) ||
+                    !await programDb.Students.AsNoTracking().AnyAsync(s =>
+                        s.Id == programStudentId && s.Active && s.StudentNo == row.StudentNo &&
+                        s.TcNo == row.TcNo && s.Email == row.StudentEmail &&
+                        s.Faculty == ProgramRoles.ProgramFaculty) ||
+                    !await programDb.Participations.AsNoTracking().AnyAsync(p =>
+                        p.Id == participationId && p.StudentId == programStudentId &&
+                        !p.IsReserve && p.Start <= today &&
+                        (p.End == null || p.End >= today)))
+                    return Conflict("Sentetik öğrenci hesabı henüz hazır değil.");
+                student = new StudentEntity
+                {
+                    Id = row.Id, StudentEmail = row.StudentEmail, StudentNo = row.StudentNo,
+                    TcNo = row.TcNo, FirstName = row.FirstName, LastName = row.LastName,
+                    Faculty = row.Faculty, Department = row.Department, Grade = row.Grade,
+                    Phone = row.Phone
+                };
+            }
+            else if (account.Role == ProgramRoles.Secretary)
+            {
+                staff = await accounts.Staff.AsNoTracking().SingleOrDefaultAsync(s =>
+                    s.Id == account.Id && s.Username == account.Login && s.IsActive &&
+                    s.Role == ProgramRoles.Secretary && s.Faculty == ProgramRoles.ProgramFaculty);
+                if (staff == null || HostedDemoAccountCatalog.IsHostedStaff(staff.Id))
+                    return Conflict("Sentetik sekreter hesabı henüz hazır değil.");
+            }
+            else return BadRequest();
+
+            programDb.Audits.Add(new()
+            {
+                At = DateTime.UtcNow, Actor = access.ActorId.ToString(),
+                Faculty = ProgramRoles.ProgramFaculty,
+                Action = "Sentetik hesap önizlemesi", Record = account.Id.ToString(),
+                RequestId = HttpContext.TraceIdentifier,
+                Detail = $"Rol: {account.Role}; giriş: {account.Login}"
+            });
+            await programDb.SaveChangesAsync();
+
+            // Ending the administrator session avoids carrying privileged state
+            // into the lower-privilege preview. Returning requires a fresh login.
+            HttpContext.Session.Clear();
+            if (student != null) IskurController.SetStudentSession(HttpContext.Session, student);
+            else SetStaffSession(HttpContext.Session, staff!);
+            return RedirectToAction("Index", "Program");
         }
 
         private static void SetStaffSession(ISession session, IskurOtomasyonu.Models.Sql.SqlStaffEntity staff)
