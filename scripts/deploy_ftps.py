@@ -341,6 +341,12 @@ def deploy(args: argparse.Namespace) -> None:
             changes,
             os.environ.get("ISKUR_SCHEMA_ALREADY_APPLIED", "").lower() in {"true", "1"},
         )
+        # Listing and state reads are finished. Start data writes on a clean
+        # control channel to avoid carrying a delayed completion reply into STOR.
+        ftp.close()
+        ftp = connect(host, user, password, args.port)
+        ftp.voidcmd("TYPE I")
+        print("Opened a clean FTPS control channel for uploads", flush=True)
         prior_hashes = previous["files"] if previous else {}
         changed_files = {
             relative: file
