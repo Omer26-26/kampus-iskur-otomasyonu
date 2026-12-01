@@ -208,7 +208,10 @@ def ensure_directories(ftp: FTP_TLS, relative: str, made: set[str]) -> None:
 
 def remote_file_exists(ftp: FTP_TLS, relative: str) -> bool:
     try:
-        return ftp.size(relative) is not None
+        size = ftp.size(relative)
+        if size is None:
+            raise RuntimeError(f"Unexpected FTP response while checking {relative}")
+        return True
     except error_perm as exc:
         if str(exc).startswith("550"):
             return False
@@ -353,8 +356,11 @@ def deploy(args: argparse.Namespace) -> None:
         rollback_complete = False
         try:
             if changed_files:
+                # An NLST transfer immediately before STOR may leave an extra
+                # completion reply on this IIS FTP endpoint. SIZE avoids a
+                # data-channel transfer for this single known path.
                 print("Checking existing maintenance marker", flush=True)
-                if OFFLINE_PATH.lower() in remote_names(ftp):
+                if remote_file_exists(ftp, OFFLINE_PATH):
                     raise RuntimeError("The site is already in maintenance mode; nothing was changed")
                 verify_rename(ftp, nonce)
                 made: set[str] = set()
@@ -369,7 +375,7 @@ def deploy(args: argparse.Namespace) -> None:
                         raise RuntimeError(f"Staged file size mismatch: {relative}")
                     if index % 50 == 0 or index == len(changed_files):
                         print(f"Staged {index}/{len(changed_files)} files")
-                if OFFLINE_PATH.lower() in remote_names(ftp):
+                if remote_file_exists(ftp, OFFLINE_PATH):
                     raise RuntimeError("Maintenance mode appeared during staging; no live files changed")
                 offline_created = True
                 write_offline(ftp)
@@ -398,7 +404,7 @@ def deploy(args: argparse.Namespace) -> None:
             if not live_healthy and (offline_created or swaps):
                 try:
                     ftp = reconnect_if_needed(ftp, host, user, password, args.port)
-                    if OFFLINE_PATH.lower() not in remote_names(ftp):
+                    if not remote_file_exists(ftp, OFFLINE_PATH):
                         offline_created = True
                         write_offline(ftp)
                         time.sleep(5)
