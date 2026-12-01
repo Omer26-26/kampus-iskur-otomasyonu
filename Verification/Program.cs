@@ -83,6 +83,11 @@ if(args.Contains("--apply-account-conventions")){await AccountConventionUpgrade.
 var configuredTestSql=Environment.GetEnvironmentVariable("ISKUR_TEST_SQL");
 if(!string.IsNullOrWhiteSpace(configuredTestSql)&&!new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(configuredTestSql).InitialCatalog.StartsWith("IskurVerification_",StringComparison.Ordinal))
     throw new InvalidOperationException("Testler yalnız IskurVerification_ önekli sentetik SQL veritabanında çalıştırılabilir.");
+if(args.Contains("--direct-leave-sql-tests"))
+{
+    await DirectLeaveSqlTests.Run(configuredTestSql ?? throw new Exception("Ayrı sentetik test SQL gerekli."));
+    return;
+}
 if(args.Contains("--unit-migration-tests"))
 {
     await UnitHierarchyMigrationTests.Run(configuredTestSql ?? throw new Exception("Ayrı sentetik test SQL gerekli."));
@@ -398,7 +403,7 @@ Check(await headApi.Assign(other.Id,"Yetkisiz",null) is ObjectResult {StatusCode
 db.Days.Add(new(){PlanId=plan.Id,Date=new(2026,10,21),Slot="Öğleden önce",Hours=3.75m});await db.SaveChangesAsync();
 Check(await controller.Leave(p.Id,new(2026,10,20),new(2026,10,20),"İzin","Sentetik gerekçe") is BadRequestObjectResult,"Devam kaydıyla çakışan izin reddi");
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Sentetik gerekçe") is RedirectToActionResult,"Yarım gün izin başvurusu uç noktası");
-var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==1m&&requested.State=="Onaylandı"&&requested.ReviewedBy==loginAccount.Id,"Seçilen çalışma gününe izin doğrudan onaylanır ve bir gün sayılır");
+var requested=await db.Leaves.SingleAsync(l=>l.Start==new DateOnly(2026,10,21));Check(requested.Days==1m&&requested.State=="Onaylandı"&&requested.ReviewedBy==null&&requested.ReviewedAt!=null,"Seçilen çalışma gününe izin personel incelemesi olmadan doğrudan onaylanır ve bir gün sayılır");
 Check(await controller.Leave(p.Id,new(2026,10,21),new(2026,10,21),"İzin","Kısa") is BadRequestObjectResult,"Kısa izin gerekçesi sunucuda reddedilir");
 Check(ProgramLeaveRules.ValidateReason(new string('a',501))!=null,"Uzun izin gerekçesi reddedilir");
 var balanceCases = new List<ProgramLeave> {

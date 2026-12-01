@@ -66,7 +66,7 @@ public sealed class ProgramDirectLeaveService(
         {
             ParticipationId = participationId, Start = start, End = end, Type = type,
             Reason = reason.Trim(), Days = requestedDays, State = "Onaylandı",
-            ReviewedBy = access.ActorId, ReviewedAt = clock.GetUtcNow().UtcDateTime,
+            ReviewedBy = null, ReviewedAt = clock.GetUtcNow().UtcDateTime,
             ReviewNote = "Plan gününden doğrudan alındı"
         };
         db.Leaves.Add(leave);
