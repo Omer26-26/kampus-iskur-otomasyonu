@@ -8,10 +8,12 @@ internal static class OneTimeProgramMigration
     internal const string MarkerFileName = "apply-program-migrations-20261117.once";
     internal const string NovemberReleaseMarkerFileName = "apply-program-migrations-20261123.once";
     internal const string TurkishSchemaMarkerFileName = "apply-program-migrations-20261130.once";
+    internal const string PlacementCohortMarkerFileName = "apply-program-migrations-20261201.once";
     private const string NovemberReleaseBaseline = "20261117182712_WeeklyClassSchedule";
     private const string TurkishSchemaBaseline = "20261123152133_ProgramPlanDraft";
     private const string TurkishSchemaMigration = "20261130164924_TurkishPhysicalDatabaseNames";
     private const string TurkishLegacySnapshotMigration = "20261130165102_TurkishLegacySnapshot";
+    private const string PlacementCohortMigration = "20261201161239_PlacementCohortStaging";
 
     private static readonly HashSet<string> AllowedMigrations =
     [
@@ -34,6 +36,10 @@ internal static class OneTimeProgramMigration
     [
         TurkishSchemaMigration
     ];
+    private static readonly HashSet<string> PlacementCohortMigrations =
+    [
+        PlacementCohortMigration
+    ];
 
     internal static async Task ApplyIfRequestedAsync(WebApplication app)
     {
@@ -41,10 +47,12 @@ internal static class OneTimeProgramMigration
         var legacyMarker = Path.Combine(markerDirectory, MarkerFileName);
         var releaseMarker = Path.Combine(markerDirectory, NovemberReleaseMarkerFileName);
         var turkishSchemaMarker = Path.Combine(markerDirectory, TurkishSchemaMarkerFileName);
+        var placementCohortMarker = Path.Combine(markerDirectory, PlacementCohortMarkerFileName);
         var legacyRequested = File.Exists(legacyMarker);
         var releaseRequested = File.Exists(releaseMarker);
         var turkishSchemaRequested = File.Exists(turkishSchemaMarker);
-        if (!legacyRequested && !releaseRequested && !turkishSchemaRequested)
+        var placementCohortRequested = File.Exists(placementCohortMarker);
+        if (!legacyRequested && !releaseRequested && !turkishSchemaRequested && !placementCohortRequested)
         {
             // The current models require the renamed physical schema. Do not serve
             // requests against the previous schema when an operator forgot the marker.
@@ -67,18 +75,22 @@ internal static class OneTimeProgramMigration
             }
             return;
         }
-        if ((legacyRequested ? 1 : 0) + (releaseRequested ? 1 : 0) + (turkishSchemaRequested ? 1 : 0) > 1)
+        if ((legacyRequested ? 1 : 0) + (releaseRequested ? 1 : 0) +
+            (turkishSchemaRequested ? 1 : 0) + (placementCohortRequested ? 1 : 0) > 1)
             throw new InvalidOperationException("One-time migration stopped: multiple migration markers are present.");
 
-        var marker = turkishSchemaRequested ? turkishSchemaMarker : releaseRequested ? releaseMarker : legacyMarker;
-        var allowedMigrations = turkishSchemaRequested ? TurkishSchemaMigrations : releaseRequested ? NovemberReleaseMigrations : AllowedMigrations;
+        var marker = placementCohortRequested ? placementCohortMarker :
+            turkishSchemaRequested ? turkishSchemaMarker : releaseRequested ? releaseMarker : legacyMarker;
+        var allowedMigrations = placementCohortRequested ? PlacementCohortMigrations :
+            turkishSchemaRequested ? TurkishSchemaMigrations : releaseRequested ? NovemberReleaseMigrations : AllowedMigrations;
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProgramDbContext>();
-        if (releaseRequested || turkishSchemaRequested)
+        if (releaseRequested || turkishSchemaRequested || placementCohortRequested)
         {
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToHashSet(StringComparer.Ordinal);
-            var baseline = turkishSchemaRequested ? TurkishSchemaBaseline : NovemberReleaseBaseline;
+            var baseline = placementCohortRequested ? TurkishSchemaMigration :
+                turkishSchemaRequested ? TurkishSchemaBaseline : NovemberReleaseBaseline;
             if (!applied.Contains(baseline))
                 throw new InvalidOperationException(
                     $"One-time migration stopped: required baseline {baseline} is not applied.");

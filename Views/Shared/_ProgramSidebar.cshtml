@@ -1,5 +1,7 @@
 @using IskurOtomasyonu.Controllers
 @using IskurOtomasyonu.Models
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration AppConfiguration
 @{
     var student=IskurController.IsStudentLoggedIn(Context.Session);
     var role=student ? "STUDENT" : LoginController.GetAdminRole(Context.Session);
@@ -9,6 +11,10 @@
     var current=Context.Request.Query["view"].ToString();
     current=action=="Report"?"reports":ProgramWorkspace.Normalize(current);
     var routes=dashboard?Context.Request.Query.Where(q=>q.Key is not ("view" or "calendarMode" or "day" or "token")).ToDictionary(q=>q.Key,q=>(string?)q.Value.ToString()):new Dictionary<string,string?>();
+    var placementVisible = (AppConfiguration.GetValue<bool>("PilotEnvironment:Enabled") ||
+        AppConfiguration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled")) &&
+        (role == "SUPER" || role == "SECRETARY" &&
+            Context.Session.GetString(LoginController.AdminFacultyKey) == ProgramRoles.ProgramFaculty);
 }
 <button class="program-mobile-backdrop" type="button" data-mobile-menu-close aria-label="Menüyü kapat" hidden></button>
 @if(student){<button class="program-mobile-menu-trigger" type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false" aria-label="Tüm menüyü aç"><i class="bi bi-list" aria-hidden="true"></i></button>}
@@ -56,6 +62,9 @@
         <a asp-controller="Admin" asp-action="Index" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> @(ViewBag.ManualRegistration == true ? "Belge arşivi" : "Başvurular")</a>
         <a asp-controller="Admin" asp-action="Units" class="@(controller=="Admin"&&action=="Units"?"active":null)"><i class="bi bi-building" aria-hidden="true"></i> Çalışma birimleri</a>
         <a asp-controller="Program" asp-action="Index" asp-route-view="management" data-workspace-view="management" class="@(dashboard&&current=="management"?"active":null)"><i class="bi bi-sliders" aria-hidden="true"></i> Program yönetimi</a>
+    }
+    @if(placementVisible){
+        <a asp-controller="PlacementCohort" asp-action="Index" class="@(controller=="PlacementCohort"?"active":null)"><i class="bi bi-list-check" aria-hidden="true"></i> Yerleştirme hazırlığı <span class="badge text-bg-warning">TEST</span></a>
     }
     @if(student||role=="SUPER"){<a asp-controller="Yoklama" asp-action="Index" class="@(controller=="Yoklama"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Puantaj arşivi</a>}
     @if(role=="SUPER"){<a asp-controller="Ayarlar" asp-action="Index" class="@(controller=="Ayarlar"?"active":null)"><i class="bi bi-gear" aria-hidden="true"></i> Ayarlar</a>}

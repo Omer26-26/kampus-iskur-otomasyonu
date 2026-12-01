@@ -34,7 +34,7 @@ public sealed class PlacementCohortRow
     public DateTime? PilotFacultyConfirmedAt { get; set; }
     public Guid? PilotFacultyConfirmedBy { get; set; }
     [MaxLength(500)] public string PilotFacultyEvidence { get; set; } = "";
-    // Credentials are added only after explicit selection in the isolated pilot DB.
+    // A manifest prepares hashed credentials on staging rows; no login account is created.
     [MaxLength(9)] public string? PilotLoginId { get; set; }
     [MaxLength(255)] public string? PilotPasswordHash { get; set; }
     public bool PilotActive { get; set; }

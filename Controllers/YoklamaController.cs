@@ -23,7 +23,8 @@ public class YoklamaController(MemberService members, AttendanceService attendan
     {
         var approved = (await applications.GetAllApplicationsAsync()).Where(a => a.Status == "ONAYLANDI").Select(a => a.TcNo).ToHashSet();
         var data = await attendance.ReadAsync(); var historyIds = data.Entries.Select(e => e.MemberId).Concat(data.Months.SelectMany(m => m.Rows.Select(r => r.Member.Id))).ToHashSet();
-        return (await members.GetAllAsync()).Where(m => (approved.Contains(m.TcNo) || historyIds.Contains(m.Id)) && (Admin ? Scope == null || m.Faculty == Scope :
+        return (await members.GetAllAsync()).Where(m => !SyntheticAccountCatalog.IsSyntheticStudentNo(m.StudentNo) &&
+            (approved.Contains(m.TcNo) || historyIds.Contains(m.Id)) && (Admin ? Scope == null || m.Faculty == Scope :
             m.StudentNo == HttpContext.Session.GetString(IskurController.StudentNoKey) && m.TcNo == HttpContext.Session.GetString(IskurController.StudentTcNoKey))).OrderBy(m => m.FirstName).ThenBy(m => m.LastName).ToList();
     }
     private async Task<AttendancePage> Page(DateOnly date)
@@ -34,7 +35,8 @@ public class YoklamaController(MemberService members, AttendanceService attendan
             (AttendanceService.Profile(data, m.Id) is { StartDate: not null, EndDate: not null } p && p.StartDate <= last && p.EndDate >= month)).ToList();
         var units = list.ToDictionary(m => m.Id, m => apps.FirstOrDefault(a => a.TcNo == m.TcNo && a.Status == "ONAYLANDI")?.AssignedUnitName ?? "Atanmadı");
         foreach (var record in data.Months.Where(r => r.Locked && r.Month == month.ToString("yyyy-MM") && (Admin ? Scope == null || r.Faculty == Scope : true))) {
-            foreach (var row in record.Rows.Where(r => Admin || r.Member.StudentNo == HttpContext.Session.GetString(IskurController.StudentNoKey) && r.Member.TcNo == HttpContext.Session.GetString(IskurController.StudentTcNoKey))) {
+            foreach (var row in record.Rows.Where(r => !SyntheticAccountCatalog.IsSyntheticStudentNo(r.Member.StudentNo) &&
+                (Admin || r.Member.StudentNo == HttpContext.Session.GetString(IskurController.StudentNoKey) && r.Member.TcNo == HttpContext.Session.GetString(IskurController.StudentTcNoKey)))) {
                 list.RemoveAll(m => m.Id == row.Member.Id); list.Add(row.Member); units[row.Member.Id] = row.Unit;
             }
         }

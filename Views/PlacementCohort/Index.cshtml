@@ -2,7 +2,7 @@
 @{ ViewData["Title"] = "Yerleştirme aktarımı"; }
 <div class="container py-4">
     <h1>Yerleştirme aktarımı</h1>
-    <p class="text-muted">Kaynak listedeki öğrenciler önce inceleme alanına alınır. Dosya yükleme hesap veya katılım açmaz.</p>
+    <p class="text-muted">Kaynak listedeki öğrenciler önce ayrı bir hazırlık tablosuna alınır. Bu ekrandaki kayıtlar resmî öğrenci listesinde, devamda veya muhasebede görünmez; dosya yükleme hesap veya katılım açmaz.</p>
     <form asp-action="Upload" method="post" enctype="multipart/form-data" class="card card-body mb-4">
         <h2 class="h5">Excel dosyası yükle</h2>
         <div class="row g-3">

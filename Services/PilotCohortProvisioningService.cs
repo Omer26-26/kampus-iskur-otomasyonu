@@ -41,7 +41,7 @@ public sealed class PilotCohortProvisioningService(
     public async Task<int> ProvisionSelectedAsync(Guid batchId, Guid actorId,
         CancellationToken cancellationToken = default)
     {
-        PilotEnvironmentGuard.EnsureAllowed(configuration, accounts);
+        PilotEnvironmentGuard.EnsureProvisioningAllowed(configuration, accounts);
         if (batchId == Guid.Empty || actorId == Guid.Empty)
             throw new InvalidDataException("Pilot parti ve işlem yapan yönetici belirtilmelidir.");
         if (!await accounts.Staff.AsNoTracking().AnyAsync(staff => staff.Id == actorId && staff.IsActive &&

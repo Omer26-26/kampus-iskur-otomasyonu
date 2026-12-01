@@ -7,6 +7,10 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+// Optional hosted cohort settings are kept outside wwwroot and do not contain SQL credentials.
+builder.Configuration.AddJsonFile(
+    Path.Combine(builder.Environment.ContentRootPath, "App_Data", "placement-cohort-settings.json"),
+    optional: true, reloadOnChange: false);
 // The local tunnel/reverse proxy terminates HTTPS. Trust only a loopback proxy's scheme header.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -91,13 +95,15 @@ builder.Services.AddScoped<HostedDemoAccountRetirementService>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();
-if (app.Configuration.GetValue<bool>("PilotEnvironment:Enabled"))
+if (app.Configuration.GetValue<bool>("PilotEnvironment:Enabled") ||
+    app.Configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled"))
 {
     using var pilotScope = app.Services.CreateScope();
     PilotEnvironmentGuard.EnsureAllowed(app.Configuration,
         pilotScope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
 }
 await OneTimeProgramMigration.ApplyIfRequestedAsync(app);
+await OneTimePlacementCohortImport.ApplyIfRequestedAsync(app);
 await OneTimeRealSuperBootstrap.ApplyIfRequestedAsync(app);
 await OneTimeSyntheticAccountsBootstrap.ApplyIfRequestedAsync(app);
 app.UseForwardedHeaders();

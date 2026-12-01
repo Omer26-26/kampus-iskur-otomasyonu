@@ -54,6 +54,8 @@ public sealed class PlacementCohortController(
         if (batch == null) return NotFound();
         batch.Rows = batch.Rows.OrderBy(r => r.SourceRow).ToList();
         ViewBag.PilotEnabled = PilotEnvironmentGuard.IsAllowed(configuration, accounts);
+        ViewBag.ProvisionEnabled = PilotEnvironmentGuard.IsProvisioningAllowed(configuration, accounts);
+        ViewBag.SharedDatabaseStaging = configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled");
         return View(batch);
     }
 
@@ -173,12 +175,12 @@ public sealed class PlacementCohortController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Provision(Guid id)
     {
-        if (!PilotEnvironmentGuard.IsAllowed(configuration, accounts)) return StatusCode(403);
+        if (!PilotEnvironmentGuard.IsProvisioningAllowed(configuration, accounts)) return StatusCode(403);
         try
         {
             var count = await provisioning.ProvisionSelectedAsync(id, access.ActorId,
                 HttpContext.RequestAborted);
-            TempData["SuccessMessage"] = $"Ayrı pilot test veritabanında {count} seçili hesap açıldı.";
+            TempData["SuccessMessage"] = $"Pilot ortamında {count} seçili hesap açıldı.";
             return RedirectToAction(nameof(Detail), new { id });
         }
         catch (InvalidDataException ex) { return Conflict(ex.Message); }

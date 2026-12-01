@@ -47,26 +47,43 @@ static class PlacementCohortCli
             throw new ArgumentException("--expect-server gereklidir.");
         var expectedDatabase = Option(args, "--expect-database") ??
             throw new ArgumentException("--expect-database gereklidir.");
+        var sharedStaging = args.Contains("--shared-staging", StringComparer.Ordinal);
         var connection = (await File.ReadAllTextAsync(connectionFile)).Trim();
         var target = new SqlConnectionStringBuilder(connection);
-        if (!PilotEnvironmentGuard.IsPilotDatabaseName(expectedDatabase) ||
+        if (!(sharedStaging
+                ? string.Equals(expectedDatabase, "softetro_iskur", StringComparison.OrdinalIgnoreCase)
+                : PilotEnvironmentGuard.IsPilotDatabaseName(expectedDatabase)) ||
             !string.Equals(target.InitialCatalog, expectedDatabase, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(target.DataSource, expectedServer, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Hedef yalnız açıkça doğrulanan ayrı pilot test veritabanı olabilir.");
+            throw new InvalidOperationException("SQL hedefi istenen aktarım moduyla eşleşmiyor.");
 
         await using var db = new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>()
             .UseSqlServer(connection, sql => sql.MigrationsHistoryTable("ProgramMigrationHistory")).Options);
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(connection).Options);
         if (!await db.Database.CanConnectAsync())
-            throw new InvalidOperationException("Pilot SQL test veritabanına erişilemiyor.");
+            throw new InvalidOperationException("SQL veritabanına erişilemiyor.");
         if ((await db.Database.GetPendingMigrationsAsync()).Any())
-            throw new InvalidOperationException("Pilot SQL şeması güncel değil; migration ayrı uygulanmalıdır.");
+            throw new InvalidOperationException("SQL şeması güncel değil; migration ayrı uygulanmalıdır.");
+
+        var stagingConfiguration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["PilotEnvironment:Enabled"] = (!sharedStaging).ToString(),
+                ["PilotEnvironment:ExpectedServer"] = sharedStaging ? null : expectedServer,
+                ["PilotEnvironment:ExpectedDatabase"] = sharedStaging ? null : expectedDatabase,
+                ["PlacementCohort:SharedDatabaseStagingEnabled"] = sharedStaging.ToString(),
+                ["PlacementCohort:ExpectedServer"] = sharedStaging ? expectedServer : null,
+                ["PlacementCohort:ExpectedDatabase"] = sharedStaging ? expectedDatabase : null
+            }).Build();
+        PilotEnvironmentGuard.EnsureAllowed(stagingConfiguration, accounts);
 
         var actorText = Option(args, "--actor-id");
         var actorId = Guid.Empty;
         if (actorText != null && !Guid.TryParse(actorText, out actorId))
             throw new InvalidDataException("--actor-id GUID olmalıdır.");
+        if (sharedStaging && actorId == Guid.Empty)
+            throw new InvalidDataException("Canlı veritabanında aktarım için yetkili --actor-id zorunludur.");
         if (actorId != Guid.Empty)
         {
             if (!await accounts.Staff.AsNoTracking().AnyAsync(staff => staff.Id == actorId && staff.IsActive &&
@@ -79,14 +96,7 @@ static class PlacementCohortCli
         if (manifestPath != null)
         {
             var manifest = PlacementPilotManifestService.Parse(await File.ReadAllBytesAsync(manifestPath));
-            var pilotConfiguration = new ConfigurationBuilder().AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["PilotEnvironment:Enabled"] = "true",
-                    ["PilotEnvironment:ExpectedServer"] = expectedServer,
-                    ["PilotEnvironment:ExpectedDatabase"] = expectedDatabase
-                }).Build();
-            await PlacementPilotManifestService.PrepareAsync(db, accounts, pilotConfiguration,
+            await PlacementPilotManifestService.PrepareAsync(db, accounts, stagingConfiguration,
                 batch.Id, manifest, actorId, "pilot-stage-cli", DateTime.UtcNow);
         }
         var rows = await db.PlacementCohortRows.AsNoTracking().Where(row => row.BatchId == batch.Id)

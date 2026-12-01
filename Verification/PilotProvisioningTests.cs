@@ -27,18 +27,31 @@ static class PilotProvisioningTests
             new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer($"Server=.\\SQLEXPRESS;Database={database};Trusted_Connection=True;TrustServerCertificate=True")
                 .Options);
-        static IConfiguration Settings(bool enabled, string database, string server = @".\SQLEXPRESS") =>
+        static IConfiguration Settings(bool enabled, string database, string server = @".\SQLEXPRESS",
+            bool sharedStaging = false) =>
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["PilotEnvironment:Enabled"] = enabled.ToString(),
                 ["PilotEnvironment:ExpectedDatabase"] = database,
-                ["PilotEnvironment:ExpectedServer"] = server
+                ["PilotEnvironment:ExpectedServer"] = server,
+                ["PlacementCohort:SharedDatabaseStagingEnabled"] = sharedStaging.ToString(),
+                ["PlacementCohort:ExpectedDatabase"] = database,
+                ["PlacementCohort:ExpectedServer"] = server
             }).Build();
 
         using (var production = Accounts("softetro_iskur"))
         {
             Check(!PilotEnvironmentGuard.IsAllowed(Settings(true, "softetro_iskur"), production),
-                "Canlı veritabanı adı pilot hesabı açamaz");
+                "Canlı veritabanı pilot moduna alınamaz");
+            var shared = Settings(false, "softetro_iskur", sharedStaging: true);
+            Check(PilotEnvironmentGuard.IsAllowed(shared, production),
+                "Canlı veritabanında açıkça etkinleştirilmiş hazırlık izni vardır");
+            Check(!PilotEnvironmentGuard.IsProvisioningAllowed(shared, production),
+                "Canlı hazırlık modunda pilot hesabı açılamaz");
+            Check(!PilotEnvironmentGuard.IsAllowed(Settings(true, "softetro_iskur", sharedStaging: true), production),
+                "İki hedef modu birlikte açılamaz");
+            Check(!PilotEnvironmentGuard.IsAllowed(Settings(false, "softetro_iskur", "other-server", true), production),
+                "Canlı hazırlıkta yanlış SQL sunucusu reddedilir");
         }
         Check(!PilotEnvironmentGuard.IsPilotDatabaseName("softetro_iskur") &&
               !PilotEnvironmentGuard.IsPilotDatabaseName("softetro_iskur_IskurPilot_20261201") &&
@@ -128,6 +141,14 @@ static class PilotProvisioningTests
             Check(!reachedAction && filterContext.Result is StatusCodeResult { StatusCode: 403 },
                 $"Canlı hedefte {action} pilot işlemi 403 ile engellenir");
         }
+        var sharedConfiguration = Settings(false, "softetro_iskur", sharedStaging: true);
+        var sharedController = new PlacementCohortController(programDb, productionAccounts, access,
+            TimeProvider.System, sharedConfiguration,
+            new PilotCohortProvisioningService(productionAccounts, sharedConfiguration, TimeProvider.System))
+        { ControllerContext = new ControllerContext { HttpContext = http } };
+        Check(sharedController.Provision(Guid.NewGuid()).GetAwaiter().GetResult() is
+            StatusCodeResult { StatusCode: 403 },
+            "Canlı hazırlık ekranı hesap açma isteğini reddeder");
         Console.WriteLine($"Pilot provisioning: {checks} checks passed.");
     }
 }

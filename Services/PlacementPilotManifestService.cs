@@ -51,7 +51,11 @@ public static class PlacementPilotManifestService
         if (!string.Equals(programTarget.InitialCatalog, accountTarget.InitialCatalog, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(programTarget.DataSource, accountTarget.DataSource, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Pilot aktarım ve hesap veritabanları aynı hedef olmalıdır.");
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        // Startup import wraps the source rows and hash manifest in one transaction.
+        // Interactive preparation still owns its own serializable transaction.
+        await using var tx = db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
         var batch = await db.PlacementCohortBatches.Include(b => b.Rows)
             .SingleOrDefaultAsync(b => b.Id == batchId, cancellationToken)
             ?? throw new InvalidDataException("Yerleştirme paketi bulunamadı.");
@@ -83,15 +87,15 @@ public static class PlacementPilotManifestService
             row.IsPilot = true;
             row.PilotActive = false;
         }
-        db.Audits.Add(new ProgramAudit
+        if (newRows.Length > 0) db.Audits.Add(new ProgramAudit
         {
             At = now, Actor = actorId.ToString(), Faculty = ProgramRoles.ProgramFaculty,
             RequestId = requestId, Action = "Pilot bilgileri hazırlandı",
             Record = batchId.ToString(),
             Detail = $"Hazır inaktif satır={batch.RowCount}; SHA256={batch.FileSha256}"
         });
-        await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
+        if (newRows.Length > 0) await db.SaveChangesAsync(cancellationToken);
+        if (tx != null) await tx.CommitAsync(cancellationToken);
         return batch.RowCount;
     }
 

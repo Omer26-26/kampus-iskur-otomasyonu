@@ -6,7 +6,7 @@
     <p class="text-muted">@Model.SourceFileName · @Model.RowCount satır · @selectedCount seçili · @activeCount pilot hesabı açık</p>
     <p class="small">Dosya SHA-256: <code>@Model.FileSha256</code></p>
     @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success">@success</div> }
-    <div class="alert alert-info">Bu listede T.C. kimlik, resmî öğrenci numarası ve fakülte yoktur. Her seçili öğrenci için Teknoloji Fakültesi uygunluğu ayrıca gerekçeyle doğrulanmalıdır. Pilot verisi yalnız ayrı test veritabanında kullanılır.</div>
+    <div class="alert alert-info">Bu listede T.C. kimlik, resmî öğrenci numarası ve fakülte yoktur. Her seçili öğrenci için Teknoloji Fakültesi uygunluğu ayrıca gerekçeyle doğrulanmalıdır. Hazırlık satırları öğrenci hesabı veya katılım kaydı oluşturmaz.</div>
 
     <form asp-action="Select" method="post">
         <input type="hidden" name="id" value="@Model.Id" />
@@ -51,16 +51,23 @@
     {
         <div class="card card-body mt-4">
             <h2 class="h5">Pilot giriş bilgilerini hazırla</h2>
-            <p class="small text-muted">Yalnız ayrı pilot test veritabanında çalışır. Manifest tüm 150 satırın dosya özetini, Sıra değerini, 269901001–269901150 geçici giriş numarasını ve PBKDF2 parola özetini içerir. Bu adım girişleri inaktif tutar. Açık parolaları sunucuya yüklemeyiniz.</p>
+            <p class="small text-muted">Manifest tüm 150 satırın dosya özetini, Sıra değerini, 269901001–269901150 geçici giriş numarasını ve PBKDF2 parola özetini içerir. Bu adım girişleri inaktif tutar. Açık parolaları sunucuya yüklemeyiniz.</p>
             <form asp-action="Prepare" method="post" enctype="multipart/form-data" class="d-flex gap-2 align-items-end">
                 <input type="hidden" name="id" value="@Model.Id" />
                 <div><label for="manifest" class="form-label">Özet manifesti (.json)</label><input id="manifest" name="manifest" type="file" accept=".json" class="form-control" required /></div>
                 <button class="btn btn-outline-primary">Pilot bilgilerini hazırla</button>
             </form>
-            <form asp-action="Provision" method="post" class="mt-3">
-                <input type="hidden" name="id" value="@Model.Id" />
-                <button class="btn btn-warning">Seçili ve fakültesi doğrulanmış pilot hesaplarını aç</button>
-            </form>
+            @if (ViewBag.ProvisionEnabled == true)
+            {
+                <form asp-action="Provision" method="post" class="mt-3">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button class="btn btn-warning">Seçili ve fakültesi doğrulanmış pilot hesaplarını aç</button>
+                </form>
+            }
+            else if (ViewBag.SharedDatabaseStaging == true)
+            {
+                <p class="alert alert-warning mt-3 mb-0">Canlı veritabanında yalnız hazırlık yapılır. Pilot hesaplarını açma işlemi kapalıdır; seçilen kullanıcı sayısı netleşince resmî kayıtlarla ayrımı ayrıca tamamlanacaktır.</p>
+            }
         </div>
     }
 </div>

@@ -6,8 +6,9 @@ using System.Text.RegularExpressions;
 namespace IskurOtomasyonu.Services;
 
 /// <summary>
-/// Pilot identities contain fabricated institutional fields. They may only be
-/// provisioned into a separately named SQL Server database for test use.
+/// Pilot identities contain fabricated institutional fields. A shared live
+/// database may hold inactive staging rows, but account provisioning still
+/// requires an isolated pilot database.
 /// </summary>
 public static class PilotEnvironmentGuard
 {
@@ -32,20 +33,43 @@ public static class PilotEnvironmentGuard
 
     public static void EnsureAllowed(IConfiguration configuration, ApplicationDbContext accounts)
     {
-        if (!configuration.GetValue<bool>("PilotEnvironment:Enabled") || !accounts.Database.IsSqlServer())
-            throw new InvalidOperationException("Pilot hesapları yalnız açıkça etkinleştirilmiş ayrı SQL test veritabanında oluşturulabilir.");
+        if (!accounts.Database.IsSqlServer())
+            throw new InvalidOperationException("Yerleştirme aktarımı SQL Server gerektirir.");
 
-        var expectedDatabase = configuration["PilotEnvironment:ExpectedDatabase"];
-        var expectedServer = configuration["PilotEnvironment:ExpectedServer"];
+        var isolated = configuration.GetValue<bool>("PilotEnvironment:Enabled");
+        var sharedStaging = configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled");
+        if (isolated == sharedStaging)
+            throw new InvalidOperationException("Yerleştirme aktarımı için yalnız bir hedef modu açık olmalıdır.");
+
+        var expectedDatabase = configuration[isolated
+            ? "PilotEnvironment:ExpectedDatabase" : "PlacementCohort:ExpectedDatabase"];
+        var expectedServer = configuration[isolated
+            ? "PilotEnvironment:ExpectedServer" : "PlacementCohort:ExpectedServer"];
         var connectionString = accounts.Database.GetConnectionString();
-        if (!IsPilotDatabaseName(expectedDatabase) ||
+        if (!(isolated ? IsPilotDatabaseName(expectedDatabase) :
+                string.Equals(expectedDatabase, "softetro_iskur", StringComparison.OrdinalIgnoreCase)) ||
             string.IsNullOrWhiteSpace(expectedServer) ||
             string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("Pilot test ortamının SQL hedefi açıkça tanımlanmalıdır.");
+            throw new InvalidOperationException("Yerleştirme aktarımının SQL hedefi açıkça tanımlanmalıdır.");
 
         var target = new SqlConnectionStringBuilder(connectionString);
         if (!string.Equals(target.InitialCatalog, expectedDatabase, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(target.DataSource, expectedServer, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Pilot test veritabanı hedefi bağlantı dizesiyle eşleşmiyor.");
+            throw new InvalidOperationException("Yerleştirme aktarımının SQL hedefi bağlantı dizesiyle eşleşmiyor.");
+    }
+
+    public static bool IsProvisioningAllowed(IConfiguration configuration, ApplicationDbContext accounts)
+    {
+        try { EnsureProvisioningAllowed(configuration, accounts); return true; }
+        catch (InvalidOperationException) { return false; }
+        catch (ArgumentException) { return false; }
+    }
+
+    public static void EnsureProvisioningAllowed(IConfiguration configuration, ApplicationDbContext accounts)
+    {
+        if (!configuration.GetValue<bool>("PilotEnvironment:Enabled") ||
+            configuration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled"))
+            throw new InvalidOperationException("Canlı veritabanındaki hazırlık kayıtlarından pilot hesabı açılamaz.");
+        EnsureAllowed(configuration, accounts);
     }
 }
