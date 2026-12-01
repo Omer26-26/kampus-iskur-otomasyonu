@@ -52,6 +52,7 @@ if (!string.IsNullOrEmpty(connectionString))
 builder.Services.AddDbContextFactory<LegacyDbContext>(options=>options.UseSqlServer(connectionString,sql=>sql.MigrationsHistoryTable("LegacyMigrationHistory")));
 builder.Services.AddSingleton<RelationalAttendanceStore>();
 builder.Services.AddScoped<ProgramIdentityService>();
+builder.Services.AddScoped<PilotCohortProvisioningService>();
 builder.Services.AddScoped<ProgramLegacyBridge>();
 builder.Services.AddScoped<ProgramAccess>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -90,6 +91,12 @@ builder.Services.AddScoped<HostedDemoAccountRetirementService>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("PilotEnvironment:Enabled"))
+{
+    using var pilotScope = app.Services.CreateScope();
+    PilotEnvironmentGuard.EnsureAllowed(app.Configuration,
+        pilotScope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+}
 await OneTimeProgramMigration.ApplyIfRequestedAsync(app);
 await OneTimeRealSuperBootstrap.ApplyIfRequestedAsync(app);
 await OneTimeSyntheticAccountsBootstrap.ApplyIfRequestedAsync(app);

@@ -13,6 +13,7 @@ namespace IskurOtomasyonu.Controllers
         private readonly ISupabaseService _supabaseService;
         private readonly MemberService _members;
         private readonly AttendanceService _attendance;
+        private readonly IConfiguration _configuration;
 
         public const string StudentIdKey = "StudentId";
         public const string StudentEmailKey = "StudentEmail";
@@ -24,11 +25,13 @@ namespace IskurOtomasyonu.Controllers
         public const string StudentNoKey = "StudentNo";
         public const string StudentPhoneKey = "StudentPhone";
 
-        public IskurController(ISupabaseService supabaseService, MemberService members, AttendanceService attendance)
+        public IskurController(ISupabaseService supabaseService, MemberService members, AttendanceService attendance,
+            IConfiguration configuration)
         {
             _supabaseService = supabaseService;
             _members = members;
             _attendance = attendance;
+            _configuration = configuration;
         }
 
         // GET: /Iskur
@@ -87,6 +90,9 @@ namespace IskurOtomasyonu.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(IskurPageViewModel model, string? redirect = null)
         {
+            if (_configuration.GetValue<bool>("PilotEnvironment:Enabled"))
+                return StatusCode(StatusCodes.Status403Forbidden);
+
             ViewBag.Faculties = FacultyConstants.Faculties;
             ViewBag.Redirect = redirect;
 

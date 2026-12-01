@@ -1,0 +1,25 @@
+@model IReadOnlyList<IskurOtomasyonu.Models.PlacementCohortBatch>
+@{ ViewData["Title"] = "Yerleştirme aktarımı"; }
+<div class="container py-4">
+    <h1>Yerleştirme aktarımı</h1>
+    <p class="text-muted">Kaynak listedeki öğrenciler önce inceleme alanına alınır. Dosya yükleme hesap veya katılım açmaz.</p>
+    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="card card-body mb-4">
+        <h2 class="h5">Excel dosyası yükle</h2>
+        <div class="row g-3">
+            <div class="col-md-3"><label for="period" class="form-label">Dönem</label><input id="period" name="period" class="form-control" placeholder="2026-2027" pattern="[0-9]{4}-[0-9]{4}" required /></div>
+            <div class="col-md-7"><label for="file" class="form-label">Yerleştirme dosyası (.xlsx)</label><input id="file" name="file" type="file" accept=".xlsx" class="form-control" required /></div>
+            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Satırları aktar</button></div>
+        </div>
+        <p class="small text-muted mt-3 mb-0">Beklenen sütunlar: Sıra, ADI SOYADI, CİNSİYET, ÇALIŞACAĞI BİRİM, BÖLÜM. En fazla 500 satır ve 5 MB.</p>
+    </form>
+    <div class="card"><div class="table-responsive"><table class="table mb-0">
+        <thead><tr><th>Dönem</th><th>Dosya</th><th>Satır</th><th>Yükleme zamanı</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var batch in Model)
+        {
+            <tr><td>@batch.Period</td><td>@batch.SourceFileName</td><td>@batch.RowCount</td><td>@batch.UploadedAt.ToString("dd.MM.yyyy HH:mm") UTC</td><td><a asp-action="Detail" asp-route-id="@batch.Id">İncele</a></td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">Henüz aktarım yok.</td></tr> }
+        </tbody>
+    </table></div></div>
+</div>

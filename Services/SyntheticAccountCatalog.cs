@@ -57,7 +57,8 @@ public static class SyntheticAccountCatalog
     }
 
     public static bool IsSyntheticStudentNo(string? studentNo) =>
-        AllSyntheticStudentNumbers.Contains(studentNo);
+        AllSyntheticStudentNumbers.Contains(studentNo) ||
+        PilotCohortProvisioningService.IsPilotLogin(studentNo);
 
     public static bool IsSyntheticParticipation(Guid participationId) =>
         ParticipationIds.Contains(participationId);

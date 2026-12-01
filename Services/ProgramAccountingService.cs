@@ -26,6 +26,7 @@ public sealed class ProgramAccountingService(ProgramDbContext db, ApplicationDbC
         var people = await db.Participations.Include(p => p.Student).AsNoTracking()
             .Where(p => p.Student.Faculty == ProgramRoles.ProgramFaculty
                         && !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo)
+                        && !p.Student.StudentNo.StartsWith("269901")
                         && !SyntheticAccountCatalog.ProgramStudentIds.Contains(p.StudentId)
                         && !SyntheticAccountCatalog.ParticipationIds.Contains(p.Id)
                         && p.Start < next && (p.End == null || p.End >= first))
@@ -291,7 +292,8 @@ public sealed class ProgramAccountingService(ProgramDbContext db, ApplicationDbC
             "Ödemeye Esas Tutar", "Kontrol Durumu"
         };
         var lines = new List<string> { string.Join(';', headers.Select(ProgramRules.Csv)) };
-        foreach (var row in close.Rows.OrderBy(r => r.StudentNo))
+        foreach (var row in close.Rows.OrderBy(r => r.StudentNo)
+                     .Where(r => !SyntheticAccountCatalog.IsSyntheticStudentNo(r.StudentNo)))
         {
             var daily = string.Join(' ', row.Days.Where(d => d.WorkCode != "")
                 .OrderBy(d => d.Date).Select(d => $"{d.Date:yyyy-MM-dd}:{d.WorkCode}"));

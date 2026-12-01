@@ -1,0 +1,66 @@
+@model IskurOtomasyonu.Models.PlacementCohortBatch
+@{ ViewData["Title"] = "Yerleştirme partisi"; var selectedCount = Model.Rows.Count(r => r.Selected); var activeCount = Model.Rows.Count(r => r.PilotActive); }
+<div class="container py-4">
+    <a asp-action="Index">← Yerleştirme paketleri</a>
+    <h1 class="mt-3">@Model.Period yerleştirme listesi</h1>
+    <p class="text-muted">@Model.SourceFileName · @Model.RowCount satır · @selectedCount seçili · @activeCount pilot hesabı açık</p>
+    <p class="small">Dosya SHA-256: <code>@Model.FileSha256</code></p>
+    @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success">@success</div> }
+    <div class="alert alert-info">Bu listede T.C. kimlik, resmî öğrenci numarası ve fakülte yoktur. Her seçili öğrenci için Teknoloji Fakültesi uygunluğu ayrıca gerekçeyle doğrulanmalıdır. Pilot verisi yalnız ayrı test veritabanında kullanılır.</div>
+
+    <form asp-action="Select" method="post">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div class="table-responsive"><table class="table table-sm table-striped align-middle">
+            <thead><tr><th>Seç</th><th>Excel satırı</th><th>Sıra</th><th>Adı soyadı</th><th>Cinsiyet</th><th>Çalışacağı birim (ham)</th><th>Bölüm (ham)</th><th>İnceleme</th><th>Fakülte</th><th>Pilot giriş</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                var locked = row.PilotActive;
+                <tr>
+                    <td>
+                        @if (locked && row.Selected) { <input type="hidden" name="rowIds" value="@row.Id" /> }
+                        <input type="checkbox" name="rowIds" value="@row.Id" checked="@row.Selected" disabled="@(locked || row.ReviewNote.Length > 0 || !row.PilotFacultyConfirmed)" aria-label="@row.SourceNumber numaralı satırı seç" />
+                    </td>
+                    <td>@row.SourceRow</td><td>@row.SourceNumber</td><td>@row.FullName</td><td>@row.Gender</td><td>@row.SourcePlace</td>
+                    <td>@row.Department @if (IskurOtomasyonu.Services.PlacementCohortImportService.PossibleOutsideFaculty(row.Department)) { <span class="badge bg-warning text-dark">Bölümü ayrıca incele</span> }</td>
+                    <td>@(row.ReviewNote.Length == 0 ? "—" : row.ReviewNote)</td>
+                    <td>@(row.PilotFacultyConfirmed ? "Doğrulandı" : "Bekliyor")</td>
+                    <td>@(row.PilotActive ? "Pilot aktif" : row.PilotLoginId != null ? "Giriş hazır; inaktif" : "—")</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <button class="btn btn-primary">Seçimi kaydet</button>
+    </form>
+
+    <div class="card card-body mt-4">
+        <h2 class="h5">Fakülte uygunluğunu doğrula</h2>
+        <p class="small text-muted">Kaynak dosyada fakülte alanı yoktur. Her seçili satır için kurum kaydı veya yetkili kararının dayanağını ayrı kaydediniz. Bölüm etiketi tek başına kanıt değildir.</p>
+        @foreach (var row in Model.Rows.Where(r => !r.PilotFacultyConfirmed && r.ReviewNote.Length == 0 && !r.PilotActive))
+        {
+            <form asp-action="ConfirmFaculty" method="post" class="row g-2 align-items-end border-top py-2">
+                <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="rowId" value="@row.Id" />
+                <div class="col-md-4"><strong>@row.SourceNumber · @row.FullName</strong><br /><span class="small text-muted">@row.Department</span></div>
+                <div class="col-md-6"><label class="form-label small" for="evidence-@row.Id">Doğrulama dayanağı</label><input id="evidence-@row.Id" name="evidence" class="form-control form-control-sm" minlength="10" maxlength="500" required /></div>
+                <div class="col-md-2"><button class="btn btn-outline-primary btn-sm">Doğrula</button></div>
+            </form>
+        }
+    </div>
+
+    @if (ViewBag.PilotEnabled == true)
+    {
+        <div class="card card-body mt-4">
+            <h2 class="h5">Pilot giriş bilgilerini hazırla</h2>
+            <p class="small text-muted">Yalnız ayrı pilot test veritabanında çalışır. Manifest tüm 150 satırın dosya özetini, Sıra değerini, 269901001–269901150 geçici giriş numarasını ve PBKDF2 parola özetini içerir. Bu adım girişleri inaktif tutar. Açık parolaları sunucuya yüklemeyiniz.</p>
+            <form asp-action="Prepare" method="post" enctype="multipart/form-data" class="d-flex gap-2 align-items-end">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div><label for="manifest" class="form-label">Özet manifesti (.json)</label><input id="manifest" name="manifest" type="file" accept=".json" class="form-control" required /></div>
+                <button class="btn btn-outline-primary">Pilot bilgilerini hazırla</button>
+            </form>
+            <form asp-action="Provision" method="post" class="mt-3">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button class="btn btn-warning">Seçili ve fakültesi doğrulanmış pilot hesaplarını aç</button>
+            </form>
+        </div>
+    }
+</div>

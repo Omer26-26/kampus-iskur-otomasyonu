@@ -13,6 +13,10 @@ if(args.Contains("--generate-real-super-marker")){await RealSuperMarkerGenerator
 if(args.Contains("--generate-synthetic-accounts-marker")){await SyntheticAccountsMarkerGenerator.Run(args);return;}
 if(args.Contains("--synthetic-accounts-marker-tests")){SyntheticAccountsMarkerTests.Run();return;}
 if(args.Contains("--synthetic-quick-login-tests")){await SyntheticQuickLoginTests.Run();return;}
+if(args.Contains("--placement-parse")){await PlacementCohortCli.Run(args, import:false);return;}
+if(args.Contains("--placement-import")){await PlacementCohortCli.Run(args, import:true);return;}
+if(args.Contains("--pilot-provisioning-tests")){PilotProvisioningTests.Run();return;}
+if(args.Contains("--pilot-provisioning-sql-tests")){await PilotProvisioningSqlTests.Run(args);return;}
 if(args.Contains("--real-super-marker-tests")){RealSuperMarkerTests.Run();return;}
 
 if(args.Contains("--vize-http-tests")){await VizeHttpTests.Run(Environment.GetEnvironmentVariable("ISKUR_TEST_SQL")??throw new Exception("Ayrı vize test SQL gerekli."),"http://localhost:5196");return;}

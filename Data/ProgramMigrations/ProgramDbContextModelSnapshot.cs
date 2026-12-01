@@ -992,6 +992,171 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.PlacementCohortBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("FileSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("DosyaSha256");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Donem");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("int")
+                        .HasColumnName("SatirSayisi");
+
+                    b.Property<string>("SourceFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("KaynakDosyaAd");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("YuklendiZaman");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("YuklendiYapan");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Period", "FileSha256")
+                        .IsUnique();
+
+                    b.ToTable("ProgramPilotAktarimPaketleri", (string)null);
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.PlacementCohortRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PaketId");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Bolum");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("AdSoyad");
+
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Cinsiyet");
+
+                    b.Property<bool>("IsPilot")
+                        .HasColumnType("bit")
+                        .HasColumnName("MiPilot");
+
+                    b.Property<DateTime?>("PilotActivatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PilotEtkinlestirildiZaman");
+
+                    b.Property<Guid?>("PilotActivatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PilotEtkinlestirildiYapan");
+
+                    b.Property<bool>("PilotActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("PilotAktif");
+
+                    b.Property<bool>("PilotFacultyConfirmed")
+                        .HasColumnType("bit")
+                        .HasColumnName("PilotFakulteDogrulandi");
+
+                    b.Property<DateTime?>("PilotFacultyConfirmedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PilotFakulteDogrulandiZaman");
+
+                    b.Property<Guid?>("PilotFacultyConfirmedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PilotFakulteDogrulandiYapan");
+
+                    b.Property<string>("PilotFacultyEvidence")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("PilotFakulteDayanak");
+
+                    b.Property<string>("PilotLoginId")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("PilotGirisId");
+
+                    b.Property<string>("PilotPasswordHash")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("PilotParolaOzet");
+
+                    b.Property<string>("ReviewNote")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("IncelemeNot");
+
+                    b.Property<bool>("Selected")
+                        .HasColumnType("bit")
+                        .HasColumnName("Secildi");
+
+                    b.Property<DateTime?>("SelectedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("SecildiZaman");
+
+                    b.Property<Guid?>("SelectedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SecildiYapan");
+
+                    b.Property<int>("SourceNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakNumara");
+
+                    b.Property<string>("SourcePlace")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("KaynakYer");
+
+                    b.Property<int>("SourceRow")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakSatir");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PilotLoginId")
+                        .IsUnique()
+                        .HasFilter("[PilotGirisId] IS NOT NULL");
+
+                    b.HasIndex("BatchId", "SourceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("BatchId", "SourceRow")
+                        .IsUnique();
+
+                    b.ToTable("ProgramPilotAktarimSatirlari", (string)null);
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.PlanExcludedDay", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3259,6 +3424,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.Navigation("WorkUnit");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.PlacementCohortRow", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.PlacementCohortBatch", "Batch")
+                        .WithMany("Rows")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.PlanExcludedDay", b =>
                 {
                     b.HasOne("IskurOtomasyonu.Models.MonthlyPlan", "Plan")
@@ -3692,6 +3868,11 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.Navigation("Days");
 
                     b.Navigation("Exclusions");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.PlacementCohortBatch", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramMonthlyClose", b =>

@@ -4,6 +4,8 @@ namespace IskurOtomasyonu.Data;
 public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbContext(options)
 {
     public DbSet<RegistrationPeriod> RegistrationPeriods => Set<RegistrationPeriod>();
+    public DbSet<PlacementCohortBatch> PlacementCohortBatches => Set<PlacementCohortBatch>();
+    public DbSet<PlacementCohortRow> PlacementCohortRows => Set<PlacementCohortRow>();
     public DbSet<ManualRegistrationReview> ManualRegistrationReviews => Set<ManualRegistrationReview>();
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<EnrollmentOverride> EnrollmentOverrides => Set<EnrollmentOverride>();
@@ -64,6 +66,14 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<ManualRegistrationReview>().HasKey(x => new { x.MemberId, x.Period });
         b.Entity<ManualRegistrationReview>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x => x.MemberId);
         b.Entity<RegistrationPeriod>().HasData(new RegistrationPeriod { Period = "2026-2027", Manual = true });
+        b.Entity<PlacementCohortBatch>().ToTable("ProgramPlacementCohortBatch");
+        b.Entity<PlacementCohortBatch>().HasIndex(x => new { x.Period, x.FileSha256 }).IsUnique();
+        b.Entity<PlacementCohortRow>().ToTable("ProgramPlacementCohortRow");
+        b.Entity<PlacementCohortRow>().HasOne(x => x.Batch).WithMany(x => x.Rows).HasForeignKey(x => x.BatchId);
+        b.Entity<PlacementCohortRow>().HasIndex(x => new { x.BatchId, x.SourceRow }).IsUnique();
+        b.Entity<PlacementCohortRow>().HasIndex(x => new { x.BatchId, x.SourceNumber }).IsUnique();
+        b.Entity<PlacementCohortRow>().HasIndex(x => x.PilotLoginId).IsUnique()
+            .HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[PilotLoginId] IS NOT NULL"));
         b.Entity<DocumentReview>().HasIndex(x=>x.ApplicationId);
         b.Entity<EnrollmentOverride>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x=>x.MemberId);
         b.Entity<EnrollmentOverride>().HasOne<Participation>().WithMany().HasForeignKey(x=>x.ParticipationId);

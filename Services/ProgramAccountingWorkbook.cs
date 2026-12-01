@@ -45,7 +45,8 @@ public static class ProgramAccountingWorkbook
             data.Append(Row(1, headers));
             var periodStart = close.Month >= 9 ? close.Year : close.Year - 1;
             var index = 2u;
-            foreach (var item in close.Rows.OrderBy(row => row.StudentNo))
+            foreach (var item in close.Rows.OrderBy(row => row.StudentNo)
+                         .Where(row => !SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)))
             {
                 data.Append(Row(index++, new[]
                 {
