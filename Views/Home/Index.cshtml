@@ -32,7 +32,7 @@
 <meta name="Copyright" content="T&#xFC;m Haklar&#x131; Sakl&#x131;d&#x131;r." />
 <meta name="Author" content="Bilgi &#x130;&#x15F;lem Daire Ba&#x15F;kanl&#x131;&#x11F;&#x131;" />
 <link rel="shortcut icon" href="https://selcuk.edu.tr/img/logo_tr.png" />
-<link rel="apple-touch-icon" href="https://selcuk.edu.tr/img/logo_tr.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="~/icons/apple-touch-icon.png" />
 <meta property="og:locale" content="tr_TR" />
     <meta property="og:locale:alternate" content="en_US" />
 <meta property="og:site_name" content="Sel&#xE7;uk &#xDC;niversitesi" />
@@ -52,23 +52,16 @@
 <script type="application/ld+json">{"@@context":"https://schema.org","@@graph":[{"@@type":"Organization","@@id":"https://selcuk.edu.tr/#organization","name":"Selçuk Üniversitesi","url":"https://selcuk.edu.tr/","logo":{"@@type":"ImageObject","url":"https://selcuk.edu.tr/img/logo_tr.png"}},{"@@type":"WebSite","@@id":"https://selcuk.edu.tr/#website","name":"Selçuk Üniversitesi","url":"https://selcuk.edu.tr/","publisher":{"@@id":"https://selcuk.edu.tr/#organization"}}]}</script>
 
 <!--begin::Theme-->
-<link rel="apple-touch-icon" sizes="57x57" href="https://selcuk.edu.tr/favicon/apple-icon-57x57.png">
-<link rel="apple-touch-icon" sizes="60x60" href="https://selcuk.edu.tr/favicon/apple-icon-60x60.png">
-<link rel="apple-touch-icon" sizes="72x72" href="https://selcuk.edu.tr/favicon/apple-icon-72x72.png">
-<link rel="apple-touch-icon" sizes="76x76" href="https://selcuk.edu.tr/favicon/apple-icon-76x76.png">
-<link rel="apple-touch-icon" sizes="114x114" href="https://selcuk.edu.tr/favicon/apple-icon-114x114.png">
-<link rel="apple-touch-icon" sizes="120x120" href="https://selcuk.edu.tr/favicon/apple-icon-120x120.png">
-<link rel="apple-touch-icon" sizes="144x144" href="https://selcuk.edu.tr/favicon/apple-icon-144x144.png">
-<link rel="apple-touch-icon" sizes="152x152" href="https://selcuk.edu.tr/favicon/apple-icon-152x152.png">
-<link rel="apple-touch-icon" sizes="180x180" href="https://selcuk.edu.tr/favicon/apple-icon-180x180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="https://selcuk.edu.tr/favicon/android-icon-192x192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="https://selcuk.edu.tr/favicon/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="96x96" href="https://selcuk.edu.tr/favicon/favicon-96x96.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://selcuk.edu.tr/favicon/favicon-16x16.png">
-<link rel="manifest" href="https://selcuk.edu.tr/favicon/manifest.json">
+<link rel="manifest" href="~/manifest.json">
 <meta name="msapplication-TileColor" content="#ffffff">
 <meta name="msapplication-TileImage" content="~/favicon/ms-icon-144x144.png">
-<meta name="theme-color" content="#1c458b">
+<meta name="theme-color" content="#0e1d3f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <!--end::Theme-->
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -516,12 +509,12 @@
         /* ==================================================== */
         /* İŞKUR HARİCİNDEKİ TÜM DÜĞMELERİ PASİF HALE GETİRME   */
         /* ==================================================== */
-        button:not(.su-navbar__iskur-brand-btn):not(#suLoginModal button),
+        button:not(.su-navbar__iskur-brand-btn):not(#suLoginModal button):not(#appInstall button),
         input[type="button"]:not(#suLoginModal input),
         input[type="submit"]:not(#suLoginModal input),
-        .btn:not(.su-navbar__iskur-brand-btn):not(#suLoginModal .btn),
-        [class*="-btn"]:not(.su-navbar__iskur-brand-btn):not(#suLoginModal *),
-        [role="button"]:not(.su-navbar__iskur-brand-btn):not(#suLoginModal *),
+        .btn:not(.su-navbar__iskur-brand-btn):not(#suLoginModal .btn):not(#appInstall .btn),
+        [class*="-btn"]:not(.su-navbar__iskur-brand-btn):not(#suLoginModal *):not(#appInstall *),
+        [role="button"]:not(.su-navbar__iskur-brand-btn):not(#suLoginModal *):not(#appInstall *),
         .su-navbar__menu-link {
             cursor: not-allowed !important;
             opacity: 0.65 !important;
@@ -533,7 +526,8 @@
         .su-navbar__iskur-brand-btn *,
         #suLoginModal button,
         #suLoginModal .btn,
-        #suLoginModal a {
+        #suLoginModal a,
+        #appInstall button {
             cursor: pointer !important;
             pointer-events: auto !important;
             opacity: 1 !important;
@@ -541,6 +535,7 @@
     </style>
 <link rel="stylesheet" href="~/css/home-portal.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/login-modal.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/app-install.css" asp-append-version="true" />
 </head>
 <body>
         <a b-ffmzqm58ej class="su-a11y-skip-link" href="#main-content">İçeriğe atla</a>
@@ -3228,7 +3223,9 @@
 
 
 <partial name="_LoginModal" />
+<partial name="_AppInstall" />
 <script src="~/js/login-modal.js" asp-append-version="true"></script>
+<script src="~/js/app-install.js" asp-append-version="true"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
         // İŞKUR dışındaki tüm düğmeleri pasif hale getir
@@ -3236,6 +3233,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!btn.classList.contains('su-navbar__iskur-btn') &&
                 !btn.closest('#su-web-options-wrap') &&
                 !btn.closest('#suLoginModal') &&
+                !btn.closest('#appInstall') &&
                 !btn.closest('.su-navbar__iskur-wrap')) {
                 btn.disabled = true;
                 btn.setAttribute('disabled', 'disabled');
@@ -3250,6 +3248,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 !el.closest('#su-web-options-wrap') &&
                 !el.classList.contains('su-navbar__iskur-btn') &&
                 !el.closest('#suLoginModal') &&
+                !el.closest('#appInstall') &&
                 !el.closest('.su-navbar__iskur-wrap') &&
                 el.getAttribute('href') !== '/Iskur' &&
                 el.getAttribute('href') !== '/Basvuru' &&

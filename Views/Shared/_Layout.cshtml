@@ -19,6 +19,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - İŞKUR Gençlik Programı Başvuru Portalı</title>
+    <link rel="manifest" href="~/manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="~/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png" />
+    <meta name="theme-color" content="#0e1d3f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     
     <!-- Google Fonts: Montserrat (Selçuk Üniversitesi Kurumsal Yazı Tipi) & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,6 +37,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     
     <link rel="stylesheet" href="~/css/login-modal.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app-install.css" asp-append-version="true" />
     <!-- Custom CSS -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @if (workspacePage) { <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" /> }
@@ -140,6 +147,7 @@
     </main>
 
     <partial name="_LoginModal" />
+    <partial name="_AppInstall" />
 
     <!-- Selçuk Üniversitesi Resmi Kurumsal Footer -->
     <footer class="su-official-footer mt-auto text-white">
@@ -200,6 +208,7 @@
     <script src="@Url.Content("~/lib/bootstrap/dist/js/bootstrap.bundle.min.js")"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/login-modal.js" asp-append-version="true"></script>
+    <script src="~/js/app-install.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
