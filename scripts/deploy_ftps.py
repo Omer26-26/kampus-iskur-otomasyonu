@@ -58,6 +58,26 @@ SCHEMA_PATHS = (
 )
 
 
+class PleskFTP_TLS(FTP_TLS):
+    """Handle IIS FTPS data-channel shutdown without losing its control reply."""
+
+    def storbinary(self, cmd, fp, blocksize=8192, callback=None, rest=None):
+        self.voidcmd("TYPE I")
+        with self.transfercmd(cmd, rest) as conn:
+            while block := fp.read(blocksize):
+                conn.sendall(block)
+                if callback:
+                    callback(block)
+            # IIS sends the FTP 226 reply but does not finish TLS close_notify.
+            # Send our close_notify, then bound the wait for its peer response.
+            conn.settimeout(0.2)
+            try:
+                conn.unwrap()
+            except TimeoutError:
+                pass
+        return self.voidresp()
+
+
 def protected_path(relative: str) -> bool:
     path = relative.replace("\\", "/").lstrip("/").lower()
     parts = path.split("/")
@@ -112,7 +132,7 @@ def connect(host: str, user: str, password: str, port: int) -> FTP_TLS:
     pinned_der = ssl.PEM_cert_to_DER_cert(CERT_PATH.read_text(encoding="ascii"))
     if hashlib.sha256(pinned_der).hexdigest() != CERT_SHA256:
         raise RuntimeError("FTPS trust anchor changed without a reviewed pin update")
-    ftp = FTP_TLS(context=ssl.create_default_context(cafile=str(CERT_PATH)), timeout=45)
+    ftp = PleskFTP_TLS(context=ssl.create_default_context(cafile=str(CERT_PATH)), timeout=45)
     ftp.connect(host, port)
     ftp.login(user, password)
     if hashlib.sha256(ftp.sock.getpeercert(binary_form=True)).hexdigest() != CERT_SHA256:
@@ -261,6 +281,8 @@ def verify_rename(ftp: FTP_TLS, nonce: str) -> None:
     try:
         print("Checking FTPS staging upload", flush=True)
         ftp.storbinary(f"STOR {source}", io.BytesIO(b"probe"))
+        if ftp.size(source) != len(b"probe"):
+            raise RuntimeError("FTPS staging probe size mismatch")
         print("Checking FTPS staging rename", flush=True)
         ftp.rename(source, target)
     finally:
