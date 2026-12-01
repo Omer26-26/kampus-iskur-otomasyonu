@@ -1,0 +1,76 @@
+name: Publish live site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      schema_already_applied:
+        description: "I applied and checked the database changes on the live SQL Server"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push waits for the current transfer. The deployment script compares
+# against the last successful live revision, including any skipped pushes.
+concurrency:
+  group: iskur-live-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      ISKUR_FTPS_HOST: ${{ vars.ISKUR_FTPS_HOST }}
+      ISKUR_FTPS_USER: ${{ vars.ISKUR_FTPS_USER }}
+      ISKUR_FTPS_PASSWORD: ${{ secrets.ISKUR_FTPS_PASSWORD }}
+      ISKUR_SCHEMA_ALREADY_APPLIED: ${{ inputs.schema_already_applied }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify application rules
+        run: dotnet run --project Verification/Verification.csproj --configuration Release
+
+      - name: Verify browser scripts
+        run: node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs
+
+      # The host has no shared .NET 9 runtime, so publish the Windows runtime
+      # with the application. The Plesk Git extension cannot build this source.
+      - name: Build self-contained Windows release
+        shell: pwsh
+        run: >-
+          dotnet publish IskurOtomasyonu.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --output "$env:RUNNER_TEMP\iskur-publish"
+
+      - name: Deploy over encrypted FTP
+        shell: pwsh
+        run: >-
+          python scripts/deploy_ftps.py
+          --source "$env:RUNNER_TEMP\iskur-publish"
+          --revision "$env:GITHUB_SHA"
+          --initial-live-revision 2f7a8035ce6d9e868ec78af249a7a9bf3f919782
+          --health-url https://iskur.omeratici.com/

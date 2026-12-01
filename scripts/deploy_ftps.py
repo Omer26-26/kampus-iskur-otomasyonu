@@ -1,0 +1,452 @@
+"""Publish a self-contained ASP.NET Core site to its Plesk document root.
+
+The FTP account must be scoped to the *existing* iskur.omeratici.com document
+root. The script never uploads local configuration or touches live App_Data,
+except for its own deployment state. Explicit TLS and certificate validation
+are required. No database migrations run here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import ssl
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from ftplib import FTP_TLS, error_perm
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+
+STATE_PATH = "App_Data/codex-deploy-state.json"
+OFFLINE_PATH = "app_offline.htm"
+CERT_PATH = Path(__file__).with_name("mt-victoria-ftps.pem")
+CERT_SHA256 = "c8d9c5951908ea498b43c1a298ad06d1666a8b5c923f9d589c517a6c22256126"
+SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+SCHEMA_PATHS = (
+    "data/legacymigrations/",
+    "data/programmigrations/",
+    "data/applicationdbcontext.cs",
+    "data/legacydbcontext.cs",
+    "data/programdbcontext.cs",
+    "services/onetimeprogrammigration.cs",
+    "services/onetimeplacementcohortimport.cs",
+    "services/onetimerealsuperbootstrap.cs",
+    "services/onetimesyntheticaccountsbootstrap.cs",
+    "mssql_schema.sql",
+    "staff_schema.sql",
+    "supabase_schema.sql",
+    "data/program-relational-integrity.sql",
+    "data/legacy-key-widths.sql",
+    "data/local-staff-schema.sql",
+    "data/local-application-schema.sql",
+    "data/preview-hourly-supplement.sql",
+    "data/preview-calendar-supplement.sql",
+    "data/supabase-security.sql",
+    "docs/program-migration.sql",
+    "docs/program-bootstrap.sql",
+    "docs/legacy-relational-migration.sql",
+)
+
+
+def protected_path(relative: str) -> bool:
+    path = relative.replace("\\", "/").lstrip("/").lower()
+    parts = path.split("/")
+    name = parts[-1]
+    return (
+        "app_data" in parts
+        or "uploads" in parts
+        or name == "web.config"
+        or name == OFFLINE_PATH
+        or (name.startswith("appsettings") and name.endswith(".json"))
+        or name.startswith(".env")
+        or name.endswith((".pfx", ".pem", ".key"))
+    )
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def source_files(source: Path) -> dict[str, tuple[Path, str]]:
+    required = (
+        "IskurOtomasyonu.exe",
+        "IskurOtomasyonu.dll",
+        "IskurOtomasyonu.deps.json",
+        "IskurOtomasyonu.runtimeconfig.json",
+    )
+    missing = [name for name in required if not (source / name).is_file()]
+    if missing:
+        raise RuntimeError(f"Incomplete self-contained publish: {', '.join(missing)}")
+    files: dict[str, tuple[Path, str]] = {}
+    for path in source.rglob("*"):
+        if path.is_symlink():
+            raise RuntimeError(f"Symlink in publish output: {path}")
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source).as_posix()
+        if protected_path(relative):
+            continue
+        files[relative] = (path, sha256(path))
+    return files
+
+
+def connect(host: str, user: str, password: str, port: int) -> FTP_TLS:
+    # The hosting provider's FTP endpoint currently uses a self-signed leaf
+    # certificate. Trust that exact public certificate, verify its fingerprint
+    # and hostname, and fail closed when the certificate rotates. Plesk HTTPS
+    # uses a different certificate and is not a trust anchor for this service.
+    pinned_der = ssl.PEM_cert_to_DER_cert(CERT_PATH.read_text(encoding="ascii"))
+    if hashlib.sha256(pinned_der).hexdigest() != CERT_SHA256:
+        raise RuntimeError("FTPS trust anchor changed without a reviewed pin update")
+    ftp = FTP_TLS(context=ssl.create_default_context(cafile=str(CERT_PATH)), timeout=45)
+    ftp.connect(host, port)
+    ftp.login(user, password)
+    if hashlib.sha256(ftp.sock.getpeercert(binary_form=True)).hexdigest() != CERT_SHA256:
+        raise RuntimeError("FTPS control certificate does not match its reviewed pin")
+    ftp.prot_p()
+    ftp.set_pasv(True)
+    return ftp
+
+
+def remote_names(ftp: FTP_TLS) -> set[str]:
+    return {item.replace("\\", "/").rstrip("/").split("/")[-1].lower()
+            for item in ftp.nlst()}
+
+
+def verify_document_root(ftp: FTP_TLS) -> None:
+    names = remote_names(ftp)
+    if "web.config" not in names or "iskurotomasyonu.exe" not in names:
+        raise RuntimeError("FTP home is not the existing application document root")
+    current = ftp.pwd()
+    try:
+        ftp.cwd("App_Data")
+    except error_perm as exc:
+        raise RuntimeError("App_Data is missing; refusing to deploy to this FTP root") from exc
+    finally:
+        ftp.cwd(current)
+
+
+def read_state(ftp: FTP_TLS) -> dict | None:
+    data = io.BytesIO()
+    try:
+        ftp.retrbinary(f"RETR {STATE_PATH}", data.write)
+    except error_perm as exc:
+        if str(exc).startswith("550"):
+            return None
+        raise
+    try:
+        state = json.loads(data.getvalue().decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Live deployment state is unreadable; check it before retrying") from exc
+    if not isinstance(state, dict) or not SHA_PATTERN.fullmatch(str(state.get("revision", ""))):
+        raise RuntimeError("Live deployment state has an invalid revision")
+    if not isinstance(state.get("files"), dict):
+        raise RuntimeError("Live deployment state has no file manifest")
+    return state
+
+
+def git_changes(base: str, revision: str) -> list[str]:
+    if not SHA_PATTERN.fullmatch(base) or not SHA_PATTERN.fullmatch(revision):
+        raise RuntimeError("Deployment revisions must be full Git commit hashes")
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", base, revision],
+        check=False, capture_output=True, text=True,
+    )
+    if ancestor.returncode:
+        raise RuntimeError("Live revision is not an ancestor of the requested commit")
+    result = subprocess.run(
+        ["git", "diff", "--name-only", "--diff-filter=ACDMRT", base, revision],
+        check=True, capture_output=True, text=True,
+    )
+    return result.stdout.splitlines()
+
+
+def ensure_schema_ready(paths: list[str], manually_applied: bool) -> None:
+    changed = [path for path in paths if path.lower().startswith(SCHEMA_PATHS)]
+    if changed and not manually_applied:
+        print("Database-related changes require manual live SQL review before publication:")
+        for path in changed:
+            print(f"  {path}")
+        raise RuntimeError(
+            "No files were deployed. Apply/check the SQL changes, then run this "
+            "workflow manually with schema_already_applied enabled."
+        )
+
+
+def ensure_directories(ftp: FTP_TLS, relative: str, made: set[str]) -> None:
+    parts = relative.split("/")[:-1]
+    for index in range(1, len(parts) + 1):
+        folder = "/".join(parts[:index])
+        if folder in made:
+            continue
+        try:
+            ftp.mkd(folder)
+        except error_perm as exc:
+            # Plesk returns 550 when an existing folder is created again.
+            try:
+                current = ftp.pwd()
+                ftp.cwd(folder)
+                ftp.cwd(current)
+            except error_perm:
+                raise RuntimeError(f"Cannot create deployment folder {folder}") from exc
+        made.add(folder)
+
+
+def remote_file_exists(ftp: FTP_TLS, relative: str) -> bool:
+    try:
+        return ftp.size(relative) is not None
+    except error_perm as exc:
+        if str(exc).startswith("550"):
+            return False
+        raise
+
+
+def remove_if_present(ftp: FTP_TLS, relative: str) -> None:
+    try:
+        ftp.delete(relative)
+    except error_perm as exc:
+        if not str(exc).startswith("550"):
+            raise
+
+
+def reconnect_if_needed(ftp: FTP_TLS, host: str, user: str, password: str, port: int) -> FTP_TLS:
+    try:
+        ftp.voidcmd("NOOP")
+        return ftp
+    except Exception:
+        ftp.close()
+        return connect(host, user, password, port)
+
+
+def write_offline(ftp: FTP_TLS) -> None:
+    content = (
+        b"<!doctype html><html lang='tr'><meta charset='utf-8'>"
+        b"<title>Bakim</title><body><h1>Sistem guncelleniyor</h1>"
+        b"<p>Lutfen biraz sonra yeniden deneyin.</p></body></html>"
+    )
+    ftp.storbinary(f"STOR {OFFLINE_PATH}", io.BytesIO(content))
+
+
+def rollback(ftp: FTP_TLS, swaps: list[dict[str, object]]) -> None:
+    for swap in reversed(swaps):
+        destination = str(swap["destination"])
+        backup = swap["backup"]
+        if backup and remote_file_exists(ftp, str(backup)):
+            remove_if_present(ftp, destination)
+            ftp.rename(str(backup), destination)
+        elif not backup:
+            remove_if_present(ftp, destination)
+
+
+def verify_rename(ftp: FTP_TLS, nonce: str) -> None:
+    source = f"App_Data/codex-ftp-probe-{nonce}.tmp"
+    target = f"App_Data/codex-ftp-probe-{nonce}.renamed"
+    try:
+        ftp.storbinary(f"STOR {source}", io.BytesIO(b"probe"))
+        ftp.rename(source, target)
+    finally:
+        remove_if_present(ftp, source)
+        remove_if_present(ftp, target)
+
+
+def write_state_atomically(
+    ftp: FTP_TLS, host: str, user: str, password: str, port: int,
+    data: bytes, nonce: str,
+) -> FTP_TLS:
+    staged = f"{STATE_PATH}.stage-{nonce}"
+    backup = f"{STATE_PATH}.backup-{nonce}"
+    try:
+        ftp.storbinary(f"STOR {staged}", io.BytesIO(data))
+        if ftp.size(staged) != len(data):
+            raise RuntimeError("Deployment state staging was incomplete")
+        if remote_file_exists(ftp, STATE_PATH):
+            ftp.rename(STATE_PATH, backup)
+        ftp.rename(staged, STATE_PATH)
+    except Exception:
+        ftp = reconnect_if_needed(ftp, host, user, password, port)
+        if not remote_file_exists(ftp, STATE_PATH) and remote_file_exists(ftp, backup):
+            ftp.rename(backup, STATE_PATH)
+        elif remote_file_exists(ftp, STATE_PATH):
+            remove_if_present(ftp, backup)
+        remove_if_present(ftp, staged)
+        raise
+    remove_if_present(ftp, backup)
+    return ftp
+
+
+def validate_health_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "iskur.omeratici.com":
+        raise RuntimeError("Health URL must be the live HTTPS site")
+
+
+def health_check(url: str) -> None:
+    validate_health_url(url)
+    last_error: Exception | None = None
+    for attempt in range(12):
+        try:
+            request = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "IskurDeploy/1.0"})
+            with urlopen(request, timeout=12) as response:
+                if response.status == 200:
+                    return
+                raise RuntimeError(f"HTTP {response.status}")
+        except (HTTPError, URLError, TimeoutError, RuntimeError) as exc:
+            last_error = exc
+            if attempt < 11:
+                time.sleep(5)
+    raise RuntimeError(f"Live health check failed after deploy: {last_error}")
+
+
+def deploy(args: argparse.Namespace) -> None:
+    validate_health_url(args.health_url)
+    host = os.environ.get("ISKUR_FTPS_HOST", "").strip()
+    user = os.environ.get("ISKUR_FTPS_USER", "").strip()
+    password = os.environ.get("ISKUR_FTPS_PASSWORD", "")
+    if not host or not user or not password:
+        raise RuntimeError("ISKUR_FTPS_HOST and USER variables and PASSWORD secret are required")
+    source = args.source.resolve()
+    if not source.is_dir():
+        raise RuntimeError(f"Publish folder does not exist: {source}")
+    files = source_files(source)
+    ftp = connect(host, user, password, args.port)
+    try:
+        verify_document_root(ftp)
+        ftp.voidcmd("TYPE I")
+        previous = read_state(ftp)
+        base = previous["revision"] if previous else args.initial_live_revision
+        if base == args.revision:
+            print("This commit is already deployed.")
+            return
+        changes = git_changes(base, args.revision)
+        ensure_schema_ready(
+            changes,
+            os.environ.get("ISKUR_SCHEMA_ALREADY_APPLIED", "").lower() in {"true", "1"},
+        )
+        prior_hashes = previous["files"] if previous else {}
+        changed_files = {
+            relative: file
+            for relative, file in files.items()
+            if prior_hashes.get(relative) != file[1]
+        }
+        print(f"Deploying {len(changed_files)} of {len(files)} publish files; live data is preserved.")
+        nonce = secrets.token_hex(8)
+        staged: list[str] = []
+        swaps: list[dict[str, object]] = []
+        offline_created = False
+        live_healthy = False
+        rollback_complete = False
+        try:
+            if changed_files:
+                if OFFLINE_PATH.lower() in remote_names(ftp):
+                    raise RuntimeError("The site is already in maintenance mode; nothing was changed")
+                verify_rename(ftp, nonce)
+                made: set[str] = set()
+                # Upload sidecars while the old application is still running.
+                for index, (relative, (local, _digest)) in enumerate(sorted(changed_files.items()), 1):
+                    ensure_directories(ftp, relative, made)
+                    sidecar = f"{relative}.codex-stage-{nonce}"
+                    staged.append(sidecar)
+                    with local.open("rb") as handle:
+                        ftp.storbinary(f"STOR {sidecar}", handle, blocksize=256 * 1024)
+                    if ftp.size(sidecar) != local.stat().st_size:
+                        raise RuntimeError(f"Staged file size mismatch: {relative}")
+                    if index % 50 == 0 or index == len(changed_files):
+                        print(f"Staged {index}/{len(changed_files)} files")
+                if OFFLINE_PATH.lower() in remote_names(ftp):
+                    raise RuntimeError("Maintenance mode appeared during staging; no live files changed")
+                offline_created = True
+                write_offline(ftp)
+                # Let ASP.NET Core Module stop the process before swapping DLLs.
+                time.sleep(5)
+                for relative in sorted(changed_files):
+                    backup = f"{relative}.codex-backup-{nonce}" if remote_file_exists(ftp, relative) else None
+                    swaps.append({"destination": relative, "backup": backup})
+                    if backup:
+                        ftp.rename(relative, backup)
+                    ftp.rename(f"{relative}.codex-stage-{nonce}", relative)
+                ftp.delete(OFFLINE_PATH)
+                offline_created = False
+            health_check(args.health_url)
+            live_healthy = True
+            ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+            state = {
+                "revision": args.revision,
+                "deployedAtUtc": datetime.now(timezone.utc).isoformat(),
+                "files": {relative: digest for relative, (_file, digest) in files.items()},
+            }
+            data = (json.dumps(state, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+            ftp = write_state_atomically(ftp, host, user, password, args.port, data, nonce)
+            print(f"Live site healthy; recorded revision {args.revision[:12]}.")
+        except Exception:
+            if not live_healthy and (offline_created or swaps):
+                try:
+                    ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+                    if OFFLINE_PATH.lower() not in remote_names(ftp):
+                        offline_created = True
+                        write_offline(ftp)
+                        time.sleep(5)
+                    rollback(ftp, swaps)
+                    remove_if_present(ftp, OFFLINE_PATH)
+                    offline_created = False
+                    rollback_complete = True
+                    print("Previous live files restored after deployment failure.", file=sys.stderr)
+                except Exception as recovery_error:
+                    print(
+                        "ROLLBACK FAILED: keep or restore app_offline.htm, then repair the site "
+                        f"in Plesk. Details: {recovery_error}",
+                        file=sys.stderr,
+                    )
+            raise
+        finally:
+            # After a failed rollback, keep both backup and stage files for
+            # recovery. Successful and cleanly rolled-back runs remove them.
+            if live_healthy or rollback_complete or not swaps:
+                try:
+                    ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+                    for sidecar in staged:
+                        remove_if_present(ftp, sidecar)
+                    if live_healthy:
+                        for swap in swaps:
+                            if swap["backup"]:
+                                remove_if_present(ftp, str(swap["backup"]))
+                except Exception as cleanup_error:
+                    print(f"Temporary FTP files need cleanup: {cleanup_error}", file=sys.stderr)
+    finally:
+        try:
+            ftp.quit()
+        except Exception:
+            ftp.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--initial-live-revision", required=True)
+    parser.add_argument("--health-url", required=True)
+    parser.add_argument("--port", type=int, default=21)
+    args = parser.parse_args()
+    try:
+        deploy(args)
+    except Exception as exc:
+        print(f"Deployment stopped: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
