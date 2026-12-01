@@ -133,7 +133,16 @@ def connect(host: str, user: str, password: str, port: int) -> FTP_TLS:
     if hashlib.sha256(pinned_der).hexdigest() != CERT_SHA256:
         raise RuntimeError("FTPS trust anchor changed without a reviewed pin update")
     ftp = PleskFTP_TLS(context=ssl.create_default_context(cafile=str(CERT_PATH)), timeout=45)
-    ftp.connect(host, port)
+    for attempt in range(3):
+        try:
+            ftp.connect(host, port)
+            break
+        except (TimeoutError, ConnectionError):
+            ftp.close()
+            if attempt == 2:
+                raise
+            print(f"FTPS TCP connection unavailable; retrying ({attempt + 1}/2).", flush=True)
+            time.sleep(5 * (attempt + 1))
     ftp.login(user, password)
     if hashlib.sha256(ftp.sock.getpeercert(binary_form=True)).hexdigest() != CERT_SHA256:
         raise RuntimeError("FTPS control certificate does not match its reviewed pin")
