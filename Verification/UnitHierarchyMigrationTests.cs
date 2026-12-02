@@ -109,14 +109,22 @@ internal static class UnitHierarchyMigrationTests
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER dbo.TR_TestAuditFailure");
         accounts.ChangeTracker.Clear();
         var created = Controller();
-        await created.CreateStaff("created_test@selcuk.edu.tr", "Created Test", ProgramRoles.ResponsibleStaff,
+        await created.CreateStaff("created_test", "Created Test", ProgramRoles.ResponsibleStaff,
             null, "2026-2027");
         Check(!created.TempData.ContainsKey("UnitError") &&
             await accounts.Staff.AsNoTracking().AnyAsync(s => s.Username == "created_test@selcuk.edu.tr") &&
             await db.Audits.AsNoTracking().AnyAsync(a => a.Action == "Personel oluşturuldu" &&
                 a.Detail.Contains("created_test@selcuk.edu.tr")),
             "Başarılı personel hesabı ve audit birlikte kaydedilir");
-        Console.WriteLine("RESULT: 8 SQL migration and transaction checks passed.");
+        Check(created.TempData["NewStaffQuickLoginUsername"]?.ToString() == "created_test@selcuk.edu.tr" &&
+            created.TempData["NewStaffQuickLoginLabel"]?.ToString() == "Created Test",
+            "Yeni hesap hızlı giriş listesine yalnız kullanıcı adı ve adla aktarılır");
+        var firstPassword = created.TempData["UnitCredential"]?.ToString()?.Split("İlk giriş parolası: ").Last();
+        Check(AccountConventions.ValidStaffPassword(firstPassword) &&
+            (await new StaffService(accounts, NullLogger<StaffService>.Instance)
+                .AuthenticateAsync("created_test", firstPassword))?.Username == "created_test@selcuk.edu.tr",
+            "Üretilen ilk parola ile kurumsal kısaltmadan giriş yapılır");
+        Console.WriteLine("RESULT: 10 SQL migration and transaction checks passed.");
     }
 
     private static void Check(bool condition, string name)

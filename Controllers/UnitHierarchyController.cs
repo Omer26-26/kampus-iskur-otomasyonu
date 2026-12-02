@@ -114,11 +114,16 @@ public sealed class UnitHierarchyController(
         var username = AccountConventions.NormalizeStaffUsername(email);
         fullName = fullName?.Trim() ?? "";
         personnelNumber = string.IsNullOrWhiteSpace(personnelNumber) ? null : personnelNumber.Trim();
-        if (username == null || fullName.Length is < 3 or > 200 || personnelNumber?.Length > 30)
-            return Error("Kurumsal e-posta, ad veya sicil numarası geçersiz.", period);
-        if (await accounts.Staff.AnyAsync(s => s.Username == username ||
-            (personnelNumber != null && s.PersonnelNumber == personnelNumber)))
-            return Error("Bu e-posta veya sicil numarası başka bir personelde kayıtlı.", period);
+        if (username == null)
+            return Error("Kurumsal kullanıcı adını veya @selcuk.edu.tr uzantılı e-posta adresini giriniz.", period);
+        if (fullName.Length is < 2 or > 200 || fullName.Any(char.IsControl))
+            return Error("Ad soyad 2–200 karakter olmalıdır.", period);
+        if (personnelNumber?.Length > 30)
+            return Error("Sicil numarası en fazla 30 karakter olabilir.", period);
+        if (await accounts.Staff.AnyAsync(s => s.Username == username))
+            return Error("Bu kurumsal hesap zaten kayıtlı.", period);
+        if (personnelNumber != null && await accounts.Staff.AnyAsync(s => s.PersonnelNumber == personnelNumber))
+            return Error("Bu sicil numarası başka bir personelde kayıtlı.", period);
         var password = role == ProgramRoles.TechnicalAdmin
             ? AccountConventions.NewTechnicalAdminPassword()
             : new string(Enumerable.Range(0, 6)
@@ -167,6 +172,8 @@ public sealed class UnitHierarchyController(
             return Error("Personel hesabı oluşturulamadı; işlem geri alındı.", period);
         }
         TempData["UnitCredential"] = $"{staff.Username} · İlk giriş parolası: {password}";
+        TempData["NewStaffQuickLoginUsername"] = staff.Username;
+        TempData["NewStaffQuickLoginLabel"] = staff.FullName;
         return RedirectToAction(nameof(Index), new { period });
     }
 

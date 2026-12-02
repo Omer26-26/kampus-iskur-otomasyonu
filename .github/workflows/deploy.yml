@@ -69,7 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify browser scripts
-        run: node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs
+        run: node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs Verification/staff-quick-login.test.cjs
 
       # The host has no shared .NET 9 runtime, so publish the Windows runtime
       # with the application. The Plesk Git extension cannot build this source.

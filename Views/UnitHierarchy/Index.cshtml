@@ -37,10 +37,10 @@
     @if ((secretary || technicalAdmin) && Model.CanProvisionAccounts) {
         <section class="product-panel p-3 mb-3" aria-labelledby="new-personnel-title">
             <h2 id="new-personnel-title">Personel hesabı oluştur</h2>
-            <p>Kurumsal e-posta zorunlu, sicil numarası isteğe bağlıdır. Giriş hesabı açılır; birim veya öğrenci ataması ayrıca yapılır.</p>
+            <p>Kurumsal e-postayı (<code>ad.soyad@selcuk.edu.tr</code>) veya yalnız kurumsal kullanıcı adını (<code>ad.soyad</code>) yazın. Sicil numarası isteğe bağlıdır. Giriş hesabı açılır; birim veya öğrenci ataması ayrıca yapılır.</p>
             <form asp-action="CreateStaff" method="post" class="row g-2">
                 @Html.AntiForgeryToken()<input type="hidden" name="period" value="@Model.Period" />
-                <div class="col-md-4"><label class="form-label">Kurumsal e-posta<input name="email" type="email" class="form-control" placeholder="ad_soyad@selcuk.edu.tr" required /></label></div>
+                <div class="col-md-4"><label class="form-label">Kurumsal e-posta veya kullanıcı adı<input name="email" type="text" class="form-control" placeholder="ad.soyad@selcuk.edu.tr" maxlength="150" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label></div>
                 <div class="col-md-3"><label class="form-label">Ad soyad<input name="fullName" class="form-control" maxlength="200" required /></label></div>
                 <div class="col-md-2"><label class="form-label">Rol<select name="role" class="form-select">@if (technicalAdmin) { <option value="SUPER">Teknik yönetici</option><option value="SECRETARY">Fakülte sekreteri</option> } else { <option value="UNIT_RESPONSIBLE">Birim Sorumlusu</option><option value="RESPONSIBLE_STAFF">Sorumlu Personel</option> }</select></label></div>
                 <div class="col-md-2"><label class="form-label">Sicil no<input name="personnelNumber" class="form-control" maxlength="30" /></label></div>

@@ -37,8 +37,13 @@ static class AccountConventionTests
             AccountConventions.NormalizeNumberedTechnicalAdminUsername("23330106") == null &&
             AccountConventions.NormalizeStaffUsername("233301066") == null,
             "Numaralı teknik yönetici girişi genel personel e-posta kuralını genişletmez");
-        check(AccountConventions.NormalizeStaffUsername("ahmet_yilmaz")=="ahmet_yilmaz@selcuk.edu.tr","Personel alan adı otomatik tamamlanır");
+        check(AccountConventions.NormalizeStaffUsername("ahmet_yilmaz")=="ahmet_yilmaz@selcuk.edu.tr" &&
+            AccountConventions.NormalizeStaffUsername("ahmet.yilmaz")=="ahmet.yilmaz@selcuk.edu.tr" &&
+            AccountConventions.NormalizeStaffUsername("omeratici")=="omeratici@selcuk.edu.tr",
+            "Kurumsal kullanıcı adı tek başına veya noktalı yazılabilir");
         check(AccountConventions.NormalizeStaffUsername("  ÇAĞRI_ŞAHİN@SELCUK.EDU.TR  ")=="cagri_sahin@selcuk.edu.tr","Türkçe personel adı normalize edilir");
-        foreach(var invalid in new[]{"dekanlik","ahmet.yilmaz","ahmet_yilmaz@example.invalid","ahmet_yilmaz@selcuk.edu.tr@selcuk.edu.tr"})check(AccountConventions.NormalizeStaffUsername(invalid)==null,"Personel kullanıcı adı reddi: "+invalid);
+        check(AccountConventions.NormalizeStaffUsername("Çağrı.Şahin+iskur@selcuk.edu.tr")=="cagri.sahin+iskur@selcuk.edu.tr",
+            "Kurumsal e-posta etiketi ve Türkçe karakterler normalize edilir");
+        foreach(var invalid in new[]{"123456","ahmet..yilmaz","ahmet_yilmaz@example.invalid","ahmet_yilmaz@selcuk.edu.tr@selcuk.edu.tr"})check(AccountConventions.NormalizeStaffUsername(invalid)==null,"Personel kullanıcı adı reddi: "+invalid);
     }
 }

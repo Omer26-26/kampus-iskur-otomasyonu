@@ -39,11 +39,13 @@ public static class AccountConventions
         var normalized=new string(value.Trim().Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant().Replace('ı','i').Normalize(NormalizationForm.FormC);
         if(!normalized.Contains('@'))
         {
-            if(!Regex.IsMatch(normalized,@"^[a-z]+(?:_[a-z]+)+$"))return null;
+            // A secretary may enter the institutional alias instead of the full
+            // address. Never derive a username from a person's display name.
+            if(!Regex.IsMatch(normalized,@"^(?=.*[a-z])[a-z0-9]+(?:[._+-][a-z0-9]+)*$",RegexOptions.CultureInvariant))return null;
             normalized+="@selcuk.edu.tr";
         }
         return normalized.Length <= 150 &&
-            Regex.IsMatch(normalized,@"^[a-z0-9]+(?:[._-][a-z0-9]+)*@selcuk\.edu\.tr$")
+            Regex.IsMatch(normalized,@"^[a-z0-9]+(?:[._+-][a-z0-9]+)*@selcuk\.edu\.tr$",RegexOptions.CultureInvariant)
                 ? normalized : null;
     }
 }

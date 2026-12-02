@@ -6,6 +6,8 @@
 @{
     var demoLoginEnabled = WebHostEnvironment.IsDevelopment() && AppConfiguration.GetValue<bool>("DemoLogin:Enabled");
     var quickStudentNo = AppConfiguration["DemoLogin:QuickStudentNo"];
+    var newStaffQuickUsername = TempData["NewStaffQuickLoginUsername"] as string;
+    var newStaffQuickLabel = TempData["NewStaffQuickLoginLabel"] as string;
 }
     <!-- Selçuk Üniversitesi Ogrposta / Personel Tam Uyumlu Giriş Modalı -->
     <div class="modal fade su-ogrposta-modal" id="suLoginModal" tabindex="-1" aria-labelledby="leftSystemTitle" aria-hidden="true" data-open-staff="@(ViewBag.OpenStaffLogin == true ? "true" : "false")" data-open-student="@(ViewBag.OpenStudentLogin == true ? "true" : "false")">
@@ -169,6 +171,15 @@
                                     <i class="fa-solid fa-right-to-bracket me-2"></i>
                                     <span>Oturum Aç</span>
                                 </button>
+
+                                <details class="su-demo-accounts" id="staffQuickLogin" hidden
+                                         data-new-staff-username="@newStaffQuickUsername"
+                                         data-new-staff-label="@newStaffQuickLabel">
+                                    <summary>Hızlı personel girişi</summary>
+                                    <p>Bu tarayıcıda oluşturduğunuz hesabı seçin; kullanıcı adı doldurulur. Giriş için parolanızı yazın.</p>
+                                    <div class="su-demo-account-list" data-staff-quick-list></div>
+                                    <button type="button" class="btn btn-link btn-sm p-0 mt-2" data-staff-quick-clear>Bu tarayıcıdaki listeyi temizle</button>
+                                </details>
 
                                 <!-- Alt Bilgi Linkleri (Fotoğraf 2 Birebir) -->
                                 <div class="su-ogrposta-footer-links">
