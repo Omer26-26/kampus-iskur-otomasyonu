@@ -331,7 +331,7 @@ public static class ProgramWorkspace
     public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (view != "profile" || role == "STUDENT") && (role switch
     {
         "SUPER" => true,
-        "SECRETARY" => view is not ("assignment" or "unit-assignment"),
+        "SECRETARY" => view is not ("assignment" or "unit-assignment" or "calendar"),
         "UNIT_RESPONSIBLE" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
         "RESPONSIBLE_STAFF" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
         "STUDENT" => view is "profile" or "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",

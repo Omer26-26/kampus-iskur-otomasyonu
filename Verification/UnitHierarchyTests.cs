@@ -362,6 +362,10 @@ internal static class UnitHierarchyTests
         Check(!ProgramWorkspace.Allows("HEAD", "tasks") && !ProgramWorkspace.Allows("ADVISOR", "plan") &&
             !ProgramWorkspace.Allows(ProgramRoles.Secretary, "assignment"),
             "Eski rol ve atama ekranları kapalı");
+        Check(!ProgramWorkspace.Allows(ProgramRoles.Secretary, "calendar") &&
+            ProgramWorkspace.Allows(ProgramRoles.UnitResponsible, "calendar") &&
+            ProgramWorkspace.Allows(ProgramRoles.Student, "calendar"),
+            "Sekreter birim takvimine erişemez; sorumlu ve öğrenci takvimleri açık kalır");
         Console.WriteLine($"RESULT: {checks} unit hierarchy checks passed.");
     }
 }
