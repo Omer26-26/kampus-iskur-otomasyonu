@@ -63,6 +63,7 @@ if(args.Contains("--archive-import-tests")){await ArchiveImportTests.Run();retur
 if(args.Contains("--archive-year-tests")){await ArchiveYearTests.Run();return;}
 if(args.Contains("--program-contract-tests")){var contractPassed=0;await ProgramContractReadTests.Run((ok,name)=>{if(!ok)throw new Exception("FAIL: "+name);Console.WriteLine("PASS: "+name);contractPassed++;});Console.WriteLine($"RESULT: {contractPassed} program-contract checks passed.");return;}
 if(args.Contains("--accounting-flow-tests")){await AccountingFlowTests.Run();return;}
+if(args.Contains("--accounting-matrix-tests")){AccountingMatrixTests.Run();return;}
 if(args.Contains("--member-import-tests")){await MemberImportTests.Run();return;}
 if(args.Contains("--manual-registration-tests")){await ManualRegistrationTests.Run();return;}
 

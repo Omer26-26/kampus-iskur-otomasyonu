@@ -38,13 +38,24 @@ public sealed class ProgramAccountingController(
         var previous = ProgramRules.Today(clock.GetUtcNow()).AddMonths(-1);
         var selectedYear = year ?? previous.Year;
         var selectedMonth = month ?? previous.Month;
+        if (selectedYear is < 2000 or > 2100 || selectedMonth is < 1 or > 12)
+            return BadRequest("Geçerli bir ay seçiniz.");
         try
         {
-            var model = await Accounting.PreviewAsync(selectedYear, selectedMonth,
+            var preview = await Accounting.PreviewAsync(selectedYear, selectedMonth,
                 versionId, HttpContext.RequestAborted);
-            return View(model);
+            if (versionId.HasValue && preview.SelectedLocked is null) return NotFound();
+            return View(ProgramAccountingMatrix.Build(preview,
+                ProgramRules.Today(clock.GetUtcNow())));
         }
-        catch (InvalidDataException ex) { return BadRequest(ex.Message); }
+        catch (InvalidDataException ex)
+        {
+            return View(new AccountingMatrixPage
+            {
+                Year = selectedYear, Month = selectedMonth,
+                Error = ex.Message
+            });
+        }
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -60,12 +71,49 @@ public sealed class ProgramAccountingController(
         }
         catch (AccountingValidationException ex)
         {
-            var preview = await Accounting.PreviewAsync(year, month, cancellationToken: HttpContext.RequestAborted);
-            ViewBag.AccountingError = ex.Message;
-            return View(nameof(Index), preview);
+            TempData["AccountingError"] = ex.Message;
+            return RedirectToAction(nameof(Index), new { year, month });
         }
         catch (InvalidDataException ex) { return Conflict(ex.Message); }
         catch (DbUpdateException) { return Conflict("Eşzamanlı ay kapanışı oluştu. Dönemi yenileyiniz."); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> MatrixExcel(int? year, int? month, Guid? versionId)
+    {
+        if (!Authorized) return StatusCode(403);
+        var previous = ProgramRules.Today(clock.GetUtcNow()).AddMonths(-1);
+        var selectedYear = year ?? previous.Year;
+        var selectedMonth = month ?? previous.Month;
+        if (selectedYear is < 2000 or > 2100 || selectedMonth is < 1 or > 12)
+            return BadRequest("Geçerli bir ay seçiniz.");
+        try
+        {
+            var preview = await Accounting.PreviewAsync(selectedYear, selectedMonth,
+                versionId, HttpContext.RequestAborted);
+            if (versionId.HasValue && preview.SelectedLocked is null) return NotFound();
+            var page = ProgramAccountingMatrix.Build(preview,
+                ProgramRules.Today(clock.GetUtcNow()));
+            var bytes = ProgramAccountingWorkbook.BuildMatrix(page);
+            db.Audits.Add(new ProgramAudit
+            {
+                At = clock.GetUtcNow().UtcDateTime, Actor = access.ActorId.ToString(),
+                Faculty = ProgramRoles.ProgramFaculty, RequestId = HttpContext.TraceIdentifier,
+                Action = "Aylık matris Excel indirme",
+                Record = $"{selectedYear}-{selectedMonth:00}",
+                Detail = JsonSerializer.Serialize(new
+                {
+                    page.VersionId, Students = page.Rows.Count
+                })
+            });
+            await db.SaveChangesAsync(HttpContext.RequestAborted);
+            var versionSuffix = preview.SelectedLocked is { } locked
+                ? $"-v{locked.Version}" : "-guncel";
+            return File(bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"iskur-aylik-matris-{selectedYear}-{selectedMonth:00}{versionSuffix}.xlsx");
+        }
+        catch (InvalidDataException ex) { return Conflict(ex.Message); }
     }
 
     [HttpGet]

@@ -1,0 +1,254 @@
+.accounting-matrix-page {
+  width: 100%;
+  min-width: 0;
+  padding: 14px 0 34px;
+}
+
+.accounting-matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 14px;
+}
+
+.accounting-matrix-toolbar h1 {
+  margin: 3px 0 0;
+  color: #10274b;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-weight: 750;
+}
+
+.accounting-matrix-toolbar .accounting-matrix-period-label {
+  color: #64748b;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.accounting-matrix-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.accounting-matrix-controls form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+}
+
+.accounting-matrix-controls label {
+  display: grid;
+  gap: 3px;
+  color: #52627a;
+  font-size: .73rem;
+  font-weight: 700;
+}
+
+.accounting-matrix-controls :is(input, select) {
+  height: 36px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px solid #b9c5d3;
+  border-radius: 5px;
+  background: #fff;
+  color: #1c2e49;
+  font-size: .88rem;
+}
+
+.accounting-matrix-controls input { width: 82px; }
+.accounting-matrix-controls select { width: 125px; }
+
+.accounting-matrix-controls :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #173967;
+  border-radius: 5px;
+  background: #fff;
+  color: #173967;
+  font-size: .84rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.accounting-matrix-controls :is(button, a):hover {
+  background: #eaf0f8;
+}
+
+.accounting-matrix-controls a {
+  background: #173967;
+  color: #fff;
+}
+
+.accounting-matrix-controls a:hover {
+  background: #102b51;
+  color: #fff;
+}
+
+.accounting-matrix-controls .accounting-matrix-download-disabled {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #c5ceda;
+  border-radius: 5px;
+  background: #e7ebef;
+  color: #627084;
+  font-size: .84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.accounting-matrix-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+  color: #52627a;
+  font-size: .78rem;
+}
+
+.accounting-matrix-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.accounting-matrix-legend b {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #c9d4df;
+  border-radius: 2px;
+  font-size: .75rem;
+}
+
+.accounting-matrix-legend .worked { background: #e8f4eb; color: #14532d; }
+.accounting-matrix-legend .absent { background: #fee2e2; color: #991b1b; }
+.accounting-matrix-legend .leave { background: #fff0ad; color: #624700; }
+
+.accounting-matrix-scroll {
+  max-width: 100%;
+  max-height: min(72vh, 780px);
+  overflow: auto;
+  border: 1px solid #adbac9;
+  background: #fff;
+  scrollbar-gutter: stable;
+}
+
+.accounting-matrix-scroll:focus-visible {
+  outline: 3px solid #1769b5;
+  outline-offset: 2px;
+}
+
+.accounting-matrix-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #25334a;
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.accounting-matrix-table :is(th, td) {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 5px 6px;
+  border-right: 1px solid #c8d2df;
+  border-bottom: 1px solid #c8d2df;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.accounting-matrix-table tr > :last-child { border-right: 0; }
+.accounting-matrix-table tbody tr:last-child > * { border-bottom: 0; }
+
+.accounting-matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 40px;
+  background: #e8eef6;
+  color: #213f68;
+  font-weight: 700;
+}
+
+.accounting-matrix-table .accounting-matrix-student {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 248px;
+  min-width: 248px;
+  max-width: 248px;
+  padding: 5px 10px;
+  background: #fff;
+  box-shadow: 2px 0 0 #aebdcd;
+  text-align: left;
+}
+
+.accounting-matrix-table thead .accounting-matrix-student {
+  z-index: 3;
+  background: #e8eef6;
+}
+
+.accounting-matrix-student strong,
+.accounting-matrix-student small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accounting-matrix-student small {
+  color: #68778b;
+  font-size: .7rem;
+  font-weight: 500;
+}
+
+.accounting-matrix-table td {
+  min-width: 40px;
+  background: #fff;
+  font-weight: 700;
+}
+
+.accounting-matrix-table .accounting-matrix-worked { background: #e8f4eb; color: #14532d; }
+.accounting-matrix-table .accounting-matrix-absent { background: #fee2e2; color: #991b1b; }
+.accounting-matrix-table .accounting-matrix-leave { background: #fff0ad; color: #624700; }
+.accounting-matrix-table .accounting-matrix-empty { color: #94a3b8; font-weight: 400; }
+
+.accounting-matrix-empty-state {
+  padding: 36px 16px;
+  border: 1px solid #c8d2df;
+  background: #fff;
+  color: #58687d;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .accounting-matrix-page { padding: 10px 0 24px; }
+  .accounting-matrix-toolbar { gap: 12px; }
+  .accounting-matrix-controls { width: 100%; }
+  .accounting-matrix-controls form { flex: 1 1 auto; }
+  .accounting-matrix-controls input { width: 70px; }
+  .accounting-matrix-controls select { width: 110px; }
+  .accounting-matrix-controls :is(button, a) { padding: 0 8px; font-size: .76rem; }
+  .accounting-matrix-scroll { max-height: 68vh; }
+  .accounting-matrix-table .accounting-matrix-student {
+    width: 168px;
+    min-width: 168px;
+    max-width: 168px;
+  }
+  .accounting-matrix-table :is(th, td) { min-width: 36px; }
+}

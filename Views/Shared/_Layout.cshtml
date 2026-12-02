@@ -50,6 +50,7 @@
     @if (programPage) { <link rel="stylesheet" href="~/css/program-plan-editor.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/program-leave-calendar.css" asp-append-version="true" /> }
     @if (signedIn) { <link rel="stylesheet" href="~/css/student-lookup.css" asp-append-version="true" /> }
+    @if (ViewContext.RouteData.Values["controller"]?.ToString() == "ProgramAccounting") { <link rel="stylesheet" href="~/css/accounting-matrix.css" asp-append-version="true" /> }
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light @(workspacePage ? "su-workspace-page" : "") @(programPage || signedIn ? "program-workspace" : "")">
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
