@@ -32,6 +32,9 @@
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
         <a asp-controller="UnitHierarchy" asp-action="Index" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
     }
+    @if(role=="SECRETARY"){
+        <a asp-controller="ProgramUnitAssignment" asp-action="Index" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
+    }
     @if(role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "STUDENT"){
         <a asp-controller="ProgramStaffMonitor" asp-action="Index" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
     }

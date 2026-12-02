@@ -259,6 +259,20 @@ public sealed class UnitHierarchyController(
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> CreateUpperUnitSimple(string name, Guid responsibleStaffId, string period)
+    {
+        if (!ValidPeriod(period))
+            return Task.FromResult<IActionResult>(Error("Geçersiz dönem.", period));
+
+        var periodStart = new DateOnly(int.Parse(period[..4]), 9, 1);
+        var periodEnd = new DateOnly(int.Parse(period[5..]), 8, 31);
+        var effectiveDate = Today < periodStart ? periodStart : Today > periodEnd ? periodEnd : Today;
+        var code = "BIRIM-" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant();
+        return CreateUpperUnit(name, code, "Teknoloji Fakültesi", false,
+            null, responsibleStaffId, period, effectiveDate, null);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateUpperUnit(string name, string code, string locationDescription,
         bool outsideFaculty, Guid? academicDepartmentId, Guid responsibleStaffId,
         string period, DateOnly from, DateOnly? until)

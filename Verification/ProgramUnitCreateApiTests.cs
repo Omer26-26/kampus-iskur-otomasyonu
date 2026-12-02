@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using IskurOtomasyonu.Controllers;
 using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
@@ -377,8 +378,8 @@ internal static class ProgramUnitCreateApiTests
         var beforeFailedInsertAudits = await db.Audits.CountAsync();
         await db.Database.ExecuteSqlRawAsync("""
             CREATE TRIGGER fail_child_staff_insert
-            BEFORE INSERT ON ProgramProgramUnitStaffAssignment
-            WHEN NEW.Role = 'RESPONSIBLE_STAFF'
+            BEFORE INSERT ON ProgramBirimPersonelAtamalari
+            WHEN NEW.Rol = 'RESPONSIBLE_STAFF'
             BEGIN SELECT RAISE(ABORT, 'simulated assignment write failure'); END;
             """);
         using var failedAtomicWrite = await Post(managerClient, childPath,
@@ -390,6 +391,22 @@ internal static class ProgramUnitCreateApiTests
               await db.UnitStaffAssignments.CountAsync() == beforeFailedInsertAssignments &&
               await db.Audits.CountAsync() == beforeFailedInsertAudits,
             "Failed initial staff write rolls back child unit and audit atomically");
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_child_staff_insert");
+        var simpleResult = await secretaryMvc.CreateUpperUnitSimple("  Yeni Birim  ", managerB.Id,
+            "2026-2027");
+        var simpleError = secretaryMvc.TempData["UnitError"];
+        Check(simpleResult is RedirectToActionResult &&
+              simpleError == null,
+            "Secretary creates an upper unit from name and initial responsible person only" +
+            (simpleError == null ? "" : ": " + simpleError));
+        var simpleUnit = await db.Units.AsNoTracking().SingleAsync(u => u.Name == "Yeni Birim");
+        Check(Regex.IsMatch(simpleUnit.Code, "^BIRIM-[A-F0-9]{20}$") &&
+              simpleUnit.Faculty == ProgramRoles.ProgramFaculty &&
+              !simpleUnit.OutsideFaculty && simpleUnit.AttendanceMethod == "QR" &&
+              await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == simpleUnit.Id &&
+                  a.StaffId == managerB.Id && a.From == new DateOnly(2026, 11, 23) &&
+                  a.Period == "2026-2027"),
+            "Hidden unit defaults are generated and first responsible assignment is saved");
         secretaryClient.Dispose();
         managerClient.Dispose();
         studentClient.Dispose();

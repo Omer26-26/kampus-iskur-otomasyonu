@@ -7,7 +7,8 @@
     var today = Model.Today.ToString("yyyy-MM-dd");
     var managers = Model.Staff.Where(s => s.Role == ProgramRoles.UnitResponsible).ToList();
     var personnel = Model.Staff.Where(s => s.Role == ProgramRoles.ResponsibleStaff).ToList();
-    var upperUnits = Model.Units.Where(u => u.ParentUnitId == null).ToList();
+    var upperUnits = Model.Units.Where(u => u.ParentUnitId == null &&
+        (!secretary || u.Id != Guid.Parse("f1910000-0000-4000-8000-000000000002"))).ToList();
     string StaffName(Guid id) => Model.Staff.FirstOrDefault(s => s.Id == id)?.Name ?? "Geçmiş personel";
     string UnitName(Guid id) => Model.Units.FirstOrDefault(u => u.Id == id)?.Name ?? "Geçmiş birim";
 }
@@ -15,7 +16,7 @@
     <header class="program-heading">
         <div><span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
             <h1>Birim ve sorumlu yönetimi</h1>
-            <p>Üst birim, alt birim ve öğrenci atamalarını geçerlilik tarihleriyle yönetin.</p></div>
+            <p>Çalışma birimlerini ve sorumlularını yönetin.</p></div>
         <div class="program-role">Dönem<strong>@Model.Period</strong></div>
     </header>
     @if (technicalAdmin) {
@@ -23,9 +24,11 @@
     }
     <form asp-action="Index" method="get" class="product-panel p-3 mb-3 d-flex flex-wrap gap-3 align-items-end">
         <label>Dönem <input name="period" value="@Model.Period" pattern="20[0-9]{2}-20[0-9]{2}" class="form-control" required /></label>
-        <label>Bölüm<select name="departmentId" class="form-select"><option value="">Tüm bölümler</option>@foreach (var department in Model.Departments) { <option value="@department.Id" selected="@(Model.FilterDepartmentId == department.Id)">@department.Name</option> }</select></label>
-        <label>Durum<select name="status" class="form-select"><option value="active" selected="@(Model.FilterStatus == "active")">Aktif katılım</option><option value="inactive" selected="@(Model.FilterStatus == "inactive")">Pasif / kapanmış</option><option value="all" selected="@(Model.FilterStatus == "all")">Tümü</option></select></label>
-        <label>Mevcut birim<select name="currentUnitId" class="form-select"><option value="">Tüm birimler</option><option value="@Guid.Empty" selected="@(Model.FilterCurrentUnitId == Guid.Empty)">Atanmamış</option>@foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(Model.FilterCurrentUnitId == unit.Id)">@unit.Name</option> }</select></label>
+        @if (!secretary) {
+            <label>Bölüm<select name="departmentId" class="form-select"><option value="">Tüm bölümler</option>@foreach (var department in Model.Departments) { <option value="@department.Id" selected="@(Model.FilterDepartmentId == department.Id)">@department.Name</option> }</select></label>
+            <label>Durum<select name="status" class="form-select"><option value="active" selected="@(Model.FilterStatus == "active")">Aktif katılım</option><option value="inactive" selected="@(Model.FilterStatus == "inactive")">Pasif / kapanmış</option><option value="all" selected="@(Model.FilterStatus == "all")">Tümü</option></select></label>
+            <label>Mevcut birim<select name="currentUnitId" class="form-select"><option value="">Tüm birimler</option><option value="@Guid.Empty" selected="@(Model.FilterCurrentUnitId == Guid.Empty)">Atanmamış</option>@foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(Model.FilterCurrentUnitId == unit.Id)">@unit.Name</option> }</select></label>
+        }
         <button type="submit" class="btn btn-outline-primary">Filtrele</button>
     </form>
     @if (TempData["UnitError"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
@@ -51,16 +54,10 @@
     @if (secretary) {
         <section class="product-panel p-3 mb-3" aria-labelledby="new-upper-title">
             <h2 id="new-upper-title">Üst birim aç</h2>
-            <form asp-action="CreateUpperUnit" method="post" class="row g-2">
+            <form asp-action="CreateUpperUnitSimple" method="post" class="row g-2">
                 @Html.AntiForgeryToken()<input type="hidden" name="period" value="@Model.Period" />
-                <div class="col-md-4"><label class="form-label">Birim adı<input name="name" class="form-control" maxlength="200" required /></label></div>
-                <div class="col-md-2"><label class="form-label">Kalıcı kod<input name="code" class="form-control" pattern="[A-Za-z0-9-]{2,50}" maxlength="50" required /></label></div>
-                <div class="col-md-4"><label class="form-label">Konum / adres<input name="locationDescription" class="form-control" maxlength="300" required /></label></div>
-                <div class="col-md-2"><label class="form-label">Çalışma yeri<select name="outsideFaculty" class="form-select"><option value="false">Fakülte içi · QR</option><option value="true">Fakülte dışı · İmza</option></select></label></div>
-                <div class="col-md-4"><label class="form-label">İlk sorumlu<select name="responsibleStaffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in managers) { <option value="@staff.Id">@staff.Name</option> }</select></label></div>
-                <div class="col-md-4"><label class="form-label">Akademik bölüm eşlemesi (isteğe bağlı)<select name="academicDepartmentId" class="form-select"><option value="">Eşleme yok</option>@foreach (var department in Model.Departments) { <option value="@department.Id">@department.Name</option> }</select></label></div>
-                <div class="col-md-2"><label class="form-label">Başlangıç<input type="date" name="from" value="@today" class="form-control" required /></label></div>
-                <div class="col-md-2"><label class="form-label">Bitiş (isteğe bağlı)<input type="date" name="until" class="form-control" /></label></div>
+                <div class="col-md-6"><label class="form-label">Birim adı<input name="name" class="form-control" maxlength="200" required /></label></div>
+                <div class="col-md-6"><label class="form-label">İlk sorumlu<select name="responsibleStaffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in managers) { <option value="@staff.Id">@staff.Name</option> }</select></label></div>
                 <div class="col-12"><button class="btn btn-primary">Üst birimi ve sorumluyu kaydet</button></div>
             </form>
         </section>
@@ -119,7 +116,7 @@
         }
     </section>
 
-    @if(Model.Participations.Count > 0 && Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE"){
+    @if(Model.Participations.Count > 0 && Model.Role == ProgramRoles.UnitResponsible){
     <section class="product-panel p-3 mb-3" aria-labelledby="bulk-title">
         <h2 id="bulk-title">Çoklu birim ataması</h2>
         <p>Öğrencileri seçip hedef birim ile başlangıç tarihini belirleyin. Önizleme yetki, katılım ve kapasiteyi kontrol eder; onayda tüm kayıtlar birlikte kaydedilir.</p>
@@ -149,6 +146,7 @@
     </section>
     }
 
+    @if (!secretary) {
     <section class="product-panel p-3" aria-labelledby="students-title">
         <h2 id="students-title">Aktif öğrenciler ve fiilî birim</h2>
         <p>Akademik bölüm eşlemesi ilk sorumluluk içindir; fiilî çalışma yeri ayrıca atanır.</p>
@@ -192,4 +190,5 @@
             </article>
         }
     </section>
+    }
 </div>
