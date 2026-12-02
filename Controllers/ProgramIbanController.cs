@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IskurOtomasyonu.Controllers;
 
+// The IBAN page and its HTTP actions are retired; keep the underlying rules for accounting history.
+[NonController]
 public sealed class ProgramIbanController(ProgramDbContext db, ProgramAccess access, TimeProvider clock) : Controller
 {
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)

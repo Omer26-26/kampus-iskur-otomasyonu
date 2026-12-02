@@ -41,7 +41,6 @@
     @if(role is "STUDENT" or "SECRETARY"){
         <a asp-controller="ProgramCourses" asp-action="Index" class="@(controller=="ProgramCourses"?"active":null)"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Ders ve şube beyanı</a>
         <a asp-controller="Training" asp-action="Index" class="@(controller=="Training"?"active":null)"><i class="bi bi-mortarboard" aria-hidden="true"></i> Zorunlu eğitimler</a>
-        <a asp-controller="ProgramIban" asp-action="Index" class="@(controller=="ProgramIban"?"active":null)"><i class="bi bi-bank" aria-hidden="true"></i> IBAN doğrulama</a>
     }
     @if(role is "STUDENT" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
         <a asp-controller="ProgramMessages" asp-action="Index" class="@(controller=="ProgramMessages"?"active":null)"><i class="bi bi-chat-dots" aria-hidden="true"></i> Mesajlar</a>
