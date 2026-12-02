@@ -49,7 +49,7 @@
         <a asp-controller="ProgramSignature" asp-action="Index" class="@(controller=="ProgramSignature"?"active":null)"><i class="bi bi-pen" aria-hidden="true"></i> İmzalı devam</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
-        <a asp-controller="ProgramArchive" asp-action="Index" class="@(controller=="ProgramArchive"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> @(role=="SECRETARY"?"Geçmiş dönem aktarımı":"Geçmiş dönem arşivi")</a>
+        <a asp-controller="Arsiv" asp-action="Index" class="@(controller=="Arsiv"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Arşiv</a>
     }
     @if(role=="SECRETARY"){
         <a asp-controller="ProgramBulkLeave" asp-action="Index" class="@(controller=="ProgramBulkLeave"?"active":null)"><i class="bi bi-people-fill" aria-hidden="true"></i> Toplu izin hakları</a>

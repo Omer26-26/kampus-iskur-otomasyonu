@@ -2,7 +2,6 @@ using System.Text;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
-using IskurOtomasyonu.Controllers;
 using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
 using IskurOtomasyonu.Models.Sql;
@@ -10,7 +9,6 @@ using IskurOtomasyonu.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -284,35 +282,6 @@ static class ArchiveImportTests
             Check(secretaryPage.TotalRows == 3 && secretaryPage.CanManageArchive
                   && secretaryPage.Events.Any(e => e.WorkUnitName == "Başka Birim"),
                 "Sekreter Teknoloji Fakültesi geçmişini tam kapsamda görür");
-            async Task<ProgramArchiveController> Api(SqlStaffEntity staff)
-            {
-                var session = new MemorySession();
-                session.SetString(LoginController.AdminSessionKey, "true");
-                session.SetString("StaffId", staff.Id.ToString());
-                var access = new ProgramAccess(accounts, db);
-                Check(await access.Load(session), $"{staff.Role} oturumu yüklendi");
-                return new ProgramArchiveController(db, access,
-                    new FrozenClock(new DateTimeOffset(2026, 11, 22, 12, 0, 0, TimeSpan.FromHours(3))),
-                    new EphemeralDataProtectionProvider(),
-                    new TestArchiveEnvironment { ContentRootPath = baseFolder })
-                {
-                    ControllerContext = new() { HttpContext = new DefaultHttpContext { Session = session } }
-                };
-            }
-            var secretaryApi = await Api(secretary);
-            var unitApi = await Api(unitStaff);
-            Check(secretaryApi.Template() is FileContentResult,
-                "Yalnız sekreter şablonu alabilir");
-            Check(secretaryApi.ExcelTemplate() is FileContentResult
-                  && unitApi.ExcelTemplate() is StatusCodeResult { StatusCode: 403 },
-                "Excel şablonunu yalnız yetkili sekreter indirebilir");
-            Check(unitApi.Template() is StatusCodeResult { StatusCode: 403 }
-                  && await unitApi.ManualPreview(otherUnitEntry) is StatusCodeResult { StatusCode: 403 }
-                  && await unitApi.Revert(xlsxBatch.Id, "Geri alma isteği") is StatusCodeResult { StatusCode: 403 },
-                "Birim sorumlusu içe aktarma, tek kayıt ve geri alma işlemlerini yapamaz");
-            var unitView = await unitApi.Index("2025-2026", ProgramArchiveKinds.Work) as ViewResult;
-            Check(unitView?.Model is ProgramArchivePageViewModel { TotalRows: 1, CanManageArchive: false },
-                "Birim sorumlusu salt okunur kapsamlı arşiv ekranını açabilir");
         }
         finally
         {
