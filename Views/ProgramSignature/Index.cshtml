@@ -39,7 +39,7 @@
                     : $"{row.Day.Slot} · {row.Day.Hours:0.##} saat";
                 <article class="card p-3 mb-2">
                     <div class="d-flex flex-wrap justify-content-between gap-2"><div>
-                        <h3 class="h5 mb-1">@row.Participation.Student.Name @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI · resmî föyde yok</span>}</h3>
+                        <h3 class="h5 mb-1"><button type="button" class="student-name-link" data-student-detail-id="@row.Participation.Id" data-student-detail-date="@dateValue" aria-label="@row.Participation.Student.Name öğrenci bilgisini aç">@row.Participation.Student.Name</button> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI · resmî föyde yok</span>}</h3>
                         <p class="mb-1">Öğrenci no: @row.Participation.Student.StudentNo · Plan: @planned</p>
                     </div><div>
                         @if (row.Attendance != null) { <span class="badge bg-secondary">Nihai devam: @row.Attendance.State · @row.Attendance.Hours saat</span> }

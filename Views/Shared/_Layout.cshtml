@@ -49,6 +49,7 @@
     @if (signedIn) { <link rel="stylesheet" href="~/css/staff-mobile.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/program-plan-editor.css" asp-append-version="true" /> }
     @if (programPage) { <link rel="stylesheet" href="~/css/program-leave-calendar.css" asp-append-version="true" /> }
+    @if (signedIn) { <link rel="stylesheet" href="~/css/student-lookup.css" asp-append-version="true" /> }
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light @(workspacePage ? "su-workspace-page" : "") @(programPage || signedIn ? "program-workspace" : "")">
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
@@ -66,6 +67,8 @@
                     </div>
                 </a>
 
+                @if (signedIn) { <button class="student-search-trigger student-search-trigger-mobile" type="button" data-student-search-open aria-haspopup="dialog" aria-controls="student-search-dialog" aria-label="Öğrenci ara"><i class="bi bi-search" aria-hidden="true"></i></button> }
+
                 <!-- Mobil Menü Aç/Kapat Butonu -->
                 <button class="navbar-toggler su-mobile-toggler border-0 shadow-none px-2 py-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Menü">
                     <span class="su-toggler-icon-bar"><i class="fa-solid fa-bars text-white fs-4"></i></span>
@@ -75,6 +78,7 @@
                 <div class="collapse navbar-collapse" id="mainNavbar">
                     <ul class="navbar-nav ms-auto align-items-xl-center su-nav-list gap-xl-1 my-3 my-xl-0">
                         @if(signedIn){
+                        <li class="nav-item student-search-nav"><button class="student-search-trigger" type="button" data-student-search-open aria-haspopup="dialog" aria-controls="student-search-dialog"><i class="bi bi-search" aria-hidden="true"></i><span>Öğrenci ara</span></button></li>
                         <li class="nav-item workspace-user"><span class="workspace-user-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><span>@(studentSignedIn?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))<small>@(studentSignedIn?"Öğrenci oturumu":"Personel oturumu")</small></span><a asp-controller="@(studentSignedIn?"Iskur":"Login")" asp-action="Logout" class="workspace-logout" title="Çıkış yap"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a></li>
                         }else{
                         @if (!signedIn)
@@ -148,6 +152,20 @@
 
     <partial name="_LoginModal" />
     <partial name="_AppInstall" />
+    @if (signedIn) {
+        <dialog id="student-search-dialog" class="student-search-dialog" aria-labelledby="student-search-title">
+            <div class="student-dialog-header"><h2 id="student-search-title">Öğrenci ara</h2><button type="button" data-student-search-close aria-label="Aramayı kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+            <label for="student-search-input">Ad soyad veya öğrenci numarası</label>
+            <input id="student-search-input" type="search" autocomplete="off" maxlength="80" placeholder="En az 2 karakter yazın" />
+            <p class="student-search-status" data-student-search-status role="status" aria-live="polite">Yetkiniz dahilindeki öğrenciler gösterilir.</p>
+            <ul class="student-search-results" data-student-search-results></ul>
+            <div class="student-search-pages" data-student-search-pages hidden><h3>Sayfalar</h3><ul></ul></div>
+        </dialog>
+        <dialog id="student-detail-dialog" class="student-detail-dialog" aria-label="Öğrenci bilgisi">
+            <div class="student-dialog-header"><span>ÖĞRENCİ BİLGİSİ</span><button type="button" data-student-detail-close aria-label="Öğrenci bilgisini kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+            <div data-student-detail-content role="status" aria-live="polite"></div>
+        </dialog>
+    }
 
     <!-- Selçuk Üniversitesi Resmi Kurumsal Footer -->
     <footer class="su-official-footer mt-auto text-white">
@@ -209,6 +227,7 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/login-modal.js" asp-append-version="true"></script>
     <script src="~/js/app-install.js" asp-append-version="true"></script>
+    @if (signedIn) { <script src="~/js/student-lookup.js" asp-append-version="true"></script> }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

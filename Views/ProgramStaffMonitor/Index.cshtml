@@ -103,7 +103,7 @@
                         @foreach (var row in Model.Rows)
                         {
                             <tr>
-                                <td><strong>@row.StudentName</strong> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI</span>}<br /><small class="text-secondary">@row.StudentNo · @row.Department</small>
+                                <td><button type="button" class="student-name-link" data-student-detail-id="@row.ParticipationId" data-student-detail-date="@Model.Date.ToString("yyyy-MM-dd")" aria-label="@row.StudentName öğrenci bilgisini aç">@row.StudentName</button> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI</span>}<br /><small class="text-secondary">@row.StudentNo · @row.Department</small>
                                     @if (!row.ParticipationActive) { <span class="badge text-bg-secondary ms-1">Katılım pasif</span> }
                                 </td>
                                 <td>@row.UnitName</td>

@@ -160,6 +160,8 @@ public static class TurkishDatabaseNames
             ["ProgramQrSchedule"] = "ProgramQrZamanlamalari",
             ["ProgramQrWindow"] = "ProgramQrPencereleri",
             ["ProgramRegistrationPeriod"] = "ProgramKayitDonemleri",
+            ["ProgramStudentRegistrationBatch"] = "ProgramOgrenciKayitPaketleri",
+            ["ProgramStudentRegistrationRow"] = "ProgramOgrenciKayitSatirlari",
             ["ProgramSignatureEvent"] = "ProgramImzaKayitlari",
             ["ProgramTaskEvaluation"] = "ProgramGorevDegerlendirmeleri",
             ["ProgramTraining"] = "ProgramEgitimler",

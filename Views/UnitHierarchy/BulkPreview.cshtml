@@ -16,7 +16,7 @@
         }
         @if (Model.Participants.Count > 0) {
             <div class="table-responsive"><table class="table product-table"><thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Akademik bölüm</th><th>Mevcut birim</th></tr></thead><tbody>
-                @foreach (var person in Model.Participants) { <tr><td>@person.Student.StudentNo @if(SyntheticAccountCatalog.IsSyntheticStudentNo(person.Student.StudentNo)){<span class="badge text-bg-warning">TEST</span>}</td><td>@person.Student.Name</td><td>@person.Student.Department</td><td>@person.Unit</td></tr> }
+                @foreach (var person in Model.Participants) { <tr><td>@person.Student.StudentNo @if(SyntheticAccountCatalog.IsSyntheticStudentNo(person.Student.StudentNo)){<span class="badge text-bg-warning">TEST</span>}</td><td><button type="button" class="student-name-link" data-student-detail-id="@person.Id" aria-label="@person.Student.Name öğrenci bilgisini aç">@person.Student.Name</button></td><td>@person.Student.Department</td><td>@person.Unit</td></tr> }
             </tbody></table></div>
         }
         <div class="d-flex flex-wrap gap-2">

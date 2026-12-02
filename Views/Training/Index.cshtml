@@ -136,7 +136,7 @@
                             @foreach (var row in Model.Participants)
                             {
                                 <tr>
-                                    <td><strong>@row.Participation.Student.Name</strong> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}<br /><small class="text-secondary">@row.Participation.Student.StudentNo</small></td>
+                                    <td><button type="button" class="student-name-link" data-student-detail-id="@row.Participation.Id" data-student-detail-date="@Model.SelectedTraining.Date.ToString("yyyy-MM-dd")" aria-label="@row.Participation.Student.Name öğrenci bilgisini aç">@row.Participation.Student.Name</button> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}<br /><small class="text-secondary">@row.Participation.Student.StudentNo</small></td>
                                     <td>@if (row.Attendance is not null) { <span class="badge text-bg-success">Doğrulandı</span> } else { <span class="badge text-bg-secondary">Bekliyor</span> }</td>
                                     <td>@if (row.Excuse is not null) { <span class="badge text-bg-warning">Beyan var</span><div class="small mt-1">@row.Excuse.Explanation</div>@if (row.Excuse.StoredFileName is not null) { <a class="small" asp-action="ExcuseDocument" asp-route-id="@row.Excuse.Id">Raporu indir</a> } } else { <span class="text-secondary">—</span> }</td>
                                     <td>

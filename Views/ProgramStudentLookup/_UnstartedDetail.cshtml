@@ -1,0 +1,14 @@
+@model IskurOtomasyonu.Models.StudentProfileQuickDetail
+<div class="student-detail-heading">
+    <span class="student-detail-eyebrow">ÖĞRENCİ PROFİLİ</span>
+    <h2 id="student-detail-title">@Model.Name</h2>
+    <p>@Model.StudentNo · @Model.Department</p>
+</div>
+<div class="student-detail-status"><span class="badge text-bg-secondary">Katılım başlamadı</span></div>
+<dl class="student-detail-grid">
+    <div><dt>Fakülte</dt><dd>@Model.Faculty</dd></div>
+    <div><dt>Profil durumu</dt><dd>@(Model.Active ? "Aktif" : "Pasif")</dd></div>
+</dl>
+<div class="student-detail-actions">
+    <a asp-controller="Program" asp-action="Index" asp-route-view="registration" class="btn btn-primary">Öğrenci kayıtlarına git</a>
+</div>

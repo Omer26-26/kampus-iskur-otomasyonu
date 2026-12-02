@@ -1,0 +1,35 @@
+@model IskurOtomasyonu.Models.StudentRegistrationRecentPage
+<div class="product-grid">
+    <section class="product-panel">
+        <div class="product-panel-heading"><h2>Excel öğrenci kayıtları</h2><p>Öğrenci listesi dosyadan alınır; tekil kayıt formu kullanılmaz.</p></div>
+        <div class="product-notice">Öğrenci numarası ve okul e-postası bulunmayan yeni satırlar hazırlık listesinde bekler. Dosya yükleme aktif hesap veya katılım oluşturmaz.</div>
+        <form asp-controller="ProgramStudentRegistration" asp-action="Preview" method="post" enctype="multipart/form-data" class="row g-2 align-items-end mt-2">
+            <div class="col-md-8"><label for="secretary-registration-file" class="form-label">Excel öğrenci listesi (.xlsx)</label><input id="secretary-registration-file" type="file" name="file" accept=".xlsx" class="form-control" required /></div>
+            <div class="col-md-4"><button type="submit" class="btn btn-primary w-100">Önizle ve doğrula</button></div>
+        </form>
+        <div class="product-actions mt-3"><a asp-controller="ProgramStudentRegistration" asp-action="Template" class="btn btn-outline-primary">Excel şablonunu indir</a><a asp-controller="ProgramStudentRegistration" asp-action="Index" class="btn btn-outline-secondary">Tüm kayıtları aç</a></div>
+    </section>
+    <section class="product-panel">
+        <div class="product-panel-heading"><h2>Son içe aktarılan kayıtlar</h2><p>Son 20 Excel satırı.</p></div>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ad soyad</th><th>T.C.</th><th>Bölüm</th><th>Katılım</th><th>Başlangıç</th><th>Durum</th></tr></thead><tbody>
+            @foreach(var row in Model.Rows)
+            {
+                var label = row.State switch { "ExistingStudent" => "Sistemde mevcut", "AlreadyPending" => "Önceden içe aktarıldı", _ => "Kimlik tamamlanacak" };
+                Guid? participationId = null;
+                if (row.StudentId is Guid linkedId && Model.ParticipationIds.TryGetValue(linkedId, out var foundId)) participationId = foundId;
+                <tr>
+                    <td>
+                        @if (participationId is Guid selectedParticipationId)
+                        { <button type="button" class="student-name-link" data-student-detail-id="@selectedParticipationId">@row.FullName</button> }
+                        else if (row.StudentId is Guid selectedStudentId)
+                        { <button type="button" class="student-name-link" data-student-detail-student-id="@selectedStudentId">@row.FullName</button> }
+                        else { @row.FullName }
+                    </td>
+                    <td>@row.TcNo</td><td>@row.Department</td><td>@(row.IsReserve ? "Yedek" : "Asil")</td>
+                    <td>@row.Start.ToString("dd.MM.yyyy")</td><td>@label</td>
+                </tr>
+            }
+            @if(Model.Rows.Count == 0){<tr><td colspan="6" class="text-muted">Henüz Excel kaydı yok.</td></tr>}
+        </tbody></table></div>
+    </section>
+</div>

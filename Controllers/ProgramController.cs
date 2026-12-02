@@ -128,7 +128,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         return Done($"{result.Profiles} profil ve {result.Periods} kayıtlı katılım dönemi eklendi. {result.AwaitingStart} öğrenci başlangıç tarihi bekliyor. Geçmiş puantaj SQL arşivinden görüntülenir.");
     }
     [HttpGet]
-    public async Task<IActionResult> Index(int? year, int? month, Guid? student, string? department, Guid? advisor, bool? active, bool? completed,DateOnly? programStart,DateOnly? programEnd,DateOnly? workDate,string? leaveState)
+    public async Task<IActionResult> Index(int? year, int? month, Guid? student, string? department, Guid? advisor, bool? active, bool? completed,DateOnly? programStart,DateOnly? programEnd,DateOnly? workDate,string? leaveState, bool recordPanel = false)
     {
         var today = ProgramRules.Today(clock.GetUtcNow()); var y = year ?? today.Year; var m = month ?? today.Month;
         if (y is < 2000 or > 2100 || m is < 1 or > 12) return BadRequest();
@@ -245,6 +245,11 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var staffOptions=(List<StaffOption>)ViewBag.Staff;
         ViewBag.ActiveAdvisorIds=staffOptions.Where(s=>s.Role=="ADVISOR").Select(s=>s.Id).ToHashSet();
         staffOptions.AddRange(await accounts.Staff.Where(s=>visibleAdvisorIds.Contains(s.Id)&&!staffOptions.Select(o=>o.Id).Contains(s.Id)).Select(s=>new StaffOption(s.Id,s.FullName,s.Role,s.Department,s.Faculty)).ToListAsync());
+        if (recordPanel)
+        {
+            if (student is null || people.Count == 0) return NotFound();
+            return PartialView("Workspace/_Participations", result);
+        }
         return View(result);
     }
 
@@ -263,23 +268,11 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start, bool isReserve=false)
+    public IActionResult Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start, bool isReserve=false)
     {
-        if (access.Role != "SECRETARY" || faculty != ProgramFaculty) return StatusCode(403);
-        if (string.IsNullOrWhiteSpace(studentNo)) return BadRequest("Öğrenci numarası gereklidir.");
-        if (PilotCohortProvisioningService.IsPilotLogin(studentNo.Trim()))
-            return BadRequest("Bu öğrenci numarası geçici pilot hesaplarına ayrılmıştır.");
-        var person = new ProgramStudent { TcNo = tcNo, StudentNo = studentNo, Name = name, Faculty = faculty, Department = department, Email = email?.Trim().ToLowerInvariant() ?? "", Phone = phone, Iban = TurkishIban.Normalize(iban), RegistrationYear = start.Year };
-        var validation = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
-        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(person, new(person), validation, true) || !System.Text.RegularExpressions.Regex.IsMatch(tcNo ?? "", @"^[1-9][0-9]{10}$") || !TurkishIban.IsValid(person.Iban) || start == default) return BadRequest("Profil alanları geçersiz.");
-        var existing = await db.Students.SingleOrDefaultAsync(p => p.TcNo == tcNo);
-        if (existing != null) return BadRequest("Öğrenci zaten kayıtlı. Yeni katılım dönemi kullanınız.");
-        if (await db.Students.AnyAsync(p => p.StudentNo == studentNo || p.Email == person.Email)) return Conflict("Mükerrer numara/e-posta.");
-        person.AcademicDepartment=await DepartmentFor(faculty,department);
-        if(!person.AcademicDepartment.Active)return BadRequest("Bölüm pasif.");
-        db.Students.Add(person); db.Participations.Add(new() { Student = person, Start = start, IsReserve = isReserve }); Audit("Öğrenci kaydı", person.Id);
-        try { await db.SaveChangesAsync(); } catch (DbUpdateException) { return Conflict("Kayıt veri bütünlüğü kuralına uymuyor."); }
-        return Done("Öğrenci ve ilk katılım dönemi kaydedildi.");
+        return access.Role == "SECRETARY"
+            ? StatusCode(410, "Tekil öğrenci kaydı kapatıldı. Excel öğrenci kayıtları ekranından toplu içe aktarma yapınız.")
+            : StatusCode(403);
     }
 
     [HttpPost, ValidateAntiForgeryToken]

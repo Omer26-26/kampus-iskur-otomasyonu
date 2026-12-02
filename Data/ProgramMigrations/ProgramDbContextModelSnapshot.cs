@@ -3178,6 +3178,133 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.StudentRegistrationBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("Faculty")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Fakulte");
+
+                    b.Property<string>("FileSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("DosyaSha256");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("int")
+                        .HasColumnName("SatirSayisi");
+
+                    b.Property<string>("SourceFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("KaynakDosyaAd");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("YuklendiZaman");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("YuklendiYapan");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Faculty", "FileSha256")
+                        .IsUnique();
+
+                    b.ToTable("ProgramOgrenciKayitPaketleri", (string)null);
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.StudentRegistrationRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("ActiveKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("AktifAnahtar");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PaketId");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Bolum");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("AdSoyad");
+
+                    b.Property<string>("Iban")
+                        .IsRequired()
+                        .HasMaxLength(26)
+                        .HasColumnType("nvarchar(26)")
+                        .HasColumnName("Iban");
+
+                    b.Property<bool>("IsReserve")
+                        .HasColumnType("bit")
+                        .HasColumnName("YedekMi");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Telefon");
+
+                    b.Property<int>("SourceRow")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakSatir");
+
+                    b.Property<DateOnly>("Start")
+                        .HasColumnType("date")
+                        .HasColumnName("Baslangic");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Durum");
+
+                    b.Property<Guid?>("StudentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OgrenciId");
+
+                    b.Property<string>("TcNo")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("TcNo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActiveKey")
+                        .IsUnique()
+                        .HasFilter("[AktifAnahtar] IS NOT NULL");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("BatchId", "SourceRow")
+                        .IsUnique();
+
+                    b.ToTable("ProgramOgrenciKayitSatirlari", (string)null);
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.TaskEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3803,6 +3930,24 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.Navigation("WorkUnit");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.StudentRegistrationRow", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.StudentRegistrationBatch", "Batch")
+                        .WithMany("Rows")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IskurOtomasyonu.Models.ProgramStudent", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.TaskEvaluation", b =>
                 {
                     b.HasOne("IskurOtomasyonu.Models.ProgramTask", "Task")
@@ -3888,6 +4033,11 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramTask", b =>
                 {
                     b.Navigation("Evaluations");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.StudentRegistrationBatch", b =>
+                {
+                    b.Navigation("Rows");
                 });
 #pragma warning restore 612, 618
         }

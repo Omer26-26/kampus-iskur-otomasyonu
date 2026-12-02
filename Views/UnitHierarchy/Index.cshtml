@@ -133,7 +133,7 @@
                         a.Kind == "Actual" && a.From <= Model.Today &&
                         (a.Until == null || a.Until >= Model.Today)).OrderByDescending(a => a.From).FirstOrDefault();
                     var currentName = actual == null ? student.Unit : UnitName(actual.UnitId);
-                    <tr><td data-label="Seç"><input type="checkbox" name="participationIds" value="@student.Id" disabled="@(!eligible)" aria-label="@student.Student.Name seç" /></td><td data-label="Öğrenci">@student.Student.Name · @student.Student.StudentNo</td><td data-label="Bölüm">@student.Student.Department</td><td data-label="Mevcut birim">@currentName</td><td data-label="Durum">@(eligible ? "Aktif" : "Pasif")</td></tr>
+                    <tr><td data-label="Seç"><input type="checkbox" name="participationIds" value="@student.Id" disabled="@(!eligible)" aria-label="@student.Student.Name seç" /></td><td data-label="Öğrenci"><button type="button" class="student-name-link" data-student-detail-id="@student.Id" data-student-detail-date="@today" aria-label="@student.Student.Name öğrenci bilgisini aç">@student.Student.Name</button> · @student.Student.StudentNo</td><td data-label="Bölüm">@student.Student.Department</td><td data-label="Mevcut birim">@currentName</td><td data-label="Durum">@(eligible ? "Aktif" : "Pasif")</td></tr>
                 }
             </tbody></table></div>
             <div class="d-flex flex-wrap gap-3 align-items-end">
@@ -160,7 +160,7 @@
             var personal = Model.PersonalAssignments.FirstOrDefault(a => a.ParticipationId == participant.Id && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
             var selectableUnits = secretary ? Model.Units.Where(u => u.ParentUnitId == null || u.OutsideFaculty) : Model.Units.Where(u => u.ParentUnitId != null);
             <article class="card p-3 mb-2">
-                <h3>@participant.Student.Name <small class="text-muted">@participant.Student.StudentNo</small></h3>
+                <h3><button type="button" class="student-name-link" data-student-detail-id="@participant.Id" data-student-detail-date="@today" aria-label="@participant.Student.Name öğrenci bilgisini aç">@participant.Student.Name</button> <small class="text-muted">@participant.Student.StudentNo</small></h3>
                 <p class="mb-1">@participant.Student.Department · İlk sorumlu: @(initial == null ? "Atanmadı" : UnitName(initial.UnitId)) · Fiilî yer: @(actual == null ? participant.Unit : UnitName(actual.UnitId))</p>
                 <p class="product-help">Sorumlu Personel: @(personal == null ? "Birim atamasına göre" : StaffName(personal.StaffId))</p>
                 @if (secretary && Model.CanProvisionAccounts) {

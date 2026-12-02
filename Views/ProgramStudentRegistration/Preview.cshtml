@@ -1,0 +1,16 @@
+@model IskurOtomasyonu.Models.StudentRegistrationPreviewPage
+@{ ViewData["Title"] = "Excel kayıt önizlemesi"; var invalid = Model.Lines.Count(line => line.Status.State == "Invalid"); var pending = Model.Lines.Count(line => line.Status.State == "Pending"); var existing = Model.Lines.Count(line => line.Status.State == "ExistingStudent"); var repeated = Model.Lines.Count(line => line.Status.State == "AlreadyPending"); }
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"><div><h1 class="h2 mb-1">Excel kayıt önizlemesi</h1><p class="text-muted mb-0">@Model.FileName · @Model.Lines.Count satır</p></div><a asp-action="Index" class="btn btn-outline-secondary">Dosya seçimine dön</a></div>
+    @if(Model.ExistingBatchId is Guid batchId){<div class="alert alert-warning" role="alert">Bu dosya daha önce aktarıldı. <a asp-action="Detail" asp-route-id="@batchId">Önceki aktarımı aç</a>.</div>}
+    @if(invalid > 0){<div class="alert alert-danger" role="alert">@invalid satırda doğrulama hatası var. Dosyayı düzeltip yeniden yükleyiniz; hiçbir satır aktarılmadı.</div>}
+    <div class="alert alert-info" role="note">@pending yeni hazırlık kaydı, @existing sistemde mevcut kayıt, @repeated önceki hazırlık kaydı. Yeni satırlar öğrenci numarası ve e-posta tamamlanmadan aktif hesap veya katılım oluşturmaz.</div>
+    <div class="table-responsive card mb-3"><table class="table table-striped align-middle mb-0"><thead><tr><th>Excel satırı</th><th>Ad soyad</th><th>T.C.</th><th>Bölüm</th><th>Telefon</th><th>Tür</th><th>Başlangıç</th><th>IBAN</th><th>Sonuç</th></tr></thead><tbody>
+        @foreach(var line in Model.Lines)
+        {
+            var row = line.Source;
+            <tr><td>@row.SourceRow</td><td>@row.FullName</td><td>@row.TcNo</td><td>@row.Department</td><td>@row.Phone</td><td>@(row.IsReserve ? "Yedek" : "Asil")</td><td>@row.Start?.ToString("dd.MM.yyyy")</td><td class="text-nowrap">@row.Iban</td><td>@line.Status.Message</td></tr>
+        }
+    </tbody></table></div>
+    @if(Model.PreviewToken is string token){<form asp-action="Apply" method="post"><input type="hidden" name="token" value="@token"/><button class="btn btn-primary" type="submit">@pending yeni satırı hazırlık listesine aktar</button><p class="form-text">Aktarım tüm satırları tek işlemde kaydeder. T.C. eşleşmeleri yalnız bilgi amacıyla dosya kaydında görünür.</p></form>}
+</div>

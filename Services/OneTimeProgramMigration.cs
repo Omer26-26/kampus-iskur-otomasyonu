@@ -9,11 +9,13 @@ internal static class OneTimeProgramMigration
     internal const string NovemberReleaseMarkerFileName = "apply-program-migrations-20261123.once";
     internal const string TurkishSchemaMarkerFileName = "apply-program-migrations-20261130.once";
     internal const string PlacementCohortMarkerFileName = "apply-program-migrations-20261201.once";
+    internal const string StudentRegistrationMarkerFileName = "apply-program-migrations-20261202.once";
     private const string NovemberReleaseBaseline = "20261117182712_WeeklyClassSchedule";
     private const string TurkishSchemaBaseline = "20261123152133_ProgramPlanDraft";
     private const string TurkishSchemaMigration = "20261130164924_TurkishPhysicalDatabaseNames";
     private const string TurkishLegacySnapshotMigration = "20261130165102_TurkishLegacySnapshot";
     private const string PlacementCohortMigration = "20261201161239_PlacementCohortStaging";
+    private const string StudentRegistrationMigration = "20261202185256_StudentRegistrationExcelStaging";
 
     private static readonly HashSet<string> AllowedMigrations =
     [
@@ -40,6 +42,10 @@ internal static class OneTimeProgramMigration
     [
         PlacementCohortMigration
     ];
+    private static readonly HashSet<string> StudentRegistrationMigrations =
+    [
+        StudentRegistrationMigration
+    ];
 
     internal static async Task ApplyIfRequestedAsync(WebApplication app)
     {
@@ -48,11 +54,14 @@ internal static class OneTimeProgramMigration
         var releaseMarker = Path.Combine(markerDirectory, NovemberReleaseMarkerFileName);
         var turkishSchemaMarker = Path.Combine(markerDirectory, TurkishSchemaMarkerFileName);
         var placementCohortMarker = Path.Combine(markerDirectory, PlacementCohortMarkerFileName);
+        var studentRegistrationMarker = Path.Combine(markerDirectory, StudentRegistrationMarkerFileName);
         var legacyRequested = File.Exists(legacyMarker);
         var releaseRequested = File.Exists(releaseMarker);
         var turkishSchemaRequested = File.Exists(turkishSchemaMarker);
         var placementCohortRequested = File.Exists(placementCohortMarker);
-        if (!legacyRequested && !releaseRequested && !turkishSchemaRequested && !placementCohortRequested)
+        var studentRegistrationRequested = File.Exists(studentRegistrationMarker);
+        if (!legacyRequested && !releaseRequested && !turkishSchemaRequested &&
+            !placementCohortRequested && !studentRegistrationRequested)
         {
             // The current models require the renamed physical schema. Do not serve
             // requests against the previous schema when an operator forgot the marker.
@@ -65,6 +74,10 @@ internal static class OneTimeProgramMigration
                     throw new InvalidOperationException(
                         $"Database schema is older than this application. Apply {TurkishSchemaMigration} " +
                         $"with the {TurkishSchemaMarkerFileName} marker before starting the site.");
+                if (!applied.Contains(StudentRegistrationMigration, StringComparer.Ordinal))
+                    throw new InvalidOperationException(
+                        $"Database schema is older than this application. Apply {StudentRegistrationMigration} " +
+                        $"with the {StudentRegistrationMarkerFileName} marker before starting the site.");
                 var legacyFactory = readinessScope.ServiceProvider.GetRequiredService<IDbContextFactory<LegacyDbContext>>();
                 await using var legacyDb = await legacyFactory.CreateDbContextAsync();
                 var legacyApplied = await legacyDb.Database.GetAppliedMigrationsAsync();
@@ -76,20 +89,24 @@ internal static class OneTimeProgramMigration
             return;
         }
         if ((legacyRequested ? 1 : 0) + (releaseRequested ? 1 : 0) +
-            (turkishSchemaRequested ? 1 : 0) + (placementCohortRequested ? 1 : 0) > 1)
+            (turkishSchemaRequested ? 1 : 0) + (placementCohortRequested ? 1 : 0) +
+            (studentRegistrationRequested ? 1 : 0) > 1)
             throw new InvalidOperationException("One-time migration stopped: multiple migration markers are present.");
 
-        var marker = placementCohortRequested ? placementCohortMarker :
+        var marker = studentRegistrationRequested ? studentRegistrationMarker :
+            placementCohortRequested ? placementCohortMarker :
             turkishSchemaRequested ? turkishSchemaMarker : releaseRequested ? releaseMarker : legacyMarker;
-        var allowedMigrations = placementCohortRequested ? PlacementCohortMigrations :
+        var allowedMigrations = studentRegistrationRequested ? StudentRegistrationMigrations :
+            placementCohortRequested ? PlacementCohortMigrations :
             turkishSchemaRequested ? TurkishSchemaMigrations : releaseRequested ? NovemberReleaseMigrations : AllowedMigrations;
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProgramDbContext>();
-        if (releaseRequested || turkishSchemaRequested || placementCohortRequested)
+        if (releaseRequested || turkishSchemaRequested || placementCohortRequested || studentRegistrationRequested)
         {
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToHashSet(StringComparer.Ordinal);
-            var baseline = placementCohortRequested ? TurkishSchemaMigration :
+            var baseline = studentRegistrationRequested ? PlacementCohortMigration :
+                placementCohortRequested ? TurkishSchemaMigration :
                 turkishSchemaRequested ? TurkishSchemaBaseline : NovemberReleaseBaseline;
             if (!applied.Contains(baseline))
                 throw new InvalidOperationException(

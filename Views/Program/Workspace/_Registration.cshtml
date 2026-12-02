@@ -6,12 +6,7 @@
     </div>
 }
 @if(Model.Role=="SECRETARY"){
-    <div class="product-grid">
-        <section class="product-panel"><div class="product-panel-heading"><h2>Katılım başlangıcını doğrula</h2><p>Hesabı bulunan, katılım dönemi henüz açılmamış öğrenciler.</p></div>
-        @if(Model.AwaitingParticipation.Any()){<form asp-action="StartParticipation" method="post"><label>Öğrenci<select name="studentId" required class="form-select"><option value="">Öğrenci seçiniz</option>@foreach(var student in Model.AwaitingParticipation){<option value="@student.Id">@student.Name · @student.StudentNo</option>}</select></label><label>Doğrulanmış başlangıç tarihi<input name="start" type="date" required class="form-control"/></label><label>Katılım türü<select name="isReserve" class="form-select"><option value="false">Asil</option><option value="true">Yedek</option></select></label><button class="btn btn-primary">Katılımı başlat</button></form>}else{<div class="product-inline-empty"><h3>Başlangıç bekleyen öğrenci yok</h3><p>Bu alanda yalnız yetki alanınızdaki kayıtlar gösterilir.</p></div>}
-        </section>
-    </div>
-    <partial name="~/Views/Program/Workspace/_RegisterForm.cshtml" model="Model"/>
+    @await Component.InvokeAsync("StudentRegistrationTable")
 }
 @if(Model.Role=="SUPER"){
     <div class="product-grid">

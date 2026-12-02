@@ -6,6 +6,8 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<RegistrationPeriod> RegistrationPeriods => Set<RegistrationPeriod>();
     public DbSet<PlacementCohortBatch> PlacementCohortBatches => Set<PlacementCohortBatch>();
     public DbSet<PlacementCohortRow> PlacementCohortRows => Set<PlacementCohortRow>();
+    public DbSet<StudentRegistrationBatch> StudentRegistrationBatches => Set<StudentRegistrationBatch>();
+    public DbSet<StudentRegistrationRow> StudentRegistrationRows => Set<StudentRegistrationRow>();
     public DbSet<ManualRegistrationReview> ManualRegistrationReviews => Set<ManualRegistrationReview>();
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<EnrollmentOverride> EnrollmentOverrides => Set<EnrollmentOverride>();
@@ -74,6 +76,14 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<PlacementCohortRow>().HasIndex(x => new { x.BatchId, x.SourceNumber }).IsUnique();
         b.Entity<PlacementCohortRow>().HasIndex(x => x.PilotLoginId).IsUnique()
             .HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[PilotLoginId] IS NOT NULL"));
+        b.Entity<StudentRegistrationBatch>().ToTable("ProgramStudentRegistrationBatch");
+        b.Entity<StudentRegistrationBatch>().HasIndex(x => new { x.Faculty, x.FileSha256 }).IsUnique();
+        b.Entity<StudentRegistrationRow>().ToTable("ProgramStudentRegistrationRow");
+        b.Entity<StudentRegistrationRow>().HasOne(x => x.Batch).WithMany(x => x.Rows).HasForeignKey(x => x.BatchId);
+        b.Entity<StudentRegistrationRow>().HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
+        b.Entity<StudentRegistrationRow>().HasIndex(x => new { x.BatchId, x.SourceRow }).IsUnique();
+        b.Entity<StudentRegistrationRow>().HasIndex(x => x.ActiveKey).IsUnique()
+            .HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[ActiveKey] IS NOT NULL"));
         b.Entity<DocumentReview>().HasIndex(x=>x.ApplicationId);
         b.Entity<EnrollmentOverride>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x=>x.MemberId);
         b.Entity<EnrollmentOverride>().HasOne<Participation>().WithMany().HasForeignKey(x=>x.ParticipationId);

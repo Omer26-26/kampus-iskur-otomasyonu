@@ -45,7 +45,7 @@
     {
         <section class="product-panel mt-3">
             <div class="product-panel-heading">
-                <div><h2>@period.Student.Name @if(IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(period.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2><p>@period.Student.StudentNo · @period.Student.Faculty · @period.Student.Department</p></div>
+                <div><h2><button type="button" class="student-name-link" data-student-detail-id="@period.Id" aria-label="@period.Student.Name öğrenci bilgisini aç">@period.Student.Name</button> @if(IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(period.Student.StudentNo)){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2><p>@period.Student.StudentNo · @period.Student.Faculty · @period.Student.Department</p></div>
                 <span class="product-status">@period.Start.ToString("dd.MM.yyyy") tarihinden beri</span>
             </div>
             <dl class="program-profile-grid">

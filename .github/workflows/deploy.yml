@@ -45,6 +45,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify deployment schema guard
+        run: python -m unittest Verification.test_deploy_ftps
+
       - name: Check FTPS upload and rename
         run: python scripts/ftps_probe.py
 
@@ -54,6 +57,16 @@ jobs:
 
       - name: Verify application rules
         run: dotnet run --project Verification/Verification.csproj --configuration Release
+
+      - name: Verify bulk leave, Excel registration and student lookup
+        shell: pwsh
+        run: |
+          dotnet run --project Verification/Verification.csproj --configuration Release -- --bulk-leave-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project Verification/Verification.csproj --configuration Release -- --excel-student-registration-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project Verification/Verification.csproj --configuration Release -- --student-lookup-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify browser scripts
         run: node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs
@@ -76,4 +89,5 @@ jobs:
           --source "$env:RUNNER_TEMP\iskur-publish"
           --revision "$env:GITHUB_SHA"
           --initial-live-revision 2f7a8035ce6d9e868ec78af249a7a9bf3f919782
+          --managed-student-registration-migration
           --health-url https://iskur.omeratici.com/

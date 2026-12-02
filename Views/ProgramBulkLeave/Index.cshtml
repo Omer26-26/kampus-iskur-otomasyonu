@@ -1,0 +1,215 @@
+@model ProgramBulkLeavePage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Toplu izin hakkı";
+    var selected = Model.Form.SelectedIds.ToHashSet();
+    var count = Model.Rows.Count;
+}
+<div class="container-fluid py-4 px-3 px-lg-4">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Toplu izin hakkı düzenleme</h1>
+            <p class="text-secondary mb-0">Öğrencileri filtreleyin, seçin ve değişikliği kaydetmeden önce kişi bazında inceleyin.</p>
+        </div>
+        <a asp-controller="Program" asp-action="Index" asp-route-view="leave" class="btn btn-outline-primary">İzin ekranına dön</a>
+    </header>
+
+    @if (Model.Success is not null)
+    {
+        <div class="alert alert-success" role="status">@Model.Success</div>
+    }
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+
+    <form asp-action="Index" method="get" class="card shadow-sm border-0 mb-3" aria-label="Öğrenci filtreleri">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Öğrencileri bul</h2>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-6 col-lg-2">
+                    <label for="bulk-period" class="form-label">Dönem</label>
+                    <input id="bulk-period" name="period" class="form-control" value="@Model.Form.Period" pattern="20[0-9]{2}-20[0-9]{2}" required />
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label for="bulk-department" class="form-label">Bölüm</label>
+                    <select id="bulk-department" name="department" class="form-select">
+                        <option value="">Tüm bölümler</option>
+                        @foreach (var department in Model.Departments)
+                        {
+                            <option value="@department" selected="@(Model.Form.Department == department)">@department</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label for="bulk-unit" class="form-label">Birim</label>
+                    <select id="bulk-unit" name="unitId" class="form-select">
+                        <option value="">Tüm birimler</option>
+                        @foreach (var unit in Model.Units)
+                        {
+                            <option value="@unit.Id" selected="@(Model.Form.UnitId == unit.Id)">@unit.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label for="bulk-status" class="form-label">Durum</label>
+                    <select id="bulk-status" name="status" class="form-select">
+                        <option value="active" selected="@(Model.Form.Status == "active")">Aktif</option>
+                        <option value="inactive" selected="@(Model.Form.Status == "inactive")">Pasif</option>
+                        <option value="all" selected="@(Model.Form.Status == "all")">Tümü</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label for="bulk-search" class="form-label">Ad veya numara</label>
+                    <input id="bulk-search" name="search" class="form-control" maxlength="100" value="@Model.Form.Search" />
+                </div>
+                <div class="col-12"><button class="btn btn-outline-primary" type="submit">Filtrele</button></div>
+            </div>
+        </div>
+    </form>
+
+    <form asp-action="Preview" method="post" class="card shadow-sm border-0 mb-3" id="bulk-leave-selection">
+        <input type="hidden" name="Period" value="@Model.Form.Period" />
+        <input type="hidden" name="Department" value="@Model.Form.Department" />
+        <input type="hidden" name="UnitId" value="@Model.Form.UnitId" />
+        <input type="hidden" name="Status" value="@Model.Form.Status" />
+        <input type="hidden" name="Search" value="@Model.Form.Search" />
+        <div class="card-body">
+            <h2 class="h5 mb-1">Değişikliği hazırla</h2>
+            <p class="text-secondary small mb-3">Yalnız seçtiğiniz öğrenciler etkilenir. Önizleme değişiklik yapmaz.</p>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-6 col-lg-3">
+                    <label for="bulk-operation" class="form-label">Nasıl değiştirilsin?</label>
+                    <select id="bulk-operation" name="Operation" class="form-select" required>
+                        <option value="increase" selected="@(Model.Form.Operation == "increase")">Artır</option>
+                        <option value="decrease" selected="@(Model.Form.Operation == "decrease")">Azalt</option>
+                        <option value="set" selected="@(Model.Form.Operation == "set")">Toplam hakkı belirle</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label for="bulk-amount" class="form-label">Gün sayısı</label>
+                    <input id="bulk-amount" name="Amount" type="number" class="form-control" min="0" max="140" step="1" value="@Model.Form.Amount" required />
+                </div>
+                <div class="col-lg-7">
+                    <label for="bulk-reason" class="form-label">Gerekçe</label>
+                    <textarea id="bulk-reason" name="Reason" class="form-control" rows="2" minlength="10" maxlength="500" required>@Model.Form.Reason</textarea>
+                </div>
+            </div>
+        </div>
+        <div class="card-body border-top">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h5 mb-0">Öğrenciler <span class="text-secondary fw-normal">(@count)</span></h2>
+                <span class="text-secondary small"><span id="bulk-selected-count">@selected.Count</span> öğrenci seçildi · En fazla 200</span>
+            </div>
+            @if (count == 0)
+            {
+                <p class="alert alert-info mb-0">Bu filtrelere uygun öğrenci bulunamadı.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col"><input id="bulk-select-all" type="checkbox" class="form-check-input" aria-label="Görünen tüm öğrencileri seç" /></th>
+                                <th scope="col">Öğrenci</th><th scope="col">Bölüm</th><th scope="col">Birim</th>
+                                <th scope="col">Durum</th><th scope="col" class="text-end">Toplam / Ayrılmış / Kalan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                var checkboxId = $"bulk-student-{row.ParticipationId:N}";
+                                <tr>
+                                    <td><input id="@checkboxId" type="checkbox" class="form-check-input bulk-student-check" name="SelectedIds" value="@row.ParticipationId" checked="@selected.Contains(row.ParticipationId)" aria-label="@row.StudentName seç" /></td>
+                                    <td><button type="button" class="student-name-link" data-student-detail-id="@row.ParticipationId" aria-label="@row.StudentName öğrenci bilgisini aç">@row.StudentName</button><div class="text-secondary small">@row.StudentNo</div></td>
+                                    <td>@row.Department</td><td>@row.UnitName</td>
+                                    <td><span class="badge @(row.Active ? "text-bg-success" : "text-bg-secondary")">@(row.Active ? "Aktif" : "Pasif")</span></td>
+                                    <td class="text-end">@row.TotalDays / @row.AllocatedDays / @(row.TotalDays - row.AllocatedDays)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="card-footer bg-white border-0 p-3">
+            <button type="submit" class="btn btn-primary" disabled="@(count == 0)">Seçimi önizle</button>
+        </div>
+    </form>
+
+    @if (Model.Preview is { } preview)
+    {
+        <section class="card shadow-sm border-0 mb-4" aria-labelledby="bulk-preview-title">
+            <div class="card-body">
+                <h2 id="bulk-preview-title" class="h5">Kaydetmeden önce kontrol edin</h2>
+                <p class="text-secondary small">@preview.Rows.Count öğrenci seçildi. İşlem kaydedilirken güncel hak ve izin kayıtları tekrar doğrulanır.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Öğrenci</th><th class="text-end">Mevcut hak</th><th class="text-end">Yeni hak</th><th class="text-end">Ayrılmış izin</th><th>Sonuç</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in preview.Rows)
+                            {
+                                <tr>
+                                    <td>@row.StudentName <small class="text-secondary">@row.StudentNo</small></td>
+                                    <td class="text-end">@row.PreviousTotalDays</td>
+                                    <td class="text-end fw-semibold">@row.TotalDays</td>
+                                    <td class="text-end">@row.AllocatedDays</td>
+                                    <td>@if (row.Error is null) { <span class="text-success">Uygun</span> } else { <span class="text-danger">@row.Error</span> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (!preview.CanApply)
+                {
+                    <div class="alert alert-warning mb-0" role="alert">En az bir öğrencinin yeni hakkı kurallara uymuyor. Gün sayısını veya seçimi düzeltip yeniden önizleyin.</div>
+                }
+                else
+                {
+                    <form asp-action="Apply" method="post">
+                        <input type="hidden" name="Period" value="@Model.Form.Period" />
+                        <input type="hidden" name="Department" value="@Model.Form.Department" />
+                        <input type="hidden" name="UnitId" value="@Model.Form.UnitId" />
+                        <input type="hidden" name="Status" value="@Model.Form.Status" />
+                        <input type="hidden" name="Search" value="@Model.Form.Search" />
+                        <input type="hidden" name="Operation" value="@Model.Form.Operation" />
+                        <input type="hidden" name="Amount" value="@Model.Form.Amount" />
+                        <input type="hidden" name="Reason" value="@Model.Form.Reason" />
+                        @for (var index = 0; index < preview.Rows.Count; index++)
+                        {
+                            var row = preview.Rows[index];
+                            <input type="hidden" name="SelectedIds" value="@row.ParticipationId" />
+                            <input type="hidden" name="Expected[@index].ParticipationId" value="@row.ParticipationId" />
+                            <input type="hidden" name="Expected[@index].TotalDays" value="@row.PreviousTotalDays.ToString("0", CultureInfo.InvariantCulture)" />
+                        }
+                        <button type="submit" class="btn btn-primary">@preview.Rows.Count öğrencinin izin hakkını kaydet</button>
+                    </form>
+                }
+            </div>
+        </section>
+    }
+</div>
+<script>
+(() => {
+    const form = document.getElementById('bulk-leave-selection');
+    if (!form) return;
+    const all = form.querySelector('#bulk-select-all');
+    const checks = [...form.querySelectorAll('.bulk-student-check')];
+    const count = form.querySelector('#bulk-selected-count');
+    if (!all || !count) return;
+    function refresh() {
+        const selected = checks.filter(input => input.checked).length;
+        count.textContent = String(selected);
+        all.checked = checks.length > 0 && selected === checks.length;
+        all.indeterminate = selected > 0 && selected < checks.length;
+    }
+    all.addEventListener('change', () => {
+        checks.forEach(input => { input.checked = all.checked; });
+        refresh();
+    });
+    checks.forEach(input => input.addEventListener('change', refresh));
+    refresh();
+})();
+</script>

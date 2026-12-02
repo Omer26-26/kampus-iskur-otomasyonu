@@ -9,7 +9,7 @@
 }
 @if(Model.Role=="STUDENT" && current!=null){
 <section class="student-overview-identity" aria-label="Öğrenci ve çalışma birimi">
-    <div class="student-overview-identity-main"><span class="student-overview-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span><div><small>İŞKUR Gençlik Programı</small><h2>@current.Student.Name</h2><p>@current.Student.Department · @current.Student.StudentNo</p></div></div>
+    <div class="student-overview-identity-main"><span class="student-overview-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span><div><small>İŞKUR Gençlik Programı</small><h2><button type="button" class="student-name-link" data-student-detail-id="@current.Id" aria-label="@current.Student.Name öğrenci bilgisini aç">@current.Student.Name</button></h2><p>@current.Student.Department · @current.Student.StudentNo</p></div></div>
     <div class="student-overview-identity-meta"><span><i class="bi bi-building" aria-hidden="true"></i> @current.Unit</span><span><i class="bi bi-calendar-check" aria-hidden="true"></i> @current.Start.ToString("dd.MM.yyyy") – @(current.End?.ToString("dd.MM.yyyy")??"Devam ediyor")</span><span class="student-overview-state">@(current.Student.Active && current.Start <= AttendanceService.Today && (current.End == null || current.End >= AttendanceService.Today) ? "Aktif" : "Pasif")</span></div>
 </section>
 }

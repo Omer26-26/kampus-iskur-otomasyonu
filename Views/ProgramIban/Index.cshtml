@@ -11,7 +11,7 @@
     {
         var pilot = SyntheticAccountCatalog.IsSyntheticStudentNo(row.StudentNo);
         <section class="card p-3 mb-3">
-            <h2 class="h5">@row.Name <small>· @row.StudentNo</small> @if(pilot){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2>
+            <h2 class="h5"><button type="button" class="student-name-link" data-student-detail-student-id="@row.StudentId" aria-label="@row.Name öğrenci bilgisini aç">@row.Name</button> <small>· @row.StudentNo</small> @if(pilot){<span class="badge text-bg-warning">TEST KAYDI</span>}</h2>
             <p><strong>IBAN:</strong> @row.Iban · <strong>Beyan edilen hesap sahibi:</strong> @(string.IsNullOrWhiteSpace(row.OwnerName)?"Henüz beyan edilmedi":row.OwnerName)</p>
             <p><strong>Durum:</strong> @(row.Status=="Verified"?"Doğrulandı":row.Status=="Rejected"?"Reddedildi":"Doğrulanmadı") @if(!string.IsNullOrWhiteSpace(row.Source)){<span>· Kaynak: @row.Source</span>}</p>
             @if(pilot) { <p class="alert alert-warning mb-0">Sentetik pilot hesabı için gerçek IBAN beyanı veya doğrulama yapılmaz.</p> }

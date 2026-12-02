@@ -27,6 +27,9 @@ if(args.Contains("--leave-rules-tests")){LeaveRulesTests.Run();return;}
 if(args.Contains("--leave-notification-tests")){var count=0;await LeaveNotificationTests.Run((ok,name)=>{if(!ok)throw new Exception(name);count++;});Console.WriteLine($"Leave notification: {count}/{count}");return;}
 if(args.Contains("--direct-leave-api-tests")){await DirectLeaveApiTests.Run();return;}
 if(args.Contains("--leave-entitlement-api-tests")){await LeaveEntitlementApiTests.Run();return;}
+if(args.Contains("--bulk-leave-tests")){await BulkLeaveTests.Run();return;}
+if(args.Contains("--excel-student-registration-tests")){await ExcelStudentRegistrationTests.Run();return;}
+if(args.Contains("--student-lookup-tests")){await StudentLookupTests.Run();return;}
 if(args.Contains("--training-rules-tests")){TrainingRulesTests.Run();return;}
 if(args.Contains("--training-document-tests")){await TrainingDocumentFilesTests.Run();return;}
 if(args.Contains("--unit-hierarchy-tests")){await UnitHierarchyTests.Run();return;}
@@ -495,8 +498,8 @@ Check(await managerApi.ApprovePlan(draftPlan.Id,true,"Tekrar") is ConflictObject
 var rejectedReport=(ViewResult)await controller.Report(2026,9,null,null,null,null);
 Check(((List<string[]>)rejectedReport.Model!).Single()[10]=="0","Reddedilen plan devamsızlık üretmez");
 Check(await controller.Plan(other.Id,2026,11,nextDates,nextDates.Select(_=>"Tam").ToArray(),nextDates.Select(_=>false).ToArray(),true,null) is StatusCodeResult {StatusCode:403},"Başka öğrencinin planına doğrudan API erişimi reddi");
-Check(await managerApi.Register(person.TcNo,"233301004","Mükerrer",person.Faculty,person.Department,"duplicate@example.invalid","05000000000",person.Iban,new(2026,11,1)) is BadRequestObjectResult,"Mükerrer öğrenci kayıt uç noktası reddi");
-Check(await managerApi.Register("bozuk","233301005","Geçersiz",person.Faculty,person.Department,"bad","x","TR1",new(2026,11,1)) is BadRequestObjectResult,"Hatalı öğrenci profil alanları reddi");
+Check(managerApi.Register(person.TcNo,"233301004","Mükerrer",person.Faculty,person.Department,"duplicate@example.invalid","05000000000",person.Iban,new(2026,11,1)) is ObjectResult{StatusCode:410},"Tekil öğrenci kayıt uç noktası kapalıdır");
+Check(managerApi.Register("bozuk","233301005","Geçersiz",person.Faculty,person.Department,"bad","x","TR1",new(2026,11,1)) is ObjectResult{StatusCode:410},"Tekil kayıt doğrulamasına ulaşılmaz");
 var invalidMemberApi=new UyelerController(null!,null!,null!,null!,null!){ControllerContext=new(){HttpContext=new DefaultHttpContext{Session=session}}};
 invalidMemberApi.ModelState.AddModelError("StudentNo","Öğrenci numarası zorunludur.");
 Check(await invalidMemberApi.Edit(new MemberViewModel{StudentNo=null!,Faculty=FacultyConstants.Faculties[0]}) is ViewResult,"Boş öğrenci numarası 500 yerine doğrulama formuna döner");
@@ -574,11 +577,11 @@ Check((await Dashboard(controller)).AccountProfile?.Id==person.Id,"Öğrenci pro
 Check(await controller.Profile(p.Id,"updated@example.invalid","05000000009") is RedirectToActionResult&&await db.Students.AsNoTracking().AnyAsync(s=>s.Id==person.Id&&s.Email=="updated@example.invalid"&&s.Phone=="05000000009"),"İletişim güncellemesi veritabanında kalıcıdır");
 Check(await controller.Profile(p.Id,"gecersiz","05000000009") is BadRequestResult,"Geçersiz profil güncellemesi reddedilir");
 Check((await Dashboard(controller)).Plans.Any(x=>x.Id==plan.Id&&x.Days.Count>0),"Kaydedilmiş aylık plan tekrar açılınca yüklenir");
-Check(await managerApi.Register("10000000999","233301099","Yeni Sentetik Öğrenci",facultyName,"Test Bölümü","new-case@example.invalid","05000000099","TR900000000000000000000099",new(2026,10,1)) is RedirectToActionResult&&await db.Participations.AnyAsync(x=>x.Student.StudentNo=="233301099"),"Yeni öğrenci ve katılım veritabanına eklenir");
+Check(managerApi.Register("10000000999","233301099","Yeni Sentetik Öğrenci",facultyName,"Test Bölümü","new-case@example.invalid","05000000099","TR900000000000000000000099",new(2026,10,1)) is ObjectResult{StatusCode:410}&&!await db.Participations.AnyAsync(x=>x.Student.StudentNo=="233301099"),"Tekil öğrenci kaydı katılım oluşturmaz");
 var basicStudentCount=await db.Students.CountAsync();
-Check(await scopedLocationApi.Register("10000000888","233301088","Yetkisiz Fakülte", "Başka fakülte","Test","foreign@example.invalid","05000000088","TR000000000000000000000088",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
+Check(scopedLocationApi.Register("10000000888","233301088","Yetkisiz Fakülte", "Başka fakülte","Test","foreign@example.invalid","05000000088","TR000000000000000000000088",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
     && await db.Students.CountAsync()==basicStudentCount,"BASIC TC-013: Başka fakülte kaydı reddedilir ve öğrenci sayısı değişmez");
-Check(await controller.Register("10000000887","233301087","Yetkisiz Öğrenci",facultyName,"Test","student-create@example.invalid","05000000087","TR000000000000000000000087",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
+Check(controller.Register("10000000887","233301087","Yetkisiz Öğrenci",facultyName,"Test","student-create@example.invalid","05000000087","TR000000000000000000000087",new(2026,10,1)) is StatusCodeResult{StatusCode:403}
     && await db.Students.CountAsync()==basicStudentCount,"BASIC TC-029: Öğrenci kayıt ekleyemez ve veritabanı değişmez");
 var combinedDashboard=await Dashboard(managerApi,person.Department,advisor,person.Id);
 Check(combinedDashboard.Students.Any(x=>x.Id==p.Id)&&combinedDashboard.Students.All(x=>x.Student.Department==person.Department&&x.AdvisorId==advisor&&x.StudentId==person.Id),"BASIC TC-026: Birleşik bölüm danışman öğrenci filtreleri birlikte uygulanır");

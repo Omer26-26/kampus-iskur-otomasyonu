@@ -1,0 +1,23 @@
+@model IskurOtomasyonu.Models.StudentQuickDetail
+@{
+    var today = IskurOtomasyonu.Services.ProgramRules.Today(TimeProvider.System.GetUtcNow());
+    var current = Model.Active && Model.Start <= today && (Model.End is null || Model.End >= today);
+}
+<div class="student-detail-heading" data-student-id="@Model.StudentId">
+    <span class="student-detail-eyebrow">ÖĞRENCİ KAYDI</span>
+    <h2 id="student-detail-title">@Model.Name</h2>
+    <p>@Model.StudentNo · @Model.Department</p>
+</div>
+<div class="student-detail-status"><span class="badge @(current ? "text-bg-success" : "text-bg-secondary")">@(current ? "Aktif katılım" : "Pasif katılım")</span></div>
+<dl class="student-detail-grid">
+    <div><dt>Fakülte</dt><dd>@Model.Faculty</dd></div>
+    <div><dt>Birim</dt><dd>@Model.Unit</dd></div>
+    <div><dt>Program başlangıcı</dt><dd>@Model.Start.ToString("dd.MM.yyyy")</dd></div>
+    <div><dt>Program bitişi</dt><dd>@(Model.End?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</dd></div>
+    <div><dt>Son plan durumu</dt><dd>@(Model.LatestPlanState ?? "Plan bulunamadı")</dd></div>
+    <div><dt>Açık görev</dt><dd>@Model.OpenTasks</dd></div>
+</dl>
+<div class="student-detail-actions">
+    <a asp-controller="Program" asp-action="Index" asp-route-view="registration" asp-route-student="@Model.StudentId" class="btn btn-outline-primary">Kayıt ayrıntıları</a>
+    <a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-student="@Model.StudentId" class="btn btn-primary">Çalışma planı</a>
+</div>

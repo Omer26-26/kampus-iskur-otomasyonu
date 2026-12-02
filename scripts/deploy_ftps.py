@@ -2,8 +2,8 @@
 
 The FTP account must be scoped to the *existing* iskur.omeratici.com document
 root. The script never uploads local configuration or touches live App_Data,
-except for its own deployment state. Explicit TLS and certificate validation
-are required. No database migrations run here.
+except for its own deployment state and the reviewed one-time registration
+migration marker. Explicit TLS and certificate validation are required.
 """
 
 from __future__ import annotations
@@ -29,6 +29,20 @@ from urllib.request import Request, urlopen
 
 STATE_PATH = "App_Data/codex-deploy-state.json"
 OFFLINE_PATH = "app_offline.htm"
+STUDENT_REGISTRATION_MARKER = "App_Data/apply-program-migrations-20261202.once"
+STUDENT_REGISTRATION_MIGRATION = (
+    "data/programmigrations/20261202185256_studentregistrationexcelstaging.cs"
+)
+STUDENT_REGISTRATION_SCHEMA_FILES = {
+    STUDENT_REGISTRATION_MIGRATION,
+    "data/programmigrations/20261202185256_studentregistrationexcelstaging.designer.cs",
+    "data/programmigrations/programdbcontextmodelsnapshot.cs",
+    "data/programdbcontext.cs",
+    "data/turkishdatabasenames.cs",
+    "services/onetimeprogrammigration.cs",
+}
+REVIEWED_REGISTRATION_BASE = "29cd8b7e5054aa35cfc6336884f0b912992a9bc7"
+REVIEWED_REGISTRATION_SCHEMA_SHA256 = "83d45326aa08977c9ef5f9b6d035443851af9b95afb4efce862d692887c5f103"
 CERT_PATH = Path(__file__).with_name("mt-victoria-ftps.pem")
 CERT_SHA256 = "c8d9c5951908ea498b43c1a298ad06d1666a8b5c923f9d589c517a6c22256126"
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -38,6 +52,7 @@ SCHEMA_PATHS = (
     "data/applicationdbcontext.cs",
     "data/legacydbcontext.cs",
     "data/programdbcontext.cs",
+    "data/turkishdatabasenames.cs",
     "services/onetimeprogrammigration.cs",
     "services/onetimeplacementcohortimport.cs",
     "services/onetimerealsuperbootstrap.cs",
@@ -204,9 +219,34 @@ def git_changes(base: str, revision: str) -> list[str]:
     return result.stdout.splitlines()
 
 
-def ensure_schema_ready(paths: list[str], manually_applied: bool) -> None:
-    changed = [path for path in paths if path.lower().startswith(SCHEMA_PATHS)]
+def reviewed_registration_schema_matches() -> bool:
+    root = Path(__file__).resolve().parent.parent
+    digest = hashlib.sha256()
+    for relative in sorted(STUDENT_REGISTRATION_SCHEMA_FILES):
+        path = root / relative
+        if not path.is_file():
+            return False
+        digest.update(relative.encode("ascii"))
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest() == REVIEWED_REGISTRATION_SCHEMA_SHA256
+
+
+def ensure_schema_ready(
+    paths: list[str], manually_applied: bool, managed_registration: bool = False,
+    base_revision: str | None = None,
+) -> bool:
+    changed = [path.lower().replace("\\", "/") for path in paths
+               if path.lower().replace("\\", "/").startswith(SCHEMA_PATHS)]
     if changed and not manually_applied:
+        if (managed_registration and base_revision == REVIEWED_REGISTRATION_BASE and
+                STUDENT_REGISTRATION_MIGRATION in changed and
+                "services/onetimeprogrammigration.cs" in changed and
+                "data/programdbcontext.cs" in changed and
+                set(changed).issubset(STUDENT_REGISTRATION_SCHEMA_FILES) and
+                reviewed_registration_schema_matches()):
+            print("Reviewed Excel-registration schema change will run through its "
+                  "one-time marker at application startup.", flush=True)
+            return True
         print("Database-related changes require manual live SQL review before publication:")
         for path in changed:
             print(f"  {path}")
@@ -214,6 +254,7 @@ def ensure_schema_ready(paths: list[str], manually_applied: bool) -> None:
             "No files were deployed. Apply/check the SQL changes, then run this "
             "workflow manually with schema_already_applied enabled."
         )
+    return False
 
 
 def ensure_directories(ftp: FTP_TLS, relative: str, made: set[str]) -> None:
@@ -368,9 +409,11 @@ def deploy(args: argparse.Namespace) -> None:
             print("This commit is already deployed.")
             return
         changes = git_changes(base, args.revision)
-        ensure_schema_ready(
+        run_registration_migration = ensure_schema_ready(
             changes,
             os.environ.get("ISKUR_SCHEMA_ALREADY_APPLIED", "").lower() in {"true", "1"},
+            args.managed_student_registration_migration,
+            base,
         )
         # Listing and state reads are finished. Start data writes on a clean
         # control channel to avoid carrying a delayed completion reply into STOR.
@@ -391,6 +434,7 @@ def deploy(args: argparse.Namespace) -> None:
         offline_created = False
         live_healthy = False
         rollback_complete = False
+        migration_marker_created = False
         try:
             if changed_files:
                 # An NLST transfer immediately before STOR may leave an extra
@@ -418,6 +462,16 @@ def deploy(args: argparse.Namespace) -> None:
                 write_offline(ftp)
                 # Let ASP.NET Core Module stop the process before swapping DLLs.
                 time.sleep(5)
+                if run_registration_migration:
+                    if remote_file_exists(ftp, STUDENT_REGISTRATION_MARKER):
+                        raise RuntimeError("The registration migration marker already exists; "
+                                           "inspect the previous migration attempt first")
+                    marker_contents = f"reviewed-release:{args.revision}\n".encode("ascii")
+                    ftp.storbinary(f"STOR {STUDENT_REGISTRATION_MARKER}",
+                                   io.BytesIO(marker_contents))
+                    migration_marker_created = True
+                    if ftp.size(STUDENT_REGISTRATION_MARKER) != len(marker_contents):
+                        raise RuntimeError("Registration migration marker upload was incomplete")
                 for index, relative in enumerate(sorted(changed_files), 1):
                     backup = f"{relative}.codex-backup-{nonce}" if remote_file_exists(ftp, relative) else None
                     swaps.append({"destination": relative, "backup": backup})
@@ -429,8 +483,11 @@ def deploy(args: argparse.Namespace) -> None:
                 ftp.delete(OFFLINE_PATH)
                 offline_created = False
             health_check(args.health_url)
-            live_healthy = True
             ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+            if run_registration_migration and remote_file_exists(ftp, STUDENT_REGISTRATION_MARKER):
+                raise RuntimeError("Site responded, but the registration migration marker "
+                                   "was not consumed; release was not verified")
+            live_healthy = True
             state = {
                 "revision": args.revision,
                 "deployedAtUtc": datetime.now(timezone.utc).isoformat(),
@@ -448,6 +505,8 @@ def deploy(args: argparse.Namespace) -> None:
                         write_offline(ftp)
                         time.sleep(5)
                     rollback(ftp, swaps)
+                    if migration_marker_created:
+                        remove_if_present(ftp, STUDENT_REGISTRATION_MARKER)
                     remove_if_present(ftp, OFFLINE_PATH)
                     offline_created = False
                     rollback_complete = True
@@ -487,6 +546,8 @@ def main() -> int:
     parser.add_argument("--initial-live-revision", required=True)
     parser.add_argument("--health-url", required=True)
     parser.add_argument("--port", type=int, default=21)
+    parser.add_argument("--managed-student-registration-migration", action="store_true",
+                        help="Allow only the reviewed additive Excel-registration migration")
     args = parser.parse_args()
     try:
         deploy(args)
