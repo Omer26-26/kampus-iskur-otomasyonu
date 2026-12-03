@@ -68,7 +68,7 @@
                     </div>
                 </a>
 
-                @if (signedIn) { <button class="student-search-trigger student-search-trigger-mobile" type="button" data-student-search-open aria-haspopup="dialog" aria-controls="student-search-dialog" aria-label="Öğrenci ara"><i class="bi bi-search" aria-hidden="true"></i></button> }
+                @if (signedIn) { <button class="global-search-trigger global-search-trigger-mobile" type="button" data-global-search-open aria-haspopup="dialog" aria-controls="global-search-dialog" aria-label="Sistemde ara" title="Sistemde ara"><i class="bi bi-search" aria-hidden="true"></i></button> }
 
                 <!-- Mobil Menü Aç/Kapat Butonu -->
                 <button class="navbar-toggler su-mobile-toggler border-0 shadow-none px-2 py-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Menü">
@@ -79,7 +79,7 @@
                 <div class="collapse navbar-collapse" id="mainNavbar">
                     <ul class="navbar-nav ms-auto align-items-xl-center su-nav-list gap-xl-1 my-3 my-xl-0">
                         @if(signedIn){
-                        <li class="nav-item student-search-nav"><button class="student-search-trigger" type="button" data-student-search-open aria-haspopup="dialog" aria-controls="student-search-dialog"><i class="bi bi-search" aria-hidden="true"></i><span>Öğrenci ara</span></button></li>
+                        <li class="nav-item global-search-nav"><button class="global-search-trigger" type="button" data-global-search-open aria-haspopup="dialog" aria-controls="global-search-dialog" aria-label="Sistemde ara" title="Sistemde ara (Ctrl+K)"><i class="bi bi-search" aria-hidden="true"></i></button></li>
                         <li class="nav-item workspace-user"><span class="workspace-user-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><span>@(studentSignedIn?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))<small>@(studentSignedIn?"Öğrenci oturumu":"Personel oturumu")</small></span><a asp-controller="@(studentSignedIn?"Iskur":"Login")" asp-action="Logout" class="workspace-logout" title="Çıkış yap"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a></li>
                         }else{
                         @if (!signedIn)
@@ -154,13 +154,21 @@
     <partial name="_LoginModal" />
     <partial name="_AppInstall" />
     @if (signedIn) {
-        <dialog id="student-search-dialog" class="student-search-dialog" aria-labelledby="student-search-title">
-            <div class="student-dialog-header"><h2 id="student-search-title">Öğrenci ara</h2><button type="button" data-student-search-close aria-label="Aramayı kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
-            <label for="student-search-input">Ad soyad veya öğrenci numarası</label>
-            <input id="student-search-input" type="search" autocomplete="off" maxlength="80" placeholder="En az 2 karakter yazın" />
-            <p class="student-search-status" data-student-search-status role="status" aria-live="polite">Yetkiniz dahilindeki öğrenciler gösterilir.</p>
-            <ul class="student-search-results" data-student-search-results></ul>
-            <div class="student-search-pages" data-student-search-pages hidden><h3>Sayfalar</h3><ul></ul></div>
+        <dialog id="global-search-dialog" class="global-search-dialog" aria-labelledby="global-search-title">
+            <div class="student-dialog-header"><h2 id="global-search-title">Sistemde ara</h2><button type="button" data-global-search-close aria-label="Aramayı kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+            <div class="global-search-field" role="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <label class="visually-hidden" for="global-search-input">Sayfa veya özellik ara</label>
+                <input id="global-search-input" type="search" autocomplete="off" maxlength="80" placeholder="Sayfa veya özellik ara..." />
+            </div>
+            <p class="global-search-status" data-global-search-status role="status" aria-live="polite">Erişebildiğiniz sayfalar aşağıda listelenir.</p>
+            <section class="global-search-group" data-global-search-pages aria-labelledby="global-search-pages-title">
+                <h3 id="global-search-pages-title">Sayfalar</h3><ul></ul>
+            </section>
+            <section class="global-search-group" data-global-search-features aria-labelledby="global-search-features-title" hidden>
+                <h3 id="global-search-features-title">Özellikler</h3><ul></ul>
+            </section>
+            <p class="global-search-hint">↑ ↓ ile gezinin · Enter ile açın · Esc ile kapatın</p>
         </dialog>
         <dialog id="student-detail-dialog" class="student-detail-dialog" aria-label="Öğrenci bilgisi">
             <div class="student-dialog-header"><span>ÖĞRENCİ BİLGİSİ</span><button type="button" data-student-detail-close aria-label="Öğrenci bilgisini kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>

@@ -1,92 +1,93 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const searchDialog = document.getElementById('student-search-dialog');
+    const searchDialog = document.getElementById('global-search-dialog');
     const detailDialog = document.getElementById('student-detail-dialog');
     if (!searchDialog || !detailDialog) return;
 
-    const input = document.getElementById('student-search-input');
-    const status = searchDialog.querySelector('[data-student-search-status]');
-    const results = searchDialog.querySelector('[data-student-search-results]');
-    const pages = searchDialog.querySelector('[data-student-search-pages]');
+    const input = document.getElementById('global-search-input');
+    const status = searchDialog.querySelector('[data-global-search-status]');
+    const pages = searchDialog.querySelector('[data-global-search-pages]');
+    const featuresSection = searchDialog.querySelector('[data-global-search-features]');
     const pageList = pages.querySelector('ul');
+    const featureList = featuresSection.querySelector('ul');
     const navigation = [...document.querySelectorAll('#program-sidebar nav a[href]')]
-        .map(link => ({ text: link.textContent.trim().replace(/\s+/g, ' '), href: link.href }));
+        .filter(link => link.href.startsWith(`${location.origin}/`))
+        .map(link => ({
+            text: link.textContent.trim().replace(/\s+/g, ' '),
+            href: link.href,
+            features: (link.dataset.searchFeatures || '').split('|').filter(Boolean).map(entry => {
+                const [text, aliases = ''] = entry.split('~');
+                return { text: text.trim(), aliases: aliases.split(',').map(value => value.trim()).filter(Boolean) };
+            })
+        }));
+    const features = navigation.flatMap(page => page.features.map(feature => ({ ...feature, page })));
     const detailContent = detailDialog.querySelector('[data-student-detail-content]');
-    let searchTimer;
-    let pendingSearch;
     let pendingDetail;
     let previousFocus;
+
+    function normalize(value) {
+        return value.toLocaleLowerCase('tr-TR').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    }
+
+    function matches(value, terms) {
+        const target = normalize(value);
+        return terms.every(term => target.includes(term));
+    }
+
+    function appendResult(list, text, description, href) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'global-search-result';
+        link.href = href;
+        const title = document.createElement('span');
+        title.className = 'global-search-result-main';
+        title.textContent = text;
+        const detail = document.createElement('small');
+        detail.textContent = description;
+        const arrow = document.createElement('i');
+        arrow.className = 'bi bi-arrow-up-right';
+        arrow.setAttribute('aria-hidden', 'true');
+        link.append(title, detail, arrow);
+        item.append(link);
+        list.append(item);
+    }
 
     function openSearch() {
         if (!searchDialog.open) previousFocus = document.activeElement;
         if (detailDialog.open) detailDialog.close();
         if (!searchDialog.open) searchDialog.showModal();
+        renderSearch();
         input.focus();
         input.select();
-        if (input.value.trim().length >= 2) search();
     }
 
-    async function search() {
-        pendingSearch?.abort();
+    function renderSearch() {
         const term = input.value.trim();
-        results.replaceChildren();
+        const terms = normalize(term).split(/\s+/).filter(Boolean);
         pageList.replaceChildren();
-        pages.hidden = true;
-        if (term.length < 2) {
-            status.textContent = 'Aramak için en az 2 karakter yazın.';
-            return;
-        }
-        const matchingPages = navigation.filter(page => page.text.toLocaleLowerCase('tr-TR')
-            .includes(term.toLocaleLowerCase('tr-TR'))).slice(0, 6);
+        featureList.replaceChildren();
+        const matchingPages = terms.length ? navigation.filter(page => matches(page.text, terms)) : navigation;
+        const matchingFeatures = terms.length ? features.filter(feature =>
+            matches([feature.text, ...feature.aliases].join(' '), terms)) : [];
         for (const page of matchingPages) {
-            const item = document.createElement('li');
-            const link = document.createElement('a');
-            link.href = page.href;
-            link.textContent = page.text;
-            const arrow = document.createElement('span');
-            arrow.textContent = '→';
-            arrow.setAttribute('aria-hidden', 'true');
-            link.append(arrow);
-            item.append(link);
-            pageList.append(item);
+            appendResult(pageList, page.text, 'Sayfayı aç', page.href);
+        }
+        for (const feature of matchingFeatures) {
+            appendResult(featureList, feature.text, `${feature.page.text} içinde`, feature.page.href);
         }
         pages.hidden = matchingPages.length === 0;
-        status.textContent = 'Aranıyor…';
-        const request = new AbortController();
-        pendingSearch = request;
-        try {
-            const url = new URL('/ProgramStudentLookup/Search', location.origin);
-            url.searchParams.set('q', term);
-            const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: request.signal });
-            if (!response.ok) throw new Error(response.status === 401 ? 'Oturum sona erdi. Yeniden giriş yapın.' : 'Arama yapılamadı.');
-            const rows = await response.json();
-            if (request !== pendingSearch) return;
-            status.textContent = rows.length || matchingPages.length
-                ? `${rows.length} öğrenci, ${matchingPages.length} sayfa bulundu.`
-                : 'Yetki alanınızda eşleşen öğrenci veya sayfa yok.';
-            for (const row of rows) {
-                const item = document.createElement('li');
-                const button = document.createElement('button');
-                button.type = 'button';
-                if (row.id) button.dataset.studentDetailId = row.id;
-                else button.dataset.studentDetailStudentId = row.studentId;
-                const name = document.createElement('strong');
-                name.textContent = row.name;
-                const description = document.createElement('small');
-                description.textContent = `${row.studentNo} · ${row.department} · ${row.unit}`;
-                button.append(name, description);
-                item.append(button);
-                results.append(item);
-            }
-        } catch (error) {
-            if (error.name !== 'AbortError') status.textContent = error.message;
-        }
+        featuresSection.hidden = matchingFeatures.length === 0;
+        status.textContent = !terms.length
+            ? `${navigation.length} erişilebilir sayfa. Bir özellik aramak için yazın.`
+            : matchingPages.length || matchingFeatures.length
+                ? `${matchingPages.length} sayfa, ${matchingFeatures.length} özellik bulundu.`
+                : 'Aramanızla eşleşen erişilebilir sayfa veya özellik bulunamadı.';
     }
 
     async function openDetail(id, date, studentId) {
         const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         if (!guidPattern.test(id || studentId || '')) return;
         if (!searchDialog.contains(document.activeElement)) previousFocus = document.activeElement;
-        pendingSearch?.abort();
         if (searchDialog.open) searchDialog.close();
         pendingDetail?.abort();
         const request = new AbortController();
@@ -140,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             return;
         }
-        const searchButton = event.target.closest('[data-student-search-open]');
+        const searchButton = event.target.closest('[data-global-search-open]');
         if (searchButton) { event.preventDefault(); openSearch(); return; }
         const detailButton = event.target.closest('[data-student-detail-id],[data-student-detail-student-id]');
         if (detailButton) { event.preventDefault(); openDetail(detailButton.dataset.studentDetailId, detailButton.dataset.studentDetailDate, detailButton.dataset.studentDetailStudentId); return; }
@@ -158,15 +159,24 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     });
-    input.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 220); });
-    input.addEventListener('keydown', event => {
-        if (event.key !== 'ArrowDown') return;
-        const first = results.querySelector('button') || pageList.querySelector('a');
-        if (first) { event.preventDefault(); first.focus(); }
+    input.addEventListener('input', renderSearch);
+    searchDialog.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const links = [...searchDialog.querySelectorAll('.global-search-result')];
+        if (!links.length) return;
+        const index = links.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            links[index < 0 || index === links.length - 1 ? 0 : index + 1].focus();
+        } else if (index >= 0) {
+            event.preventDefault();
+            if (index === 0) input.focus();
+            else links[index - 1].focus();
+        }
     });
-    searchDialog.querySelector('[data-student-search-close]').addEventListener('click', () => searchDialog.close());
+    searchDialog.querySelector('[data-global-search-close]').addEventListener('click', () => searchDialog.close());
     detailDialog.querySelector('[data-student-detail-close]').addEventListener('click', () => detailDialog.close());
-    searchDialog.addEventListener('close', () => { clearTimeout(searchTimer); pendingSearch?.abort(); if (!detailDialog.open) previousFocus?.focus?.(); });
+    searchDialog.addEventListener('close', () => { if (!detailDialog.open) previousFocus?.focus?.(); });
     detailDialog.addEventListener('close', () => { pendingDetail?.abort(); previousFocus?.focus?.(); });
     document.addEventListener('keydown', event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

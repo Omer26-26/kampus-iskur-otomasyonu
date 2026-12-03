@@ -1,5 +1,6 @@
 @using IskurOtomasyonu.Controllers
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @using Microsoft.Extensions.Configuration
 @inject IConfiguration AppConfiguration
 @{
@@ -15,6 +16,8 @@
         AppConfiguration.GetValue<bool>("PlacementCohort:SharedDatabaseStagingEnabled")) &&
         (role == "SUPER" || role == "SECRETARY" &&
             Context.Session.GetString(LoginController.AdminFacultyKey) == ProgramRoles.ProgramFaculty);
+    var canProvisionAccounts = Guid.TryParse(Context.Session.GetString("StaffId"), out var staffId) &&
+        !HostedDemoAccountCatalog.IsHostedStaff(staffId);
 }
 <button class="program-mobile-backdrop" type="button" data-mobile-menu-close aria-label="Menüyü kapat" hidden></button>
 @if(student){<button class="program-mobile-menu-trigger" type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false" aria-label="Tüm menüyü aç"><i class="bi bi-list" aria-hidden="true"></i></button>}
@@ -27,50 +30,68 @@
     @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("profile","Profilim","person-circle"),("registration","Öğrenci kaydı","person-vcard"),("calendar","Takvimim","calendar-week"),("plan","Çalışma planı","calendar3"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
         if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
         var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
-        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @(item.Item1=="calendar" && !student ? "Birim takvimi" : item.Item1=="registration" && role=="SECRETARY" ? "Excel öğrenci kayıtları" : item.Item2)</a>
+        var searchFeatures=item.Item1 switch {
+            "overview" => "Dönem özeti|Bekleyen işlemler|Son hareketler",
+            "profile" => "Öğrenci bilgilerim|Ders bilgilerim|İletişim bilgilerim",
+            "registration" when role=="SECRETARY" => "Excel ile öğrenci kaydı~excel yükle,öğrenci içe aktar|Kayıt durumları",
+            "registration" when student => "Öğrenci profili|Kayıt ve belgeler~evrak,başvuru belgeleri|Katılım durumu",
+            "registration" => "Öğrenci kayıtları|Katılım başlangıcı",
+            "calendar" => "Aylık takvim|Haftalık takvim|Ders tarihleri|Sınav tarihleri|Onaylı çalışma günleri",
+            "plan" when student => "Çalışma günü seç~gün seçimi,çalışma takvimi|Aylık plan oluştur|Planı düzenle",
+            "plan" => "Aylık planları incele|Plan onayı|Plan düzeltme talebi",
+            "leave" when student => "İzin talebi oluştur~izin al,izin iste|İzin günleri|İzin geçmişi",
+            "leave" => "İzin taleplerini incele|İzin günleri|İzin geçmişi",
+            "attendance" when student => "QR okut~qr tarama,devam doğrulama|Giriş ve çıkış kaydı|Devam geçmişi",
+            "attendance" => "QR saatlerini ayarla~qr saati,giriş saati,çıkış saati|Dinamik QR kodu|Devam kayıtları~yoklama",
+            "tasks" when student => "Görevlerim|Görev tamamla|Devamsızlık bildirimi",
+            "tasks" => "Görev atama|Görev değerlendirme|Devamsızlık bildirimi",
+            "reports" => "Dönem raporu|Çalışma ve izin özeti|Planlanan ve gerçekleşen saatler",
+            _ => ""
+        };
+        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" data-search-features="@searchFeatures" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @(item.Item1=="calendar" && !student ? "Birim takvimi" : item.Item1=="registration" && role=="SECRETARY" ? "Excel öğrenci kayıtları" : item.Item2)</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
-        <a asp-controller="UnitHierarchy" asp-action="Index" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
+        <a asp-controller="UnitHierarchy" asp-action="Index" data-search-features="@(role=="SECRETARY"?(canProvisionAccounts?"Personel hesabı oluştur|Üst birim aç|Birim sorumlusu ata":"Üst birim aç|Birim sorumlusu ata"):"Alt birim aç|Sorumlu personel ata|Birim sorumluları")" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
     }
     @if(role=="SECRETARY"){
-        <a asp-controller="ProgramUnitAssignment" asp-action="Index" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
+        <a asp-controller="ProgramUnitAssignment" asp-action="Index" data-search-features="Birim atama" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
     }
     @if(role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "STUDENT"){
-        <a asp-controller="ProgramStaffMonitor" asp-action="Index" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
+        <a asp-controller="ProgramStaffMonitor" asp-action="Index" data-search-features="Atama geçmişi|Sorumlu personel bilgileri" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
     }
     @if(role is "STUDENT" or "SECRETARY"){
-        <a asp-controller="ProgramCourses" asp-action="Index" class="@(controller=="ProgramCourses"?"active":null)"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Ders ve şube beyanı</a>
-        <a asp-controller="Training" asp-action="Index" class="@(controller=="Training"?"active":null)"><i class="bi bi-mortarboard" aria-hidden="true"></i> Zorunlu eğitimler</a>
+        <a asp-controller="ProgramCourses" asp-action="Index" data-search-features="Ders programı beyanı|İkinci öğretim|Şube bilgisi" class="@(controller=="ProgramCourses"?"active":null)"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Ders ve şube beyanı</a>
+        <a asp-controller="Training" asp-action="Index" data-search-features="@(student?"Eğitim katılımı|Eğitim mazereti bildir":"Ortak eğitim ilan et|Eğitim katılımı|Eğitim mazeretleri")" class="@(controller=="Training"?"active":null)"><i class="bi bi-mortarboard" aria-hidden="true"></i> Zorunlu eğitimler</a>
     }
     @if(role is "STUDENT" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
-        <a asp-controller="ProgramMessages" asp-action="Index" class="@(controller=="ProgramMessages"?"active":null)"><i class="bi bi-chat-dots" aria-hidden="true"></i> Mesajlar</a>
+        <a asp-controller="ProgramMessages" asp-action="Index" data-search-features="Yeni mesaj gönder|Gelen ve gönderilen mesajlar" class="@(controller=="ProgramMessages"?"active":null)"><i class="bi bi-chat-dots" aria-hidden="true"></i> Mesajlar</a>
     }
     @if(role is "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
-        <a asp-controller="ProgramSignature" asp-action="Index" class="@(controller=="ProgramSignature"?"active":null)"><i class="bi bi-pen" aria-hidden="true"></i> İmzalı devam</a>
+        <a asp-controller="ProgramSignature" asp-action="Index" data-search-features="İmza listesi|Günlük devam çizelgesi" class="@(controller=="ProgramSignature"?"active":null)"><i class="bi bi-pen" aria-hidden="true"></i> İmzalı devam</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
-        <a asp-controller="Arsiv" asp-action="Index" class="@(controller=="Arsiv"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Arşiv</a>
+        <a asp-controller="Arsiv" asp-action="Index" data-search-features="Geçmiş dönemler|Çalışılan günler|İzin geçmişi|İmza listeleri" class="@(controller=="Arsiv"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Arşiv</a>
     }
     @if(role=="SECRETARY"){
-        <a asp-controller="ProgramBulkLeave" asp-action="Index" class="@(controller=="ProgramBulkLeave"?"active":null)"><i class="bi bi-people-fill" aria-hidden="true"></i> Toplu izin hakları</a>
-        <a asp-controller="ProgramAccounting" asp-action="Index" class="@(controller=="ProgramAccounting"?"active":null)"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Ay kapanışı ve muhasebe</a>
+        <a asp-controller="ProgramBulkLeave" asp-action="Index" data-search-features="İzin hakkı artır~izin sayısı artır|İzin hakkı azalt~izin sayısı azalt|İzin sayısını düzenle|Öğrencileri toplu seç" class="@(controller=="ProgramBulkLeave"?"active":null)"><i class="bi bi-people-fill" aria-hidden="true"></i> Toplu izin hakları</a>
+        <a asp-controller="ProgramAccounting" asp-action="Index" data-search-features="Günlük çalışma matrisi|Muhasebe Excel indir|Ay kapanışı" class="@(controller=="ProgramAccounting"?"active":null)"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Ay kapanışı ve muhasebe</a>
     }
 
     </nav>
     <span class="sidebar-label">@(student?"ÖĞRENCİ İŞLEMLERİ":"YÖNETİM")</span>
     <nav aria-label="@(student?"Öğrenci belgeleri":"Yönetim işlemleri")">
-    @if(student){<a asp-controller="Kayit" asp-action="Index" class="@(controller is "Kayit" or "Basvuru"?"active":null)"><i class="bi bi-folder2-open" aria-hidden="true"></i> Kayıt ve belgeler</a>}
+    @if(student){<a asp-controller="Kayit" asp-action="Index" data-search-features="Başvuru evrakları|Belge yükleme|Kayıt durumu" class="@(controller is "Kayit" or "Basvuru"?"active":null)"><i class="bi bi-folder2-open" aria-hidden="true"></i> Kayıt ve belgeler</a>}
     @if(role=="SUPER"){
-        <a asp-controller="Uyeler" asp-action="Index" class="@(controller=="Uyeler"?"active":null)"><i class="bi bi-people" aria-hidden="true"></i> Öğrenciler</a>
-        <a asp-controller="Admin" asp-action="Index" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> @(ViewBag.ManualRegistration == true ? "Belge arşivi" : "Başvurular")</a>
-        <a asp-controller="Admin" asp-action="Units" class="@(controller=="Admin"&&action=="Units"?"active":null)"><i class="bi bi-building" aria-hidden="true"></i> Çalışma birimleri</a>
-        <a asp-controller="Program" asp-action="Index" asp-route-view="management" data-workspace-view="management" class="@(dashboard&&current=="management"?"active":null)"><i class="bi bi-sliders" aria-hidden="true"></i> Program yönetimi</a>
+        <a asp-controller="Uyeler" asp-action="Index" data-search-features="Öğrenci listesi|Öğrenci kayıtlarını görüntüle" class="@(controller=="Uyeler"?"active":null)"><i class="bi bi-people" aria-hidden="true"></i> Öğrenciler</a>
+        <a asp-controller="Admin" asp-action="Index" data-search-features="Başvuru inceleme|Belge değerlendirme" class="@(controller=="Admin"&&action!="Units"?"active":null)"><i class="bi bi-inbox" aria-hidden="true"></i> @(ViewBag.ManualRegistration == true ? "Belge arşivi" : "Başvurular")</a>
+        <a asp-controller="Admin" asp-action="Units" data-search-features="Birim listesi|Çalışma birimi düzenleme" class="@(controller=="Admin"&&action=="Units"?"active":null)"><i class="bi bi-building" aria-hidden="true"></i> Çalışma birimleri</a>
+        <a asp-controller="Program" asp-action="Index" asp-route-view="management" data-workspace-view="management" data-search-features="İş kuralları|Resmi tatiller|QR konum ayarları|Program parametreleri" class="@(dashboard&&current=="management"?"active":null)"><i class="bi bi-sliders" aria-hidden="true"></i> Program yönetimi</a>
     }
     @if(placementVisible){
-        <a asp-controller="PlacementCohort" asp-action="Index" class="@(controller=="PlacementCohort"?"active":null)"><i class="bi bi-list-check" aria-hidden="true"></i> Yerleştirme hazırlığı <span class="badge text-bg-warning">TEST</span></a>
+        <a asp-controller="PlacementCohort" asp-action="Index" data-search-features="Yerleştirme listesi|Katılım hazırlığı" class="@(controller=="PlacementCohort"?"active":null)"><i class="bi bi-list-check" aria-hidden="true"></i> Yerleştirme hazırlığı <span class="badge text-bg-warning">TEST</span></a>
     }
-    @if(student||role=="SUPER"){<a asp-controller="Yoklama" asp-action="Index" class="@(controller=="Yoklama"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Puantaj arşivi</a>}
-    @if(role=="SUPER"){<a asp-controller="Ayarlar" asp-action="Index" class="@(controller=="Ayarlar"?"active":null)"><i class="bi bi-gear" aria-hidden="true"></i> Ayarlar</a>}
+    @if(student||role=="SUPER"){<a asp-controller="Yoklama" asp-action="Index" data-search-features="Devam arşivi|Çalışma çizelgesi" class="@(controller=="Yoklama"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Puantaj arşivi</a>}
+    @if(role=="SUPER"){<a asp-controller="Ayarlar" asp-action="Index" data-search-features="Sistem ayarları|Yönetici ayarları" class="@(controller=="Ayarlar"?"active":null)"><i class="bi bi-gear" aria-hidden="true"></i> Ayarlar</a>}
     </nav>
     <div class="sidebar-help"><i class="bi bi-mortarboard" aria-hidden="true"></i><strong>Selçuk Üniversitesi</strong><span>İŞKUR Gençlik Programı</span></div>
 </aside>
