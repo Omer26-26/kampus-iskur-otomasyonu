@@ -58,9 +58,11 @@ jobs:
       - name: Verify application rules
         run: dotnet run --project Verification/Verification.csproj --configuration Release
 
-      - name: Verify bulk leave, Excel registration and student lookup
+      - name: Verify staff page access, bulk leave, Excel registration and student lookup
         shell: pwsh
         run: |
+          dotnet run --project Verification/Verification.csproj --configuration Release -- --secretary-page-access-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project Verification/Verification.csproj --configuration Release -- --bulk-leave-tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project Verification/Verification.csproj --configuration Release -- --excel-student-registration-tests

@@ -28,6 +28,7 @@ if(args.Contains("--leave-notification-tests")){var count=0;await LeaveNotificat
 if(args.Contains("--direct-leave-api-tests")){await DirectLeaveApiTests.Run();return;}
 if(args.Contains("--leave-entitlement-api-tests")){await LeaveEntitlementApiTests.Run();return;}
 if(args.Contains("--bulk-leave-tests")){await BulkLeaveTests.Run();return;}
+if(args.Contains("--secretary-page-access-tests")){await ProgramSecretaryPageAccessTests.Run();return;}
 if(args.Contains("--excel-student-registration-tests")){await ExcelStudentRegistrationTests.Run();return;}
 if(args.Contains("--student-lookup-tests")){await StudentLookupTests.Run();return;}
 if(args.Contains("--training-rules-tests")){TrainingRulesTests.Run();return;}
