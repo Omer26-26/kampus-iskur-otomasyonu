@@ -1,0 +1,324 @@
+.unit-assignment-page {
+    padding: clamp(1rem, 3vw, 2rem);
+    container-type: inline-size;
+}
+
+.unit-assignment-page [hidden] {
+    display: none !important;
+}
+
+.unit-assignment-page .program-heading {
+    margin-bottom: 1.25rem;
+}
+
+.unit-assignment-grid {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+}
+
+.unit-assignment-card {
+    min-width: 0;
+    border: 1px solid #dbe3ef;
+    border-radius: .85rem;
+    background: #fff;
+    color: #172949;
+    box-shadow: 0 2px 8px #1b34560a;
+}
+
+.unit-assignment-card-body {
+    padding: clamp(.9rem, 2vw, 1.25rem);
+}
+
+.unit-assignment-card h2 {
+    margin: 0 0 .9rem;
+    font-size: 1.125rem;
+    font-weight: 750;
+}
+
+.unit-assignment-search {
+    position: relative;
+}
+
+.unit-assignment-search .bi {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: .8rem;
+    transform: translateY(-50%);
+    color: #536782;
+    pointer-events: none;
+}
+
+.unit-assignment-search input {
+    padding-inline-start: 2.35rem;
+    min-height: 2.75rem;
+    font-size: .875rem;
+}
+
+.unit-assignment-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin: .8rem 0 0;
+}
+
+.unit-assignment-filters label {
+    position: relative;
+    cursor: pointer;
+}
+
+.unit-assignment-filters input {
+    position: absolute;
+    opacity: 0;
+}
+
+.unit-assignment-filters span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    border: 1px solid #dbe3ef;
+    border-radius: .55rem;
+    padding: .4rem .7rem;
+    color: #425874;
+    font-size: .82rem;
+    font-weight: 650;
+}
+
+.unit-assignment-filters input:checked + span {
+    border-color: #96acd0;
+    background: #eaf0fa;
+    color: #173b6a;
+}
+
+.unit-assignment-filters input:focus-visible + span {
+    outline: 2px solid #2f69a4;
+    outline-offset: 2px;
+}
+
+.unit-assignment-list-tools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    padding: .6rem .95rem;
+    border-block: 1px solid #e3e9f2;
+    color: #536982;
+    font-size: .8rem;
+}
+
+.unit-assignment-select-visible {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 1.8rem;
+    cursor: pointer;
+}
+
+.unit-assignment-page .form-check-input {
+    float: none;
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.unit-assignment-student-list {
+    overflow: auto;
+    max-height: min(40rem, 60vh);
+    border-radius: 0 0 .85rem .85rem;
+}
+
+.unit-assignment-student-list th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f2f6fb;
+    color: #52657e;
+    font-size: .77rem;
+    font-weight: 700;
+}
+
+.unit-assignment-student-list th,
+.unit-assignment-student-list td {
+    padding: .7rem .55rem;
+    border-color: #e9edf4;
+    overflow-wrap: anywhere;
+}
+
+.unit-assignment-student-list th:first-child,
+.unit-assignment-student-list td:first-child {
+    width: 2.75rem;
+    text-align: center;
+}
+
+.unit-assignment-student-list td {
+    font-size: .84rem;
+}
+
+.unit-assignment-student-list tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.unit-assignment-student-list tr:has(input:checked) td {
+    background-color: #edf4fc;
+}
+
+.unit-assignment-student-number {
+    display: block;
+    color: #586e89;
+}
+
+.unit-assignment-current-unit {
+    display: inline-block;
+    color: #566982;
+    border-radius: .4rem;
+    background: #eef2f6;
+    padding: .25rem .45rem;
+}
+
+.unit-assignment-current-unit.is-assigned {
+    color: #174c37;
+    background: #e9f5ee;
+}
+
+.unit-assignment-mobile-meta {
+    display: none;
+}
+
+.unit-assignment-empty {
+    color: #526781;
+    text-align: center;
+    padding: 1.6rem .85rem;
+    margin: 0;
+}
+
+.unit-assignment-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem .7rem;
+}
+
+.unit-assignment-panel-heading .btn-link {
+    padding: 0;
+    min-height: 2.5rem;
+    font-size: .82rem;
+}
+
+.unit-assignment-selected {
+    color: #254a77;
+    background: #edf3fc;
+    padding: .6rem .75rem;
+    border-radius: .55rem;
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+.unit-assignment-targets legend {
+    font-weight: 700;
+    font-size: .9rem;
+}
+
+.unit-assignment-unit-options {
+    display: grid;
+    gap: .3rem;
+    overflow-y: auto;
+    max-height: 12rem;
+    margin-top: .5rem;
+}
+
+.unit-assignment-unit-option {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-height: 2.75rem;
+    padding: .45rem .65rem;
+    border-radius: .5rem;
+    border: 1px solid #e0e7f0;
+    font-size: .85rem;
+    cursor: pointer;
+}
+
+.unit-assignment-unit-option:has(input:checked) {
+    border-color: #96acd0;
+    background: #edf4fc;
+}
+
+.unit-assignment-unit-option span {
+    overflow-wrap: anywhere;
+}
+
+.unit-assignment-unit-empty {
+    margin: .65rem 0 0;
+    color: #526781;
+    font-size: .84rem;
+}
+
+.unit-assignment-unit-details {
+    display: grid;
+    gap: .45rem;
+    padding: .8rem;
+    margin: 1rem 0 0;
+    border: 1px solid #e0e7f0;
+    border-radius: .55rem;
+    background: #f7f9fc;
+    font-size: .82rem;
+}
+
+.unit-assignment-unit-details > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .65rem;
+}
+
+.unit-assignment-unit-details dt {
+    color: #536981;
+    font-weight: 600;
+}
+
+.unit-assignment-unit-details dd {
+    margin: 0;
+    text-align: end;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.unit-assignment-reason {
+    margin-top: 1rem;
+}
+
+.unit-assignment-feedback {
+    color: #714707;
+    font-size: .82rem;
+    margin: .75rem 0 0;
+}
+
+.unit-assignment-submit {
+    min-height: 2.75rem;
+    width: 100%;
+    margin-top: 1rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@container (min-width: 49rem) {
+    .unit-assignment-grid {
+        grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 1fr);
+    }
+}
+
+@container (max-width: 31rem) {
+    .unit-assignment-student-list .unit-assignment-desktop-col {
+        display: none;
+    }
+
+    .unit-assignment-mobile-meta {
+        display: grid;
+        gap: .15rem;
+        margin-top: .25rem;
+        color: #536982;
+        font-size: .77rem;
+    }
+}

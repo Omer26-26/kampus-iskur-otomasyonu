@@ -1,3 +1,4 @@
+using System.Text.Json;
 using IskurOtomasyonu.Controllers;
 using IskurOtomasyonu.Data;
 using IskurOtomasyonu.Models;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class ProgramSecretaryPageAccessTests
 {
@@ -89,14 +91,47 @@ internal static class ProgramSecretaryPageAccessTests
         var studentSession = new MemorySession();
         studentSession.SetString(IskurController.StudentIdKey, student.Id.ToString());
 
-        async Task<IActionResult> UnitAssignment(MemorySession session)
+        var today = ProgramRules.Today(clock.GetUtcNow());
+        var library = new ProgramWorkUnit
+        {
+            Name = "Kütüphane", Code = "PAGE-LIB", Faculty = ProgramRoles.ProgramFaculty, Capacity = 1
+        };
+        var lab = new ProgramWorkUnit
+        {
+            Name = "Laboratuvar", Code = "PAGE-LAB", Faculty = ProgramRoles.ProgramFaculty
+        };
+        var child = new ProgramWorkUnit
+        {
+            Name = "Laboratuvar alt birimi", Code = "PAGE-CHILD", Faculty = ProgramRoles.ProgramFaculty,
+            ParentUnitId = lab.Id
+        };
+        var first = new Participation { StudentId = programStudent.Id, Start = today.AddMonths(-1) };
+        var nextStudent = new ProgramStudent
+        {
+            Name = "İkinci Öğrenci", StudentNo = "233301978", TcNo = "10000000978",
+            Faculty = ProgramRoles.ProgramFaculty, Department = "Makine Mühendisliği"
+        };
+        var second = new Participation { Student = nextStudent, Start = today.AddMonths(-1) };
+        db.Units.AddRange(library, lab, child);
+        db.Participations.AddRange(first, second);
+        db.UnitStaffAssignments.Add(new ProgramUnitStaffAssignment
+        {
+            UnitId = library.Id, StaffId = manager.Id, Role = ProgramRoles.UnitResponsible,
+            Period = "2026-2027", From = today.AddMonths(-1), AssignedBy = secretary.Id
+        });
+        await db.SaveChangesAsync();
+
+        ProgramUnitAssignmentController AssignmentController(MemorySession session)
         {
             var context = new DefaultHttpContext { Session = session };
-            var controller = new ProgramUnitAssignmentController(
-                new ProgramAccess(accounts, db, clock))
+            var controller = new ProgramUnitAssignmentController(db, accounts,
+                new ProgramAccess(accounts, db, clock), clock, NullLogger<ProgramUnitAssignmentController>.Instance)
             { ControllerContext = new ControllerContext { HttpContext = context } };
-            return await controller.Index();
+            controller.TempData = new TempDataDictionary(context, new MemoryTempData());
+            return controller;
         }
+
+        Task<IActionResult> UnitAssignment(MemorySession session) => AssignmentController(session).Index();
 
         async Task<(IActionResult? Denial, bool Executed)> BulkLeaveGate(MemorySession session)
         {
@@ -156,8 +191,13 @@ internal static class ProgramSecretaryPageAccessTests
         Check(legacy is { Denial: StatusCodeResult { StatusCode: 403 }, Executed: false },
             "Secretary remains blocked from a legacy management controller");
 
-        Check(await UnitAssignment(StaffSession(secretary)) is ViewResult,
-            "Secretary may open the unit assignment page");
+        var secretaryAssignment = await UnitAssignment(StaffSession(secretary)) as ViewResult;
+        Check(secretaryAssignment?.Model is ProgramUnitAssignmentPage initialPage &&
+            initialPage.Students.Count == 2 && initialPage.Students.All(row => row.CurrentUnitId is null) &&
+            initialPage.Units.Any(unit => unit.Id == library.Id && unit.ResponsibleName == manager.FullName &&
+                unit.StudentCount == 0 && unit.RemainingCapacity == 1) &&
+            initialPage.Units.All(unit => unit.Id != child.Id),
+            "Secretary sees unassigned participants and only authorized targets with current capacity");
         var secretaryGate = await BulkLeaveGate(StaffSession(secretary));
         Check(secretaryGate is { Denial: null, Executed: true },
             "Secretary may reach the bulk leave action");
@@ -207,6 +247,43 @@ internal static class ProgramSecretaryPageAccessTests
         Check(staleGate is { Denial: StatusCodeResult { StatusCode: 403 }, Executed: false },
             "Stale secretary menu role does not grant bulk leave access");
 
-        Console.WriteLine($"Secretary pages: {checks} role access checks passed.");
+        var selection = new ProgramUnitAssignmentForm { SelectedIds = [first.Id, second.Id], UnitId = library.Id };
+        Check(await AssignmentController(studentSession).Assign(selection) is StatusCodeResult { StatusCode: 403 },
+            "Student cannot submit a unit assignment");
+        await AssignmentController(StaffSession(secretary)).Assign(selection);
+        Check(!await db.StudentUnitAssignments.AnyAsync() && !await db.Audits.AnyAsync(),
+            "A batch over capacity changes neither students nor audit history");
+
+        library.Capacity = 2;
+        await db.SaveChangesAsync();
+        Check(await AssignmentController(StaffSession(secretary)).Assign(selection) is RedirectToActionResult &&
+            await db.StudentUnitAssignments.CountAsync(row => row.UnitId == library.Id && row.From == today) == 2,
+            "A valid batch assigns both participants from today");
+        var assignedPage = await UnitAssignment(StaffSession(secretary)) as ViewResult;
+        Check(assignedPage?.Model is ProgramUnitAssignmentPage afterAssignment &&
+            afterAssignment.Students.All(row => row.CurrentUnitId == library.Id) &&
+            afterAssignment.Units.Any(unit => unit.Id == library.Id && unit.StudentCount == 2 &&
+                unit.RemainingCapacity == 0),
+            "Assignment status and available capacity reflect the saved batch");
+
+        const string reason = "Öğrencinin görev yeri değişti";
+        var move = new ProgramUnitAssignmentForm { SelectedIds = [first.Id], UnitId = lab.Id };
+        await AssignmentController(StaffSession(secretary)).Assign(move);
+        Check(await db.StudentUnitAssignments.AnyAsync(row => row.ParticipationId == first.Id && row.UnitId == library.Id) &&
+            !await db.StudentUnitAssignments.AnyAsync(row => row.UnitId == lab.Id),
+            "Changing the assigned unit requires a reason on the server");
+        var moveWithReason = new ProgramUnitAssignmentForm { SelectedIds = [first.Id], UnitId = lab.Id, Reason = reason };
+        var moveResult = await AssignmentController(StaffSession(secretary)).Assign(moveWithReason);
+        var movement = await db.Audits.Where(row => row.Record == first.Id.ToString()).OrderByDescending(row => row.Id)
+            .Select(row => row.Detail).FirstAsync();
+        using var movementDetail = JsonDocument.Parse(movement);
+        Check(moveResult is RedirectToActionResult &&
+            await db.StudentUnitAssignments.CountAsync(row => row.ParticipationId == first.Id) == 1 &&
+            await db.StudentUnitAssignments.AnyAsync(row => row.ParticipationId == first.Id && row.UnitId == lab.Id) &&
+            movementDetail.RootElement.GetProperty("Reason").GetString() == reason &&
+            movementDetail.RootElement.GetProperty("PreviousUnitId").GetGuid() == library.Id,
+            "Same-day reassignment records the reason and keeps one effective unit");
+
+        Console.WriteLine($"Secretary pages: {checks} access and workflow checks passed.");
     }
 }

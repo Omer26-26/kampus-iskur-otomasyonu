@@ -54,7 +54,7 @@
         <a asp-controller="UnitHierarchy" asp-action="Index" data-search-features="@(role=="SECRETARY"?(canProvisionAccounts?"Personel hesabı oluştur|Üst birim aç|Birim sorumlusu ata":"Üst birim aç|Birim sorumlusu ata"):"Alt birim aç|Sorumlu personel ata|Birim sorumluları")" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
     }
     @if(role=="SECRETARY"){
-        <a asp-controller="ProgramUnitAssignment" asp-action="Index" data-search-features="Birim atama" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
+        <a asp-controller="ProgramUnitAssignment" asp-action="Index" data-search-features="Öğrenciye birim ata~birim atama|Toplu birim ataması|Atanmamış öğrenciler" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
     }
     @if(role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "STUDENT"){
         <a asp-controller="ProgramStaffMonitor" asp-action="Index" data-search-features="Atama geçmişi|Sorumlu personel bilgileri" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
@@ -66,8 +66,13 @@
     @if(role is "STUDENT" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
         <a asp-controller="ProgramMessages" asp-action="Index" data-search-features="Yeni mesaj gönder|Gelen ve gönderilen mesajlar" class="@(controller=="ProgramMessages"?"active":null)"><i class="bi bi-chat-dots" aria-hidden="true"></i> Mesajlar</a>
     }
-    @if(role is "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF"){
-        <a asp-controller="ProgramSignature" asp-action="Index" data-search-features="İmza listesi|Günlük devam çizelgesi" class="@(controller=="ProgramSignature"?"active":null)"><i class="bi bi-pen" aria-hidden="true"></i> İmzalı devam</a>
+    @if(role is "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "SECRETARY"){
+        var signatureFeatures = role switch {
+            "SECRETARY" => "İmzalı belge kontrolü|İmza föyü onayla|Düzeltme iste",
+            "UNIT_RESPONSIBLE" => "Aylık imza föyü|İmzalı belge yükle|İmza PDF indir|Günlük devam çizelgesi",
+            _ => "Günlük devam çizelgesi|İmza kanıtı"
+        };
+        <a asp-controller="ProgramSignature" asp-action="@(role=="RESPONSIBLE_STAFF"?"Daily":"Index")" data-search-features="@signatureFeatures" class="@(controller=="ProgramSignature"?"active":null)"><i class="bi bi-pen" aria-hidden="true"></i> İmzalı devam</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
         <a asp-controller="Arsiv" asp-action="Index" data-search-features="Geçmiş dönemler|Çalışılan günler|İzin geçmişi|İmza listeleri" class="@(controller=="Arsiv"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Arşiv</a>

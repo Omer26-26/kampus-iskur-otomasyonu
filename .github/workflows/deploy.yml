@@ -70,6 +70,14 @@ jobs:
           dotnet run --project Verification/Verification.csproj --configuration Release -- --student-lookup-tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify unit management and signed attendance
+        shell: pwsh
+        run: |
+          dotnet run --project Verification/Verification.csproj --configuration Release --no-build -- --unit-hierarchy-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project Verification/Verification.csproj --configuration Release --no-build -- --signature-flow-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify browser scripts
         run: node --test Verification/program-navigation.test.cjs Verification/qr-client.test.cjs Verification/dynamic-qr-client.test.cjs Verification/staff-quick-login.test.cjs
 
@@ -92,4 +100,5 @@ jobs:
           --revision "$env:GITHUB_SHA"
           --initial-live-revision 2f7a8035ce6d9e868ec78af249a7a9bf3f919782
           --managed-student-registration-migration
+          --managed-signed-attendance-migration
           --health-url https://iskur.omeratici.com/

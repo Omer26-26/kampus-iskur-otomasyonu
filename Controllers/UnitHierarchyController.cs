@@ -320,6 +320,27 @@ public sealed class UnitHierarchyController(
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateChildUnitWithStaff(Guid parentUnitId, string? name,
+        string? staffFullName, string? personnelNumber, string? period)
+    {
+        if (!await access.Load(HttpContext.Session)) return Unauthorized();
+        try
+        {
+            await new ProgramUnitCreateService(db, accounts, access, clock)
+                .CreateChildWithStaffAsync(parentUnitId, name, staffFullName, personnelNumber,
+                    period, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Alt birim oluşturuldu ve Sorumlu Personel atandı.";
+            return RedirectToAction(nameof(Index), new { period });
+        }
+        catch (ProgramUnitCreateFailure error)
+        {
+            return error.StatusCode is 403 or 404
+                ? StatusCode(error.StatusCode)
+                : Error(error.Message, period);
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AssignUnitStaff(Guid unitId, Guid staffId, string period,
         DateOnly from, DateOnly? until)
     {

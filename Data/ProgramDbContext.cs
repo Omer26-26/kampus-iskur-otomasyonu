@@ -32,6 +32,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<ProgramMessage> Messages => Set<ProgramMessage>();
     public DbSet<ProgramIbanChange> IbanChanges => Set<ProgramIbanChange>();
     public DbSet<ProgramSignatureEvent> SignatureEvents => Set<ProgramSignatureEvent>();
+    public DbSet<ProgramSignedAttendanceDocument> SignedAttendanceDocuments => Set<ProgramSignedAttendanceDocument>();
     public DbSet<ProgramMonthlyClose> MonthlyCloses => Set<ProgramMonthlyClose>();
     public DbSet<ProgramMonthlyCloseRow> MonthlyCloseRows => Set<ProgramMonthlyCloseRow>();
     public DbSet<ProgramMonthlyCloseDay> MonthlyCloseDays => Set<ProgramMonthlyCloseDay>();
@@ -177,6 +178,17 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<ProgramSignatureEvent>().HasOne(e=>e.Unit).WithMany().HasForeignKey(e=>e.UnitId);
         b.Entity<ProgramSignatureEvent>().HasIndex(e=>new{e.PlannedDayId,e.Kind}).IsUnique();
         b.Entity<ProgramSignatureEvent>().ToTable("ProgramSignatureEvent",t=>t.HasCheckConstraint("CK_SignatureKind",TurkishDatabaseNames.TranslateSqlIdentifiers("[Kind] IN ('Entry','Exit')")));
+        b.Entity<ProgramSignedAttendanceDocument>().HasOne(d => d.Unit).WithMany()
+            .HasForeignKey(d => d.UnitId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ProgramSignedAttendanceDocument>().HasIndex(d => new { d.UnitId, d.Year, d.Month, d.Revision }).IsUnique();
+        b.Entity<ProgramSignedAttendanceDocument>().Property(d => d.State).IsConcurrencyToken();
+        b.Entity<ProgramSignedAttendanceDocument>().ToTable("ProgramSignedAttendanceDocument", table =>
+        {
+            table.HasCheckConstraint("CK_SignedAttendanceDocumentMonth", TurkishDatabaseNames.TranslateSqlIdentifiers(
+                "[Year] BETWEEN 2000 AND 2100 AND [Month] BETWEEN 1 AND 12 AND [Revision] > 0"));
+            table.HasCheckConstraint("CK_SignedAttendanceDocumentState", TurkishDatabaseNames.TranslateSqlIdentifiers(
+                "[State] IN ('Pending','Approved','NeedsCorrection')"));
+        });
         b.Entity<ProgramMonthlyClose>().HasIndex(x=>new{x.Faculty,x.Year,x.Month,x.Version}).IsUnique();
         b.Entity<ProgramMonthlyClose>().ToTable("ProgramMonthlyClose");
         b.Entity<ProgramMonthlyCloseRow>().HasOne(x=>x.Close).WithMany(x=>x.Rows).HasForeignKey(x=>x.CloseId);

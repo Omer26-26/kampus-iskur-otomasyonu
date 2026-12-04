@@ -1,0 +1,364 @@
+.signature-monthly {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.signature-monthly .program-heading {
+    margin: .35rem 0 .5rem;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.signature-monthly h1 {
+    margin: .35rem 0 0;
+    color: var(--su-navy);
+}
+
+.signature-monthly .product-panel {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    background: #fff;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+}
+
+.signature-picker-form,
+.signature-upload {
+    display: flex;
+    align-items: end;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.signature-picker-form > label {
+    flex: 1 1 8rem;
+    min-width: 0;
+}
+
+.signature-picker-form > label:last-of-type {
+    flex: 2 1 14rem;
+}
+
+.signature-picker-form .form-label,
+.signature-upload .form-label,
+.signature-review .form-label {
+    display: grid;
+    gap: .35rem;
+    margin: 0;
+}
+
+.su-workspace-page main .signature-monthly .form-select {
+    padding-inline-end: 2.15rem;
+}
+
+.signature-monthly .btn {
+    min-height: 44px;
+}
+
+.signature-empty h2,
+.signature-preview-header h2,
+.signature-document-heading h2 {
+    margin: 0;
+    color: #152e53;
+    font-size: 1.2rem;
+    font-weight: 750;
+}
+
+.signature-preview-header,
+.signature-document-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1.2rem;
+    flex-wrap: wrap;
+}
+
+.signature-preview-header h2 {
+    margin-top: .3rem;
+}
+
+.signature-preview-header p,
+.signature-empty p {
+    margin: .4rem 0 0;
+    color: #536881;
+}
+
+.signature-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.signature-preview-table {
+    margin-top: 1.25rem;
+}
+
+.signature-preview-table:focus-visible {
+    outline: 2px solid #3568a9;
+    outline-offset: 3px;
+}
+
+.signature-preview-table .table {
+    margin: 0;
+    min-width: 830px;
+    table-layout: fixed;
+    color: #172949;
+    border: 1px solid #dbe3ee;
+}
+
+.signature-student-column { width: 18%; }
+.signature-number-column { width: 12%; }
+.signature-unit-column { width: 15%; }
+.signature-date-column { width: 12%; }
+.signature-hours-column { width: 15%; }
+.signature-status-column { width: 15%; }
+.signature-mark-column { width: 13%; }
+
+.su-workspace-page main .signature-preview-table .table :is(th, td) {
+    padding: .6rem .65rem !important;
+    border: 1px solid #dbe3ee;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.su-workspace-page main .signature-preview-table .table th {
+    background: #edf2f9;
+    color: #263f65;
+    text-transform: none;
+    white-space: normal;
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.signature-student-name {
+    font-weight: 650;
+}
+
+.signature-nowrap {
+    white-space: nowrap;
+}
+
+.signature-hours {
+    display: block;
+    color: #526781;
+}
+
+.signature-line {
+    display: block;
+    min-height: 1.4rem;
+    border-bottom: 1px solid #7a8da6;
+}
+
+.signature-approval {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border: 1px solid #dbe3ef;
+    border-radius: .6rem;
+}
+
+.signature-approval h3 {
+    margin: 0 0 .8rem;
+    color: #243e64;
+    font-size: .95rem;
+    font-weight: 750;
+}
+
+.signature-approval-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.signature-approval-fields > div {
+    display: grid;
+    align-content: start;
+    gap: .35rem;
+    min-width: 0;
+    color: #526781;
+    font-size: .8rem;
+}
+
+.signature-approval-fields strong {
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+    color: #203b61;
+}
+
+.signature-empty-note,
+.signature-scope-note {
+    margin: .85rem 0 0;
+    color: #526781;
+    font-size: .875rem;
+}
+
+.signature-document-heading {
+    align-items: center;
+}
+
+.signature-state {
+    border: 1px solid #d7e2ef;
+    border-radius: 2rem;
+    padding: .35rem .65rem;
+    background: #edf3f9;
+    color: #3e5675;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.signature-state.is-pending {
+    border-color: #f0d393;
+    background: #fff3d8;
+    color: #725111;
+}
+
+.signature-state.is-approved {
+    border-color: #c0e0cb;
+    background: #e9f5ed;
+    color: #2d6540;
+}
+
+.signature-state.is-correction {
+    border-color: #edc4c4;
+    background: #fff0f0;
+    color: #8e3434;
+}
+
+.signature-document-meta {
+    margin: .65rem 0 0;
+    color: #526781;
+    font-size: .82rem;
+}
+
+.signature-download,
+.signature-upload,
+.signature-review,
+.signature-correction-reason {
+    margin-top: .9rem;
+}
+
+.signature-correction-reason {
+    border-left: 3px solid #9f4c4c;
+    padding: .75rem .9rem;
+    background: #faf1f1;
+    color: #6f3535;
+    overflow-wrap: anywhere;
+}
+
+.signature-correction-reason p {
+    margin: .3rem 0 0;
+    white-space: pre-wrap;
+}
+
+.signature-upload .form-label {
+    flex: 1 1 15rem;
+    min-width: 0;
+}
+
+.signature-upload input,
+.signature-review textarea {
+    min-width: 0;
+}
+
+.signature-review {
+    display: flex;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: .75rem 1rem;
+    border-top: 1px solid #dbe3ef;
+    padding-top: 1rem;
+}
+
+.signature-review-correct {
+    display: grid;
+    justify-items: start;
+    flex: 1 1 18rem;
+    gap: .55rem;
+    min-width: 0;
+}
+
+.signature-review-correct .form-label {
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+    .signature-monthly .program-heading {
+        display: grid;
+    }
+
+    .signature-picker-form > label:last-of-type,
+    .signature-picker-form > .btn,
+    .signature-upload > .btn {
+        flex-basis: 100%;
+    }
+
+    .signature-approval-fields {
+        grid-template-columns: 1fr;
+        gap: .7rem;
+    }
+}
+
+@page monthly-signature-sheet {
+    size: A4 landscape;
+    margin: 11mm;
+}
+
+@media print {
+    body:has(.signature-monthly) {
+        display: block !important;
+        min-height: 0 !important;
+        background: #fff !important;
+    }
+
+    body:has(.signature-monthly) > :not(#main-content),
+    body:has(.signature-monthly) #main-content > :not(.program-layout),
+    body:has(.signature-monthly) .program-layout > :not(.program-content),
+    body:has(.signature-monthly) .program-content > :not(.signature-monthly),
+    .signature-monthly .signature-screen-only {
+        display: none !important;
+    }
+
+    body:has(.signature-monthly) :is(#main-content, .program-layout, .program-content, .signature-monthly) {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+        min-width: 0 !important;
+    }
+
+    .signature-monthly .signature-preview {
+        page: monthly-signature-sheet;
+        padding: 0;
+        border: 0;
+        color: #000;
+    }
+
+    .signature-preview-table {
+        overflow: visible !important;
+    }
+
+    .signature-preview-table .table {
+        min-width: 0;
+        color: #000;
+        font-size: 9pt;
+    }
+
+    .su-workspace-page main .signature-preview-table .table :is(th, td) {
+        padding: 2mm !important;
+        border-color: #808080;
+    }
+
+    .signature-preview-table tr,
+    .signature-approval {
+        break-inside: avoid;
+    }
+
+    .signature-approval-fields {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .signature-line {
+        border-color: #404040;
+    }
+}

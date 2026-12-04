@@ -1,11 +1,143 @@
+@model ProgramUnitAssignmentPage
 @{
     ViewData["Title"] = "Birim ata";
+    var selectedIds = (Model.Form.SelectedIds ?? []).ToHashSet();
+    var showAssigned = Model.Students.Any(student => selectedIds.Contains(student.ParticipationId) && student.CurrentUnitId.HasValue);
+    var visibleCount = showAssigned ? Model.Students.Count : Model.Students.Count(student => !student.CurrentUnitId.HasValue);
 }
-<div class="program-workspace unit-assignment-page">
+<div class="unit-assignment-page">
     <header class="program-heading">
         <div>
-            <span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
+            <span class="program-eyebrow">Teknoloji Fakültesi / İŞKUR Gençlik Programı</span>
             <h1>Birim ata</h1>
+            <p>Öğrencileri seçin ve çalışacakları birimi belirleyin.</p>
         </div>
     </header>
+
+    @if (Model.Success is { } success)
+    {
+        <div class="alert alert-success" role="status">@success</div>
+    }
+    @if (Model.Error is { } error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <form asp-action="Assign" method="post" class="unit-assignment-grid" data-unit-assignment>
+        <section class="unit-assignment-card" aria-labelledby="assignment-students-title">
+            <div class="unit-assignment-card-body">
+                <h2 id="assignment-students-title">Öğrenciler</h2>
+                <div class="unit-assignment-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <label class="visually-hidden" for="assignment-student-search">Öğrencileri ara</label>
+                    <input id="assignment-student-search" type="search" class="form-control" maxlength="120"
+                           autocomplete="off" placeholder="Ad soyad, öğrenci numarası veya bölüm" data-assignment-student-search />
+                </div>
+                <fieldset class="unit-assignment-filters">
+                    <legend class="visually-hidden">Birim atama durumu</legend>
+                    <label><input type="radio" name="studentStatus" value="unassigned" checked="@(!showAssigned)" /> <span>Atanmamış</span></label>
+                    <label><input type="radio" name="studentStatus" value="assigned" /> <span>Atanmış</span></label>
+                    <label><input type="radio" name="studentStatus" value="all" checked="@showAssigned" /> <span>Tümü</span></label>
+                </fieldset>
+            </div>
+            <div class="unit-assignment-list-tools">
+                <label class="unit-assignment-select-visible">
+                    <input type="checkbox" class="form-check-input" data-assignment-select-visible disabled="@(visibleCount == 0)" />
+                    <span>Görünenleri seç</span>
+                </label>
+                <span data-assignment-visible-count role="status">@visibleCount öğrenci</span>
+            </div>
+            <div class="unit-assignment-student-list" data-assignment-student-list hidden="@(visibleCount == 0)">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col"><span class="visually-hidden">Seç</span></th>
+                            <th scope="col">Öğrenci</th>
+                            <th scope="col" class="unit-assignment-desktop-col">Bölüm</th>
+                            <th scope="col" class="unit-assignment-desktop-col">Mevcut birim</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var student in Model.Students)
+                        {
+                            var assigned = student.CurrentUnitId.HasValue;
+                            var department = string.IsNullOrWhiteSpace(student.Department) ? "Bölüm belirtilmemiş" : student.Department;
+                            var unitName = student.CurrentUnitName ?? (assigned ? "Birim adı bulunamadı" : "Atanmamış");
+                            <tr data-assignment-student-row data-current-unit="@student.CurrentUnitId"
+                                data-search-text="@($"{student.Name} {student.StudentNo} {student.Department}")"
+                                hidden="@(assigned && !showAssigned)">
+                                <td><input class="form-check-input" type="checkbox" name="SelectedIds" value="@student.ParticipationId"
+                                           checked="@selectedIds.Contains(student.ParticipationId)" aria-label="@student.Name öğrencisini seç" /></td>
+                                <td>
+                                    <button type="button" class="student-name-link" data-student-detail-id="@student.ParticipationId"
+                                            aria-label="@student.Name öğrenci bilgisini aç">@student.Name</button>
+                                    <small class="unit-assignment-student-number">@student.StudentNo</small>
+                                    <div class="unit-assignment-mobile-meta">
+                                        <span><span class="visually-hidden">Bölüm: </span>@department</span>
+                                        <span><span class="visually-hidden">Mevcut birim: </span>@unitName</span>
+                                    </div>
+                                </td>
+                                <td class="unit-assignment-desktop-col">@department</td>
+                                <td class="unit-assignment-desktop-col">
+                                    <span class="unit-assignment-current-unit @(assigned ? "is-assigned" : "")">@unitName</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="unit-assignment-empty" data-assignment-student-empty hidden="@(visibleCount != 0)">Bu filtrelere uygun öğrenci bulunamadı.</p>
+        </section>
+
+        <section class="unit-assignment-card unit-assignment-panel" aria-labelledby="assignment-panel-title">
+            <div class="unit-assignment-card-body">
+                <div class="unit-assignment-panel-heading">
+                    <h2 id="assignment-panel-title">Atama</h2>
+                    <button class="btn btn-link" type="button" data-assignment-clear hidden>Seçimi temizle</button>
+                </div>
+                <p class="unit-assignment-selected" role="status" data-assignment-selection>0 öğrenci seçildi</p>
+                <fieldset class="unit-assignment-targets">
+                    <legend>Çalışma birimi</legend>
+                    <div class="unit-assignment-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <label class="visually-hidden" for="assignment-unit-search">Çalışma birimlerini ara</label>
+                        <input id="assignment-unit-search" type="search" class="form-control" maxlength="120" autocomplete="off"
+                               placeholder="Birim adıyla ara" data-assignment-unit-search disabled="@(Model.Units.Count == 0)" />
+                    </div>
+                    <div class="unit-assignment-unit-options" data-assignment-unit-options hidden="@(Model.Units.Count == 0)">
+                        @foreach (var unit in Model.Units)
+                        {
+                            <label class="unit-assignment-unit-option" data-assignment-unit-option>
+                                <input class="form-check-input" type="radio" name="UnitId" value="@unit.Id" checked="@(unit.Id == Model.Form.UnitId)"
+                                       data-unit-name="@unit.Name" data-unit-responsible="@unit.ResponsibleName"
+                                       data-unit-count="@unit.StudentCount" data-unit-capacity="@unit.Capacity"
+                                       data-unit-remaining="@unit.RemainingCapacity" />
+                                <span>@unit.Name</span>
+                            </label>
+                        }
+                    </div>
+                    <p class="unit-assignment-unit-empty" data-assignment-unit-empty hidden="@(Model.Units.Count != 0)">Atamaya açık çalışma birimi bulunamadı.</p>
+                </fieldset>
+
+                <dl class="unit-assignment-unit-details" data-assignment-unit-details hidden>
+                    <div><dt>Birim sorumlusu</dt><dd data-assignment-responsible>—</dd></div>
+                    <div><dt>Mevcut öğrenci</dt><dd data-assignment-unit-count>—</dd></div>
+                    <div data-assignment-capacity-row hidden><dt>Kalan kapasite</dt><dd data-assignment-remaining>—</dd></div>
+                </dl>
+
+                <div class="unit-assignment-reason" data-assignment-reason-row hidden>
+                    <label for="assignment-reason" class="form-label">Değişiklik gerekçesi <span class="text-secondary">(zorunlu)</span></label>
+                    <textarea id="assignment-reason" class="form-control" name="Reason" rows="3" maxlength="500"
+                              placeholder="Öğrencilerin birimi neden değişiyor?" data-assignment-reason disabled>@Model.Form.Reason</textarea>
+                </div>
+                <p class="unit-assignment-feedback" data-assignment-feedback role="status" hidden></p>
+                <button type="submit" class="btn btn-primary unit-assignment-submit" data-assignment-submit disabled>Öğrencileri birime ata</button>
+                <noscript><p class="unit-assignment-feedback">Atama yapabilmek için JavaScript etkin olmalıdır.</p></noscript>
+            </div>
+        </section>
+    </form>
 </div>
+
+@section Scripts {
+    <script src="~/js/program-unit-assignment.js" asp-append-version="true"></script>
+}

@@ -1,78 +1,270 @@
-@model IskurOtomasyonu.Models.ProgramSignaturePage
-@using IskurOtomasyonu.Models
-@using IskurOtomasyonu.Services
+@model ProgramSignatureMonthViewModel
+@using System.Globalization
 @{
-    ViewData["Title"] = "İmzalı devam föyü";
-    var selectedUnit = Model.Units.FirstOrDefault(u => u.Id == Model.SelectedUnitId);
-    var dateValue = Model.Date.ToString("yyyy-MM-dd");
-    var futureDay = Model.Date > IskurOtomasyonu.Services.ProgramRules.Today(TimeProvider.System.GetUtcNow());
+    ViewData["Title"] = "İmzalı devam";
+    var sheet = Model.Sheet;
+    var unit = sheet.SelectedUnit;
+    var document = Model.Document;
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var titleMonth = new DateTime(sheet.Year, sheet.Month, 1).ToString("MMMM yyyy", culture);
+    var canOpenDaily = sheet.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff;
+    var showDocument = unit is not null && sheet.HasWholeMonthAuthority;
+    var stateLabel = document?.State switch
+    {
+        ProgramSignedAttendanceDocument.Pending => "Kontrol bekliyor",
+        ProgramSignedAttendanceDocument.Approved => "Onaylandı",
+        ProgramSignedAttendanceDocument.NeedsCorrection => "Düzeltme istendi",
+        _ => "Yüklenmedi"
+    };
+    var stateClass = document?.State switch
+    {
+        ProgramSignedAttendanceDocument.Pending => "is-pending",
+        ProgramSignedAttendanceDocument.Approved => "is-approved",
+        ProgramSignedAttendanceDocument.NeedsCorrection => "is-correction",
+        _ => ""
+    };
+    var correctionRequested = document is { State: ProgramSignedAttendanceDocument.NeedsCorrection };
+    var correctionReason = correctionRequested ? document?.ReviewReason : document?.PreviousCorrectionReason;
 }
-<div class="program-workspace">
-    <header class="program-heading"><div>
-        <span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / FAKÜLTE DIŞI ÇALIŞMA</span>
-        <h1>İmzalı devam föyü</h1>
-        <p>Onaylı çalışma günleri için fiziksel giriş ve çıkış imzasını kaydedin. Nihai var/yok ve süre kararı ayrıca verilir.</p>
-    </div></header>
-    @if (TempData["SignatureMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
-    <section class="product-panel p-3 mb-3" aria-label="Föy seçimi">
-        <form asp-action="Index" method="get" class="d-flex flex-wrap gap-3 align-items-end">
-            <label>Tarih<input name="date" type="date" value="@dateValue" class="form-control" required /></label>
-            <label>Fiilî çalışma birimi<select name="unitId" class="form-select">
-                @foreach (var unit in Model.Units) { <option value="@unit.Id" selected="@(unit.Id == Model.SelectedUnitId)">@unit.Name</option> }
-            </select></label>
-            <button class="btn btn-primary">Günü göster</button>
-            @if (Model.Role == ProgramRoles.UnitResponsible && selectedUnit != null && Model.Rows.Any(row => !SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo))) {
-                <a asp-action="Print" asp-route-unitId="@selectedUnit.Id" asp-route-date="@dateValue" class="btn btn-outline-primary"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> Word imza föyü indir</a>
-            }
+<div class="signature-monthly">
+    <header class="program-heading signature-screen-only">
+        <div>
+            <span class="program-eyebrow">TEKNOLOJİ FAKÜLTESİ / FAKÜLTE DIŞI ÇALIŞMA</span>
+            <h1>İmzalı devam</h1>
+        </div>
+        @if (canOpenDaily)
+        {
+            <a asp-action="Daily" class="btn btn-outline-primary">
+                <i class="bi bi-calendar-day" aria-hidden="true"></i> Günlük imza kayıtları
+            </a>
+        }
+    </header>
+
+    @if (TempData["SignatureMessage"] is string message)
+    {
+        <div class="alert alert-success signature-screen-only" role="status">@message</div>
+    }
+    <section class="product-panel signature-picker signature-screen-only" aria-label="Föy seçimi">
+        <form asp-action="Index" method="get" class="signature-picker-form">
+            <label class="form-label">Ay
+                <select name="month" class="form-select" required>
+                    @for (var month = 1; month <= 12; month++)
+                    {
+                        <option value="@month" selected="@(sheet.Month == month)">@culture.DateTimeFormat.GetMonthName(month)</option>
+                    }
+                </select>
+            </label>
+            <label class="form-label">Yıl
+                <input name="year" type="number" min="2000" max="2100" step="1" value="@sheet.Year" class="form-control" required />
+            </label>
+            <label class="form-label">Çalışma birimi
+                <select name="unitId" class="form-select" disabled="@(sheet.Units.Count == 0)">
+                    @if (sheet.Units.Count == 0)
+                    {
+                        <option value="">Bu ay için birim yok</option>
+                    }
+                    else if (unit is null)
+                    {
+                        <option value="" selected>Birim seçin</option>
+                    }
+                    @foreach (var item in sheet.Units)
+                    {
+                        <option value="@item.Id" selected="@(item.Id == unit?.Id)">@item.Name</option>
+                    }
+                </select>
+            </label>
+            <button type="submit" class="btn btn-primary">Föyü göster</button>
         </form>
     </section>
-    @if (selectedUnit == null) {
-        <div class="product-panel p-3"><h2>Atanmış dış birim yok</h2><p>Bu tarihte imzalı devam yöntemi kullanan yetkili birim bulunmuyor. Atama döneminize göre kontrol edilir.</p></div>
-    } else {
-        <section class="product-panel p-3" aria-labelledby="signature-list-title">
-            <h2 id="signature-list-title">@selectedUnit.Name · @Model.Date.ToString("dd.MM.yyyy")</h2>
-            <p class="product-help">Föy no: @IskurOtomasyonu.Services.SignatureSheetDocument.Reference(selectedUnit, Model.Date) · @selectedUnit.LocationDescription</p>
-            @if (Model.Rows.Count == 0) { <p>Bu tarihte birimde onaylı planı bulunan öğrenci yok.</p> }
-            @foreach (var row in Model.Rows) {
-                var planned = row.Day.StartTime.HasValue && row.Day.EndTime.HasValue
-                    ? $"{row.Day.StartTime:HH:mm}–{row.Day.EndTime:HH:mm}"
-                    : $"{row.Day.Slot} · {row.Day.Hours:0.##} saat";
-                <article class="card p-3 mb-2">
-                    <div class="d-flex flex-wrap justify-content-between gap-2"><div>
-                        <h3 class="h5 mb-1"><button type="button" class="student-name-link" data-student-detail-id="@row.Participation.Id" data-student-detail-date="@dateValue" aria-label="@row.Participation.Student.Name öğrenci bilgisini aç">@row.Participation.Student.Name</button> @if(SyntheticAccountCatalog.IsSyntheticStudentNo(row.Participation.Student.StudentNo)){<span class="badge text-bg-warning ms-1">TEST KAYDI · resmî föyde yok</span>}</h3>
-                        <p class="mb-1">Öğrenci no: @row.Participation.Student.StudentNo · Plan: @planned</p>
-                    </div><div>
-                        @if (row.Attendance != null) { <span class="badge bg-secondary">Nihai devam: @row.Attendance.State · @row.Attendance.Hours saat</span> }
-                        else if (row.Entry != null && row.Exit != null) { <span class="badge bg-success">İki imza kanıtı alındı</span> }
-                        else if (row.Entry != null) { <span class="badge bg-warning text-dark">Çıkış imzası bekleniyor</span> }
-                        else { <span class="badge bg-light text-dark">@(futureDay ? "Planlanan gün" : "İmza bekleniyor")</span> }
-                    </div></div>
-                    <div class="row g-3 mt-1">
-                        <div class="col-md-6"><strong>Sabah / giriş imzası</strong>
-                            @if (row.Entry != null) { <p>@row.Entry.SignedAt.ToOffset(TimeSpan.FromHours(3)).ToString("HH:mm") · @row.Entry.Note</p> }
-                            else if (row.Attendance == null && !futureDay) {
-                                <form asp-action="Record" method="post" class="d-flex flex-wrap gap-2 align-items-end">
-                                    @Html.AntiForgeryToken()<input type="hidden" name="dayId" value="@row.Day.Id" /><input type="hidden" name="unitId" value="@selectedUnit.Id" /><input type="hidden" name="kind" value="Entry" />
-                                    <label>İmza saati<input type="time" name="signedTime" value="@(row.Day.StartTime?.ToString("HH:mm") ?? "08:30")" class="form-control" required /></label>
-                                    <label>Föy notu<input name="note" maxlength="500" class="form-control" /></label>
-                                    <button class="btn btn-outline-primary">Giriş imzasını doğrula</button>
-                                </form>
-                            }
-                        </div>
-                        <div class="col-md-6"><strong>Akşam / çıkış imzası</strong>
-                            @if (row.Exit != null) { <p>@row.Exit.SignedAt.ToOffset(TimeSpan.FromHours(3)).ToString("HH:mm") · @row.Exit.Note</p> }
-                            else if (row.Entry != null && row.Attendance == null && !futureDay) {
-                                <form asp-action="Record" method="post" class="d-flex flex-wrap gap-2 align-items-end">
-                                    @Html.AntiForgeryToken()<input type="hidden" name="dayId" value="@row.Day.Id" /><input type="hidden" name="unitId" value="@selectedUnit.Id" /><input type="hidden" name="kind" value="Exit" />
-                                    <label>İmza saati<input type="time" name="signedTime" value="@(row.Day.EndTime?.ToString("HH:mm") ?? "17:00")" class="form-control" required /></label>
-                                    <label>Föy notu<input name="note" maxlength="500" class="form-control" /></label>
-                                    <button class="btn btn-outline-primary">Çıkış imzasını doğrula</button>
-                                </form>
-                            } else if (row.Entry == null) { <p class="product-help">Önce giriş imzasını doğrulayın.</p> }
-                        </div>
-                    </div>
-                </article>
+
+    @if (unit is null)
+    {
+        <section class="product-panel signature-empty signature-screen-only">
+            @if (sheet.Units.Count == 0)
+            {
+                <h2>İmzalı devam birimi bulunamadı</h2>
+                <p>Seçili ayda imzalı devam yöntemi kullanan ve yetkiniz dahilinde olan bir çalışma birimi yok.</p>
+            }
+            else
+            {
+                <h2>Çalışma birimi seçin</h2>
+                <p>Önizlemeyi açmak için seçili ayda yetkili olduğunuz birimlerden birini belirleyin.</p>
             }
         </section>
     }
+    else
+    {
+        <section class="product-panel signature-preview">
+            <header class="signature-preview-header">
+                <div>
+                    <span class="program-eyebrow">SELÇUK ÜNİVERSİTESİ · İŞKUR GENÇLİK PROGRAMI</span>
+                    <h2 id="monthly-signature-title">Aylık imzalı devam föyü</h2>
+                    <p>@unit.Name · @titleMonth</p>
+                </div>
+                @if (Model.CanGeneratePdf)
+                {
+                    <div class="signature-actions signature-screen-only">
+                        <a asp-action="Pdf" asp-route-year="@sheet.Year" asp-route-month="@sheet.Month" asp-route-unitId="@unit.Id"
+                           class="btn btn-outline-primary">
+                            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF indir
+                        </a>
+                        <button type="button" class="btn btn-outline-primary" data-signature-print>
+                            <i class="bi bi-printer" aria-hidden="true"></i> Yazdır
+                        </button>
+                    </div>
+                }
+            </header>
+            @if (sheet.Rows.Count == 0)
+            {
+                <p class="signature-empty-note">Bu ay için föye eklenecek onaylı çalışma günü bulunamadı.</p>
+            }
+            else
+            {
+                <div class="table-responsive signature-preview-table" role="region" aria-labelledby="monthly-signature-title" tabindex="0">
+                    <table class="table" aria-labelledby="monthly-signature-title">
+                        <colgroup>
+                            <col class="signature-student-column" />
+                            <col class="signature-number-column" />
+                            <col class="signature-unit-column" />
+                            <col class="signature-date-column" />
+                            <col class="signature-hours-column" />
+                            <col class="signature-status-column" />
+                            <col class="signature-mark-column" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col">Öğrenci adı soyadı</th>
+                                <th scope="col">Öğrenci no</th>
+                                <th scope="col">Birim</th>
+                                <th scope="col">Tarih</th>
+                                <th scope="col">Planlanan çalışma</th>
+                                <th scope="col">Devam durumu</th>
+                                <th scope="col">Öğrenci imzası</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in sheet.Rows)
+                            {
+                                <tr>
+                                    <td class="signature-student-name">@row.StudentName</td>
+                                    <td class="signature-nowrap">@row.StudentNo</td>
+                                    <td>@row.UnitName</td>
+                                    <td class="signature-nowrap"><time datetime="@row.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@row.Date.ToString("dd.MM.yyyy", culture)</time></td>
+                                    <td>
+                                        @if (row.StartTime.HasValue && row.EndTime.HasValue)
+                                        {
+                                            <span class="signature-nowrap">@row.StartTime.Value.ToString("HH:mm", culture)–@row.EndTime.Value.ToString("HH:mm", culture)</span>
+                                        }
+                                        <span class="signature-hours">@row.Hours.ToString("0.##", culture) saat</span>
+                                    </td>
+                                    <td>@row.Status</td>
+                                    <td><span class="signature-line" aria-hidden="true"></span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="signature-approval">
+                    <h3>Birim sorumlusu onayı</h3>
+                    <div class="signature-approval-fields">
+                        <div>
+                            <span>Ad soyad</span>
+                            @if (string.IsNullOrWhiteSpace(sheet.ResponsibleName))
+                            {
+                                <span class="signature-line" aria-hidden="true"></span>
+                            }
+                            else
+                            {
+                                <strong>@sheet.ResponsibleName</strong>
+                            }
+                        </div>
+                        <div><span>Tarih</span><span class="signature-line" aria-hidden="true"></span></div>
+                        <div><span>Onay / imza</span><span class="signature-line" aria-hidden="true"></span></div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        @if (showDocument)
+        {
+            <section class="product-panel signature-documents signature-screen-only" aria-labelledby="signature-documents-title">
+                <div class="signature-document-heading">
+                    <h2 id="signature-documents-title">İmzalı belge</h2>
+                    <span class="signature-state @stateClass">@stateLabel</span>
+                </div>
+
+                @if (document is not null)
+                {
+                    <p class="signature-document-meta">
+                        Sürüm @document.Revision
+                        · Yükleme @document.SubmittedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm", culture)
+                        @if (document.ReviewedAt is { } reviewedAt)
+                        {
+                            <span>· İnceleme @reviewedAt.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm", culture)</span>
+                        }
+                    </p>
+                    @if (Model.CanDownloadDocument)
+                    {
+                        <a asp-action="Download" asp-route-documentId="@document.Id" class="btn btn-outline-primary signature-download">
+                            <i class="bi bi-download" aria-hidden="true"></i> Yüklenen belgeyi indir
+                        </a>
+                    }
+                }
+
+                @if (!string.IsNullOrWhiteSpace(correctionReason))
+                {
+                    <div class="signature-correction-reason">
+                        <strong>@(correctionRequested ? "Düzeltme gerekçesi" : "Önceki düzeltme gerekçesi")</strong>
+                        <p>@correctionReason</p>
+                    </div>
+                }
+
+                @if (Model.CanUpload)
+                {
+                    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="signature-upload">
+                        <input type="hidden" name="year" value="@sheet.Year" />
+                        <input type="hidden" name="month" value="@sheet.Month" />
+                        <input type="hidden" name="unitId" value="@unit.Id" />
+                        <label class="form-label">
+                            @(document is null ? "İmzalı PDF" : "Düzeltilmiş imzalı PDF")
+                            <input name="file" type="file" class="form-control" accept=".pdf,application/pdf" required />
+                            <small class="text-secondary">En fazla 10 MB</small>
+                        </label>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-upload" aria-hidden="true"></i> İmzalı belgeyi yükle
+                        </button>
+                    </form>
+                }
+
+                @if (Model.CanReview && document is not null)
+                {
+                    <div class="signature-review">
+                        <form asp-action="Review" method="post">
+                            <input type="hidden" name="documentId" value="@document.Id" />
+                            <input type="hidden" name="decision" value="approve" />
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2" aria-hidden="true"></i> Belgeyi onayla
+                            </button>
+                        </form>
+                        <form asp-action="Review" method="post" class="signature-review-correct">
+                            <input type="hidden" name="documentId" value="@document.Id" />
+                            <input type="hidden" name="decision" value="correct" />
+                            <label class="form-label">Düzeltme gerekçesi
+                                <textarea name="reason" class="form-control" rows="3" maxlength="1000" required></textarea>
+                            </label>
+                            <button type="submit" class="btn btn-outline-primary">Düzeltme iste</button>
+                        </form>
+                    </div>
+                }
+            </section>
+        }
+        else if (sheet.Rows.Count > 0)
+        {
+            <p class="signature-scope-note signature-screen-only">Aylık belge işlemleri ayın tamamı için yetkili birim sorumlusuna ve fakülte sekreterine açıktır.</p>
+        }
+    }
 </div>
+
+@section Scripts {
+    <script src="~/js/program-signature-month.js" asp-append-version="true"></script>
+}

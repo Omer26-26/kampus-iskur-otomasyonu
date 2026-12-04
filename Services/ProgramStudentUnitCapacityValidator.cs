@@ -12,7 +12,7 @@ public sealed class ProgramStudentUnitCapacityValidator(
     public sealed record ProgramStudentUnitValidation(UnitHierarchyBulkPreview Page, bool Forbidden);
 
     public async Task<ProgramStudentUnitValidation> ValidateAsync(Guid[] participationIds, Guid unitId,
-        string period, DateOnly from)
+        string period, DateOnly from, bool allowSameDayReplacement = false)
     {
         participationIds ??= [];
         var errors = new List<string>();
@@ -60,7 +60,8 @@ public sealed class ProgramStudentUnitCapacityValidator(
             if (!participant.Student.Active || participant.Start > from ||
                 participant.End != null && participant.End < from)
                 errors.Add($"{participant.Student.StudentNo}: öğrenci veya katılım etkin değil.");
-            if (upcoming.Any(a => a.ParticipationId == participant.Id))
+            if (upcoming.Any(a => a.ParticipationId == participant.Id &&
+                (!allowSameDayReplacement || a.From > from)))
                 errors.Add($"{participant.Student.StudentNo}: aynı veya sonraki tarihte birim ataması var.");
             var actual = current.SingleOrDefault(a => a.ParticipationId == participant.Id);
             if ((actual?.UnitId ?? participant.UnitId) == target.Id)

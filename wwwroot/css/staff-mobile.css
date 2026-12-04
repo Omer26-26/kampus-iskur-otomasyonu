@@ -182,6 +182,40 @@
   }
 }
 
+.unit-hierarchy-page details.unit-staff-assignment {
+  max-width: 100%;
+}
+
+.unit-hierarchy-page .unit-staff-assignment-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.unit-hierarchy-page .unit-staff-assignment-form .form-label {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.unit-hierarchy-page .unit-staff-assignment-form :is(.form-control, .form-select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.unit-hierarchy-page .unit-staff-assignment-form .form-select {
+  padding-inline-end: 2.25rem;
+}
+
+.unit-hierarchy-page .unit-staff-assignment-form .btn {
+  min-height: 44px;
+  justify-self: start;
+}
+
 /* Dense administrative forms remain usable without horizontal page scrolling. */
 @media (max-width: 767px) {
   .unit-hierarchy-page {

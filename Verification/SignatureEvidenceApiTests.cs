@@ -147,7 +147,7 @@ internal static class SignatureEvidenceApiTests
             var access = new ProgramAccess(accounts, db, clock);
             Check(await access.Load(session), "Test aktörünün oturumu açıldı");
             var context = new DefaultHttpContext { Session = session };
-            var mvc = new ProgramSignatureController(db, access, clock,
+            var mvc = new ProgramSignatureController(db, accounts, access, clock,
                 NullLogger<ProgramSignatureController>.Instance)
             { ControllerContext = new ControllerContext { HttpContext = context } };
             mvc.TempData = new TempDataDictionary(context, new MemoryTempData());

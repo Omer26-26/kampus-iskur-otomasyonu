@@ -19,8 +19,14 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.0" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
     <PackageReference Include="Supabase" Version="8.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/PdfFonts/*.ttf" />
+    <None Update="Assets/PdfFonts/OFL.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

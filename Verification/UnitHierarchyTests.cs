@@ -366,6 +366,39 @@ internal static class UnitHierarchyTests
             ProgramWorkspace.Allows(ProgramRoles.UnitResponsible, "calendar") &&
             ProgramWorkspace.Allows(ProgramRoles.Student, "calendar"),
             "Sekreter birim takvimine erişemez; sorumlu ve öğrenci takvimleri açık kalır");
+
+        workerB.FullName = "İpek Çelik";
+        workerB.PersonnelNumber = "S-2194";
+        managerA.PersonnelNumber = "S-2196";
+        await accounts.SaveChangesAsync();
+        const string period = "2026-2027";
+        var unitsBefore = await db.Units.CountAsync();
+        var assignmentsBefore = await db.UnitStaffAssignments.CountAsync();
+        Check(await managerController.CreateChildUnitWithStaff(upperB.Id, "Yetkisiz alt birim",
+                workerB.FullName, workerB.PersonnelNumber, period) is StatusCodeResult { StatusCode: 403 },
+            "Sicille alt birim açma yöntemi üst birim yetkisini doğrular");
+        await managerController.CreateChildUnitWithStaff(upperA.Id, "Yanlış adla alt birim",
+            "Farklı Kişi", workerB.PersonnelNumber, period);
+        await managerController.CreateChildUnitWithStaff(upperA.Id, "Bilinmeyen sicille alt birim",
+            workerB.FullName, "S-2195", period);
+        await managerController.CreateChildUnitWithStaff(upperA.Id, "Yanlış rolle alt birim",
+            managerA.FullName, managerA.PersonnelNumber, period);
+        Check(await db.Units.CountAsync() == unitsBefore &&
+            await db.UnitStaffAssignments.CountAsync() == assignmentsBefore,
+            "Sicil, ad veya rol eşleşmediğinde birim veya atama oluşmaz");
+
+        const string childName = "Sicille açılan alt birim";
+        Check(await managerController.CreateChildUnitWithStaff(upperA.Id, childName,
+                "  İPEK  ÇELİK  ", " S-2194 ", period) is RedirectToActionResult &&
+            await db.Units.AnyAsync(u => u.Name == childName && u.ParentUnitId == upperA.Id &&
+                u.Code != "" && u.AttendanceMethod == upperA.AttendanceMethod),
+            "Kayıtlı personelin sicili ve adı eşleşince sistem koduyla alt birim açılır");
+        var childWithStaff = await db.Units.SingleAsync(u => u.Name == childName);
+        Check(await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == childWithStaff.Id &&
+            a.StaffId == workerB.Id && a.Role == ProgramRoles.ResponsibleStaff &&
+            a.From == today && a.Until == managerUntil && a.Period == period),
+            "Sorumlu Personel alt birim açılırken yönetici yetkisi süresince atanır");
+
         Console.WriteLine($"RESULT: {checks} unit hierarchy checks passed.");
     }
 }

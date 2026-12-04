@@ -43,7 +43,10 @@ internal static class SignatureFlowTests
         var foreignManager = new SqlStaffEntity { Id = Guid.NewGuid(), Username = "other_manager@selcuk.edu.tr",
             FullName = "Başka Birim", Role = ProgramRoles.UnitResponsible,
             Faculty = ProgramRoles.ProgramFaculty, PasswordHash = "x", PasswordSalt = "x" };
-        accounts.Staff.AddRange(manager, worker, foreignManager);
+        var secretary = new SqlStaffEntity { Id = Guid.NewGuid(), Username = "signature_secretary@selcuk.edu.tr",
+            FullName = "Fakülte Sekreteri", Role = ProgramRoles.Secretary,
+            Faculty = ProgramRoles.ProgramFaculty, PasswordHash = "x", PasswordSalt = "x" };
+        accounts.Staff.AddRange(manager, worker, foreignManager, secretary);
         await accounts.SaveChangesAsync();
         var upper = new ProgramWorkUnit { Faculty = ProgramRoles.ProgramFaculty, Name = "Dış üst birim", Code = "DIS",
             OutsideFaculty = true, LocationType = "Outside", AttendanceMethod = "Signature", LocationDescription = "Konya merkez" };
@@ -106,7 +109,7 @@ internal static class SignatureFlowTests
         ProgramSignatureController Controller(Guid staffId)
         {
             var context = new DefaultHttpContext { Session = Session(staffId) };
-            var controller = new ProgramSignatureController(db, new ProgramAccess(accounts, db, clock),
+            var controller = new ProgramSignatureController(db, accounts, new ProgramAccess(accounts, db, clock),
                 clock, NullLogger<ProgramSignatureController>.Instance)
             { ControllerContext = new ControllerContext { HttpContext = context } };
             controller.TempData = new TempDataDictionary(context, new MemoryTempData());
@@ -114,6 +117,25 @@ internal static class SignatureFlowTests
         }
         var managerController = Controller(manager.Id);
         var workerController = Controller(worker.Id);
+        Check(await managerController.Daily(date, child.Id) is ViewResult { Model: ProgramSignaturePage managerPage } &&
+            managerPage.SelectedUnitId == child.Id && managerPage.Rows.Count == 1,
+            "Birim Sorumlusu oturumuyla imzalı devam sayfası açılır");
+        Check(await managerController.Index(unitId: child.Id, date: date) is RedirectToActionResult
+            { ActionName: "Daily", RouteValues: { } legacyValues } &&
+            Equals(legacyValues["date"], date) && Equals(legacyValues["unitId"], child.Id),
+            "Günlük föyün önceki tarihli bağlantısı yeni günlük ekrana ulaşır");
+        var expiredController = Controller(manager.Id);
+        expiredController.HttpContext.Session.Clear();
+        expiredController.Request.Path = "/ProgramSignature";
+        var query = $"?date={date:yyyy-MM-dd}&unitId={child.Id}";
+        expiredController.Request.QueryString = new QueryString(query);
+        Check(await expiredController.Index(date.Year, date.Month, child.Id) is RedirectToActionResult
+            { ControllerName: "Home", ActionName: "Index", RouteValues: { } routeValues } &&
+            Equals(routeValues["login"], "staff") &&
+            Equals(routeValues["staffReturnUrl"], "/ProgramSignature" + query),
+            "Süresi dolmuş oturum personel girişine yönlendirilir ve seçili tarih ile birim korunur");
+        Check(await expiredController.Record(day.Id, child.Id, "Entry", new(8, 30)) is UnauthorizedResult,
+            "Süresi dolmuş oturumla imza kaydı yazılamaz");
         Check(await managerController.Print(child.Id, date) is FileContentResult file &&
             file.ContentType == SignatureSheetDocument.ContentType,
             "Birim Sorumlusu Word imza föyü indirebilir");
@@ -150,6 +172,56 @@ internal static class SignatureFlowTests
             "İki imza kanıtı kaydolur; nihai devam kendiliğinden oluşmaz");
         Check(await db.Audits.CountAsync(a => a.Action.StartsWith("Fiziksel")) == 2,
             "İmza kanıtlarının aktörü ve zamanı denetim izindedir");
+
+        var monthView = await managerController.Index(date.Year, date.Month, child.Id) as ViewResult;
+        Check(monthView?.Model is ProgramSignatureMonthViewModel initialMonth &&
+            initialMonth.CanUpload && initialMonth.Document is null &&
+            initialMonth.Sheet.Rows.Count == 2 && initialMonth.Sheet.Rows.All(row =>
+                row.StudentNo == student.StudentNo && row.UnitName == child.Name),
+            "Aylık önizleme yalnız yetkili birimin onaylı plan günlerini gösterir");
+
+        var pdf = await managerController.Pdf(date.Year, date.Month, child.Id) as FileContentResult;
+        Check(pdf is { ContentType: "application/pdf" } && pdf.FileContents.AsSpan().StartsWith("%PDF-"u8),
+            "Aylık imza föyü PDF olarak üretilir");
+        var blob = pdf!.FileContents;
+        IFormFile Attachment(byte[] content) => new FormFile(new MemoryStream(content), 0, content.Length,
+            "file", "imzali-foy.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
+
+        Check(await managerController.Upload(date.Year, date.Month, child.Id, Attachment("PDF değil"u8.ToArray()))
+                is BadRequestObjectResult && !await db.SignedAttendanceDocuments.AnyAsync(),
+            "PDF olmayan belge yüklenmez");
+        Check(await workerController.Upload(date.Year, date.Month, child.Id, Attachment(blob))
+                is StatusCodeResult { StatusCode: 403 } && !await db.SignedAttendanceDocuments.AnyAsync(),
+            "Sorumlu Personel birim adına imzalı PDF yükleyemez");
+        Check(await managerController.Upload(date.Year, date.Month, child.Id, Attachment(blob))
+                is RedirectToActionResult,
+            "Birim Sorumlusu imzalı föyü incelemeye gönderir");
+        var firstSubmission = await db.SignedAttendanceDocuments.AsNoTracking().SingleAsync();
+        Check(firstSubmission.State == "Pending" &&
+            await Controller(foreignManager.Id).Download(firstSubmission.Id) is StatusCodeResult { StatusCode: 403 } &&
+            await managerController.Review(firstSubmission.Id, "approve", null) is StatusCodeResult { StatusCode: 403 },
+            "Belge kontrol bekler ve diğer birim ile yükleyen inceleme yapamaz");
+
+        var review = Controller(secretary.Id);
+        Check(await review.Review(firstSubmission.Id, "correct", null) is BadRequestObjectResult &&
+            (await db.SignedAttendanceDocuments.AsNoTracking().SingleAsync()).State == "Pending",
+            "Düzeltme isteği gerekçe olmadan kaydedilemez");
+        const string correction = "Öğrencinin imzası eksik.";
+        Check(await review.Review(firstSubmission.Id, "correct", correction) is RedirectToActionResult &&
+            (await managerController.Index(date.Year, date.Month, child.Id) as ViewResult)?.Model
+                is ProgramSignatureMonthViewModel corrected && corrected.CanUpload &&
+            corrected.Document?.State == "NeedsCorrection" && corrected.Document.ReviewReason == correction,
+            "Düzeltme gerekçesi yükleyene gösterilir ve yeni sürüm yüklenebilir");
+
+        Check(await managerController.Upload(date.Year, date.Month, child.Id, Attachment(blob))
+                is RedirectToActionResult,
+            "Düzeltilen föy ikinci sürüm olarak gönderilir");
+        var revised = await db.SignedAttendanceDocuments.AsNoTracking().SingleAsync(item => item.Revision == 2);
+        Check(await review.Review(firstSubmission.Id, "approve", null) is ConflictObjectResult &&
+            await review.Review(revised.Id, "approve", null) is RedirectToActionResult &&
+            (await db.SignedAttendanceDocuments.AsNoTracking().SingleAsync(item => item.Id == revised.Id)).State == "Approved" &&
+            !await db.Attendance.AnyAsync(),
+            "Yalnız güncel sürüm onaylanır ve belge onayı puantaj kaydı oluşturmaz");
         Console.WriteLine($"RESULT: {count} signature flow checks passed.");
     }
 }

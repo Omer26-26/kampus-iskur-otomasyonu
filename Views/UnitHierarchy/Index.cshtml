@@ -80,35 +80,67 @@
                         <tr><td>@child.Name</td><td>@child.Code</td><td>@(names.Any() ? string.Join(", ", names) : "Atanmadı")</td></tr>
                     }</tbody></table></div>
                 }
-                @if (!secretary) {<details class="mt-2"><summary>Alt birim aç</summary>
-                    <form asp-action="CreateChildUnit" method="post" class="row g-2 mt-2">
-                        @Html.AntiForgeryToken()<input type="hidden" name="parentUnitId" value="@upper.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                        <div class="col-md-4"><label class="form-label">Ad<input name="name" class="form-control" required maxlength="200" /></label></div>
-                        <div class="col-md-2"><label class="form-label">Kod<input name="code" class="form-control" required maxlength="50" pattern="[A-Za-z0-9-]{2,50}" /></label></div>
-                        <div class="col-md-4"><label class="form-label">Konum / adres<input name="locationDescription" class="form-control" maxlength="300" /></label></div>
-                        <div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-primary">Ekle</button></div>
-                    </form>
-                </details>}
+                @if (Model.Role == ProgramRoles.UnitResponsible && upper.Active) {
+                    <details class="unit-staff-assignment mt-2">
+                        <summary>Alt birim aç</summary>
+                        <form asp-action="CreateChildUnitWithStaff" method="post" class="unit-staff-assignment-form">
+                            <input type="hidden" name="parentUnitId" value="@upper.Id" />
+                            <input type="hidden" name="period" value="@Model.Period" />
+                            <label class="form-label">Alt birim adı
+                                <input name="name" class="form-control" required minlength="2" maxlength="200" />
+                            </label>
+                            <label class="form-label">Sorumlu Personel ad soyadı
+                                <input name="staffFullName" class="form-control" required minlength="2" maxlength="200" />
+                            </label>
+                            <label class="form-label">Sicil no
+                                <input name="personnelNumber" class="form-control" required maxlength="30" autocomplete="off" spellcheck="false" />
+                            </label>
+                            <button type="submit" class="btn btn-primary">Alt birimi oluştur</button>
+                        </form>
+                    </details>
+                }
                 @if (secretary) {
-                    <details class="mt-2"><summary>Dönem sorumlusunu değiştir</summary>
-                        <form asp-action="AssignUnitStaff" method="post" class="row g-2 mt-2">
+                    <details class="unit-staff-assignment mt-2"><summary>Dönem sorumlusunu değiştir</summary>
+                        <form asp-action="AssignUnitStaff" method="post" class="unit-staff-assignment-form">
                             @Html.AntiForgeryToken()<input type="hidden" name="unitId" value="@upper.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                            <div class="col-md-5"><label class="form-label">Birim Sorumlusu<select name="staffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in managers) { <option value="@staff.Id">@staff.Name</option> }</select></label></div>
-                            <div class="col-md-2"><label class="form-label">Başlangıç<input type="date" name="from" value="@today" class="form-control" required /></label></div>
-                            <div class="col-md-2"><label class="form-label">Bitiş<input type="date" name="until" class="form-control" /></label></div>
-                            <div class="col-md-3 d-flex align-items-end"><button class="btn btn-outline-primary">Ata</button></div>
+                            <label class="form-label">Birim Sorumlusu
+                                <select name="staffId" class="form-select" required>
+                                    <option value="">Seçiniz</option>
+                                    @foreach (var staff in managers) { <option value="@staff.Id">@staff.Name</option> }
+                                </select>
+                            </label>
+                            <label class="form-label">Başlangıç
+                                <input type="date" name="from" value="@today" class="form-control" required />
+                            </label>
+                            <label class="form-label">Bitiş
+                                <input type="date" name="until" class="form-control" />
+                            </label>
+                            <button type="submit" class="btn btn-outline-primary">Ata</button>
                         </form>
                     </details>
                 }
                 @if (!secretary && children.Count > 0) {
-                    <details class="mt-2"><summary>Alt birime Sorumlu Personel ata</summary>
-                        <form asp-action="AssignUnitStaff" method="post" class="row g-2 mt-2">
+                    <details class="unit-staff-assignment mt-2"><summary>Alt birime Sorumlu Personel ata</summary>
+                        <form asp-action="AssignUnitStaff" method="post" class="unit-staff-assignment-form">
                             @Html.AntiForgeryToken()<input type="hidden" name="period" value="@Model.Period" />
-                            <div class="col-md-3"><label class="form-label">Alt birim<select name="unitId" class="form-select" required>@foreach (var child in children) { <option value="@child.Id">@child.Name</option> }</select></label></div>
-                            <div class="col-md-3"><label class="form-label">Sorumlu Personel<select name="staffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in personnel) { <option value="@staff.Id">@staff.Name</option> }</select></label></div>
-                            <div class="col-md-2"><label class="form-label">Başlangıç<input type="date" name="from" value="@today" class="form-control" required /></label></div>
-                            <div class="col-md-2"><label class="form-label">Bitiş<input type="date" name="until" class="form-control" /></label></div>
-                            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-primary">Ata</button></div>
+                            <label class="form-label">Alt birim
+                                <select name="unitId" class="form-select" required>
+                                    @foreach (var child in children) { <option value="@child.Id">@child.Name</option> }
+                                </select>
+                            </label>
+                            <label class="form-label">Sorumlu Personel
+                                <select name="staffId" class="form-select" required>
+                                    <option value="">Seçiniz</option>
+                                    @foreach (var staff in personnel) { <option value="@staff.Id">@staff.Name</option> }
+                                </select>
+                            </label>
+                            <label class="form-label">Başlangıç
+                                <input type="date" name="from" value="@today" class="form-control" required />
+                            </label>
+                            <label class="form-label">Bitiş
+                                <input type="date" name="until" class="form-control" />
+                            </label>
+                            <button type="submit" class="btn btn-outline-primary">Ata</button>
                         </form>
                     </details>
                 }

@@ -2620,6 +2620,81 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramSignedAttendanceDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)")
+                        .HasColumnName("Icerik");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("DosyaAd");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int")
+                        .HasColumnName("Ay");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("IncelemeGerekce");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("IncelendiZaman");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("InceleyenId");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int")
+                        .HasColumnName("Surum");
+
+                    b.Property<string>("State")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Durum");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("GonderildiZaman");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GonderenId");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BirimId");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int")
+                        .HasColumnName("Yil");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnitId", "Year", "Month", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("ProgramImzaliDevamBelgeleri", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SignedAttendanceDocumentMonth", "[Yil] BETWEEN 2000 AND 2100 AND [Ay] BETWEEN 1 AND 12 AND [Surum] > 0");
+
+                            t.HasCheckConstraint("CK_SignedAttendanceDocumentState", "[Durum] IN ('Pending','Approved','NeedsCorrection')");
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramStudent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3839,6 +3914,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .IsRequired();
 
                     b.Navigation("PlannedDay");
+
+                    b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramSignedAttendanceDocument", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.ProgramWorkUnit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Unit");
                 });

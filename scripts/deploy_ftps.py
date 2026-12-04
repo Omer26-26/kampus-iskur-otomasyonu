@@ -2,8 +2,8 @@
 
 The FTP account must be scoped to the *existing* iskur.omeratici.com document
 root. The script never uploads local configuration or touches live App_Data,
-except for its own deployment state and the reviewed one-time registration
-migration marker. Explicit TLS and certificate validation are required.
+except for its own deployment state and reviewed one-time migration markers.
+Explicit TLS and certificate validation are required.
 """
 
 from __future__ import annotations
@@ -43,6 +43,17 @@ STUDENT_REGISTRATION_SCHEMA_FILES = {
 }
 REVIEWED_REGISTRATION_BASE = "29cd8b7e5054aa35cfc6336884f0b912992a9bc7"
 REVIEWED_REGISTRATION_SCHEMA_SHA256 = "83d45326aa08977c9ef5f9b6d035443851af9b95afb4efce862d692887c5f103"
+SIGNED_ATTENDANCE_MARKER = "App_Data/apply-program-migrations-20261204-signature.once"
+SIGNED_ATTENDANCE_SCHEMA_FILES = {
+    "Data/ProgramMigrations/20261204094847_ProgramSignedAttendanceDocuments.cs",
+    "Data/ProgramMigrations/20261204094847_ProgramSignedAttendanceDocuments.Designer.cs",
+    "Data/ProgramMigrations/ProgramDbContextModelSnapshot.cs",
+    "Data/ProgramDbContext.cs",
+    "Data/TurkishDatabaseNames.cs",
+    "Services/OneTimeProgramMigration.cs",
+}
+REVIEWED_SIGNED_ATTENDANCE_BASE = "93b652542464ebc3033fdfa8b6a2f04cd4d90b46"
+REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256 = "9e144c0e36bf47577975b61cd6cf21636893b03870e0fc56a52f7f913e3299f5"
 CERT_PATH = Path(__file__).with_name("mt-victoria-ftps.pem")
 CERT_SHA256 = "c8d9c5951908ea498b43c1a298ad06d1666a8b5c923f9d589c517a6c22256126"
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -219,22 +230,27 @@ def git_changes(base: str, revision: str) -> list[str]:
     return result.stdout.splitlines()
 
 
-def reviewed_registration_schema_matches() -> bool:
+def schema_fingerprint(files: set[str]) -> str | None:
     root = Path(__file__).resolve().parent.parent
     digest = hashlib.sha256()
-    for relative in sorted(STUDENT_REGISTRATION_SCHEMA_FILES):
+    for relative in sorted(files, key=str.lower):
         path = root / relative
         if not path.is_file():
-            return False
-        digest.update(relative.encode("ascii"))
+            return None
+        digest.update(relative.lower().encode("ascii"))
         digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
-    return digest.hexdigest() == REVIEWED_REGISTRATION_SCHEMA_SHA256
+    return digest.hexdigest()
+
+
+def reviewed_registration_schema_matches() -> bool:
+    return schema_fingerprint(STUDENT_REGISTRATION_SCHEMA_FILES) == REVIEWED_REGISTRATION_SCHEMA_SHA256
 
 
 def ensure_schema_ready(
     paths: list[str], manually_applied: bool, managed_registration: bool = False,
     base_revision: str | None = None,
-) -> bool:
+    *, managed_signed_attendance: bool = False,
+) -> str | None:
     changed = [path.lower().replace("\\", "/") for path in paths
                if path.lower().replace("\\", "/").startswith(SCHEMA_PATHS)]
     if changed and not manually_applied:
@@ -246,7 +262,13 @@ def ensure_schema_ready(
                 reviewed_registration_schema_matches()):
             print("Reviewed Excel-registration schema change will run through its "
                   "one-time marker at application startup.", flush=True)
-            return True
+            return STUDENT_REGISTRATION_MARKER
+        if (managed_signed_attendance and base_revision == REVIEWED_SIGNED_ATTENDANCE_BASE and
+                set(changed) == {path.lower() for path in SIGNED_ATTENDANCE_SCHEMA_FILES} and
+                schema_fingerprint(SIGNED_ATTENDANCE_SCHEMA_FILES) == REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256):
+            print("Reviewed signed attendance schema change will run through its "
+                  "one-time marker at application startup.", flush=True)
+            return SIGNED_ATTENDANCE_MARKER
         print("Database-related changes require manual live SQL review before publication:")
         for path in changed:
             print(f"  {path}")
@@ -254,7 +276,7 @@ def ensure_schema_ready(
             "No files were deployed. Apply/check the SQL changes, then run this "
             "workflow manually with schema_already_applied enabled."
         )
-    return False
+    return None
 
 
 def ensure_directories(ftp: FTP_TLS, relative: str, made: set[str]) -> None:
@@ -409,11 +431,12 @@ def deploy(args: argparse.Namespace) -> None:
             print("This commit is already deployed.")
             return
         changes = git_changes(base, args.revision)
-        run_registration_migration = ensure_schema_ready(
+        migration_marker = ensure_schema_ready(
             changes,
             os.environ.get("ISKUR_SCHEMA_ALREADY_APPLIED", "").lower() in {"true", "1"},
             args.managed_student_registration_migration,
             base,
+            managed_signed_attendance=args.managed_signed_attendance_migration,
         )
         # Listing and state reads are finished. Start data writes on a clean
         # control channel to avoid carrying a delayed completion reply into STOR.
@@ -462,16 +485,16 @@ def deploy(args: argparse.Namespace) -> None:
                 write_offline(ftp)
                 # Let ASP.NET Core Module stop the process before swapping DLLs.
                 time.sleep(5)
-                if run_registration_migration:
-                    if remote_file_exists(ftp, STUDENT_REGISTRATION_MARKER):
-                        raise RuntimeError("The registration migration marker already exists; "
+                if migration_marker:
+                    if remote_file_exists(ftp, migration_marker):
+                        raise RuntimeError("The reviewed migration marker already exists; "
                                            "inspect the previous migration attempt first")
                     marker_contents = f"reviewed-release:{args.revision}\n".encode("ascii")
-                    ftp.storbinary(f"STOR {STUDENT_REGISTRATION_MARKER}",
-                                   io.BytesIO(marker_contents))
                     migration_marker_created = True
-                    if ftp.size(STUDENT_REGISTRATION_MARKER) != len(marker_contents):
-                        raise RuntimeError("Registration migration marker upload was incomplete")
+                    ftp.storbinary(f"STOR {migration_marker}",
+                                   io.BytesIO(marker_contents))
+                    if ftp.size(migration_marker) != len(marker_contents):
+                        raise RuntimeError("Reviewed migration marker upload was incomplete")
                 for index, relative in enumerate(sorted(changed_files), 1):
                     backup = f"{relative}.codex-backup-{nonce}" if remote_file_exists(ftp, relative) else None
                     swaps.append({"destination": relative, "backup": backup})
@@ -484,8 +507,8 @@ def deploy(args: argparse.Namespace) -> None:
                 offline_created = False
             health_check(args.health_url)
             ftp = reconnect_if_needed(ftp, host, user, password, args.port)
-            if run_registration_migration and remote_file_exists(ftp, STUDENT_REGISTRATION_MARKER):
-                raise RuntimeError("Site responded, but the registration migration marker "
+            if migration_marker and (not migration_marker_created or remote_file_exists(ftp, migration_marker)):
+                raise RuntimeError("Site responded, but the reviewed migration marker "
                                    "was not consumed; release was not verified")
             live_healthy = True
             state = {
@@ -505,8 +528,8 @@ def deploy(args: argparse.Namespace) -> None:
                         write_offline(ftp)
                         time.sleep(5)
                     rollback(ftp, swaps)
-                    if migration_marker_created:
-                        remove_if_present(ftp, STUDENT_REGISTRATION_MARKER)
+                    if migration_marker_created and migration_marker:
+                        remove_if_present(ftp, migration_marker)
                     remove_if_present(ftp, OFFLINE_PATH)
                     offline_created = False
                     rollback_complete = True
@@ -548,6 +571,8 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=21)
     parser.add_argument("--managed-student-registration-migration", action="store_true",
                         help="Allow only the reviewed additive Excel-registration migration")
+    parser.add_argument("--managed-signed-attendance-migration", action="store_true",
+                        help="Allow only the reviewed additive signed attendance migration")
     args = parser.parse_args()
     try:
         deploy(args)

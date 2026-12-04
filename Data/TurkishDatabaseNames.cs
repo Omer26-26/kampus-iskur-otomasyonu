@@ -163,6 +163,7 @@ public static class TurkishDatabaseNames
             ["ProgramStudentRegistrationBatch"] = "ProgramOgrenciKayitPaketleri",
             ["ProgramStudentRegistrationRow"] = "ProgramOgrenciKayitSatirlari",
             ["ProgramSignatureEvent"] = "ProgramImzaKayitlari",
+            ["ProgramSignedAttendanceDocument"] = "ProgramImzaliDevamBelgeleri",
             ["ProgramTaskEvaluation"] = "ProgramGorevDegerlendirmeleri",
             ["ProgramTraining"] = "ProgramEgitimler",
             ["ProgramTrainingAttendance"] = "ProgramEgitimKatilimlari",
