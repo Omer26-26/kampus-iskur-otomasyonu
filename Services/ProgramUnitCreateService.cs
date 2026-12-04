@@ -101,7 +101,8 @@ public sealed class ProgramUnitCreateService(
 
     public async Task<ProgramUnitCreateResult> CreateChildWithStaffAsync(
         Guid parentUnitId, string? name, string? staffFullName, string? personnelNumber,
-        string? period, string requestId, CancellationToken cancellationToken = default)
+        string? period, string requestId, CancellationToken cancellationToken = default,
+        Guid? responsibleStaffId = null)
     {
         if (access.Role != ProgramRoles.UnitResponsible || access.Faculty != Faculty)
             throw new ProgramUnitCreateFailure(403,
@@ -115,12 +116,6 @@ public sealed class ProgramUnitCreateService(
         if (name.Length is < 2 or > 200 || name.Any(char.IsControl))
             throw new ProgramUnitCreateFailure(400, "Alt birim adı 2–200 karakter olmalıdır.");
 
-        staffFullName = staffFullName?.Trim() ?? "";
-        personnelNumber = personnelNumber?.Trim() ?? "";
-        if (staffFullName.Length is < 2 or > 200 || staffFullName.Any(char.IsControl) ||
-            personnelNumber.Length is < 1 or > 30 || personnelNumber.Any(char.IsControl))
-            throw new ProgramUnitCreateFailure(400, "Personelin ad soyadını ve sicil numarasını giriniz.");
-
         var authority = await CurrentManagerAssignments(parentUnitId, period, today)
             .Where(a => a.Unit.Active && a.Unit.ParentUnitId == null && a.Unit.Faculty == Faculty)
             .OrderByDescending(a => a.Until == null).ThenByDescending(a => a.Until)
@@ -128,6 +123,23 @@ public sealed class ProgramUnitCreateService(
         if (authority is null)
             throw new ProgramUnitCreateFailure(403, "Üst birim yetki alanınızda değil.");
 
+        var staffId = responsibleStaffId ?? await ResolveStaffByPersonnelNumberAsync(
+            staffFullName, personnelNumber, cancellationToken);
+        var periodEnd = new DateOnly(int.Parse(period![5..]), 8, 31);
+        var until = authority.Until is { } authorityEnd && authorityEnd < periodEnd ? authorityEnd : periodEnd;
+        var code = "ALT-" + Guid.NewGuid().ToString("N").ToUpperInvariant();
+        return await CreateChildAsync(parentUnitId, name, code, null, period,
+            requestId, cancellationToken, responsibleStaffId: staffId, from: today, until: until);
+    }
+
+    private async Task<Guid> ResolveStaffByPersonnelNumberAsync(string? staffFullName,
+        string? personnelNumber, CancellationToken cancellationToken)
+    {
+        staffFullName = staffFullName?.Trim() ?? "";
+        personnelNumber = personnelNumber?.Trim() ?? "";
+        if (staffFullName.Length is < 2 or > 200 || staffFullName.Any(char.IsControl) ||
+            personnelNumber.Length is < 1 or > 30 || personnelNumber.Any(char.IsControl))
+            throw new ProgramUnitCreateFailure(400, "Kayıtlı personel seçiniz veya ad soyad ve sicil numarasını giriniz.");
         var staff = await accounts.Staff.AsNoTracking().Where(s =>
                 s.PersonnelNumber == personnelNumber && s.IsActive &&
                 s.Role == ProgramRoles.ResponsibleStaff && s.Faculty == Faculty)
@@ -137,12 +149,7 @@ public sealed class ProgramUnitCreateService(
             !SameStaffName(staff.FullName, staffFullName))
             throw new ProgramUnitCreateFailure(400,
                 "Ad soyad ve sicil numarası kayıtlı, aktif bir Sorumlu Personel ile eşleşmedi. Personel kaydını fakülte sekreterliğinden kontrol ediniz.");
-
-        var periodEnd = new DateOnly(int.Parse(period![5..]), 8, 31);
-        var until = authority.Until is { } authorityEnd && authorityEnd < periodEnd ? authorityEnd : periodEnd;
-        var code = "ALT-" + Guid.NewGuid().ToString("N").ToUpperInvariant();
-        return await CreateChildAsync(parentUnitId, name, code, null, period,
-            requestId, cancellationToken, responsibleStaffId: staff.Id, from: today, until: until);
+        return staff.Id;
     }
 
     public async Task<ProgramUnitCreateResult> CreateChildAsync(

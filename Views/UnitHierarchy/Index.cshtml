@@ -4,7 +4,12 @@
     ViewData["Title"] = "Birim ve sorumlu yönetimi";
     var secretary = Model.Role == ProgramRoles.Secretary;
     var technicalAdmin = Model.Role == ProgramRoles.TechnicalAdmin;
+    var unitManager = Model.Role == ProgramRoles.UnitResponsible;
     var today = Model.Today.ToString("yyyy-MM-dd");
+    var periodStart = new DateOnly(int.Parse(Model.Period[..4]), 9, 1);
+    var periodEnd = new DateOnly(int.Parse(Model.Period[5..]), 8, 31);
+    var responsibleDate = Model.Today < periodStart ? periodStart : Model.Today > periodEnd ? periodEnd : Model.Today;
+    var canEditCurrentPeriod = responsibleDate == Model.Today;
     var managers = Model.Staff.Where(s => s.Role == ProgramRoles.UnitResponsible).ToList();
     var personnel = Model.Staff.Where(s => s.Role == ProgramRoles.ResponsibleStaff).ToList();
     var upperUnits = Model.Units.Where(u => u.ParentUnitId == null &&
@@ -22,6 +27,7 @@
     @if (technicalAdmin) {
         <p><a asp-controller="ProgramAccountRetirement" asp-action="Index" class="btn btn-outline-secondary">Test hesapları geçiş kontrolü</a></p>
     }
+    @if (!technicalAdmin) {
     <form asp-action="Index" method="get" class="product-panel p-3 mb-3 d-flex flex-wrap gap-3 align-items-end">
         <label>Dönem <input name="period" value="@Model.Period" pattern="20[0-9]{2}-20[0-9]{2}" class="form-control" required /></label>
         @if (!secretary) {
@@ -31,6 +37,7 @@
         }
         <button type="submit" class="btn btn-outline-primary">Filtrele</button>
     </form>
+    }
     @if (TempData["UnitError"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
     @if (TempData["UnitMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
     @if (TempData["UnitCredential"] is string credential) {
@@ -63,24 +70,78 @@
         </section>
     }
 
+    @if (!technicalAdmin) {
     <section class="product-panel p-3 mb-3" aria-labelledby="units-title">
         <h2 id="units-title">Çalışma birimleri</h2>
         @if (upperUnits.Count == 0) { <p class="product-help">Bu dönemde yetki alanınızda üst birim bulunmuyor.</p> }
         @foreach (var upper in upperUnits) {
             var children = Model.Units.Where(u => u.ParentUnitId == upper.Id).OrderBy(u => u.Name).ToList();
-            var responsible = Model.StaffAssignments.Where(a => a.UnitId == upper.Id && a.Role == ProgramRoles.UnitResponsible).OrderByDescending(a => a.From).FirstOrDefault();
+            var responsible = Model.StaffAssignments.Where(a => a.UnitId == upper.Id &&
+                a.Role == ProgramRoles.UnitResponsible && a.From <= responsibleDate &&
+                (a.Until == null || a.Until >= responsibleDate)).OrderByDescending(a => a.From).FirstOrDefault();
             <article class="card p-3 mb-3">
                 <h3>@upper.Name <small class="text-muted">@upper.Code</small></h3>
                 <p class="mb-1">@(upper.OutsideFaculty ? "Fakülte dışı · imzalı devam" : "Fakülte içi · QR devam") · @upper.LocationDescription</p>
                 <p class="product-help">Dönem sorumlusu: @(responsible == null ? "Atanmadı" : StaffName(responsible.StaffId))</p>
+                @if (secretary && upper.Active && canEditCurrentPeriod && responsible is not null &&
+                    managers.Any(staff => staff.Id != responsible.StaffId)) {
+                    <details class="unit-staff-assignment mb-2">
+                        <summary>Değiştir</summary>
+                        <form asp-action="ChangeUpperUnitResponsible" method="post" class="unit-staff-assignment-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="unitId" value="@upper.Id" />
+                            <input type="hidden" name="period" value="@Model.Period" />
+                            <input type="hidden" name="currentAssignmentId" value="@responsible.Id" />
+                            <label class="form-label">Yeni birim sorumlusu
+                                <select name="staffId" class="form-select" required>
+                                    <option value="">Seçiniz</option>
+                                    @foreach (var staff in managers.Where(s => s.Id != responsible.StaffId)) {
+                                        <option value="@staff.Id">@staff.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <button type="submit" class="btn btn-outline-primary">Değişikliği kaydet</button>
+                        </form>
+                    </details>
+                }
                 @if (children.Count > 0) {
                     <div class="table-responsive"><table class="table product-table"><thead><tr><th>Alt birim</th><th>Kod</th><th>Sorumlu personel</th></tr></thead><tbody>
                     @foreach (var child in children) {
-                        var names = Model.StaffAssignments.Where(a => a.UnitId == child.Id && a.Role == ProgramRoles.ResponsibleStaff && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today)).Select(a => StaffName(a.StaffId));
-                        <tr><td>@child.Name</td><td>@child.Code</td><td>@(names.Any() ? string.Join(", ", names) : "Atanmadı")</td></tr>
+                        var assigned = Model.StaffAssignments.Where(a => a.UnitId == child.Id &&
+                            a.Role == ProgramRoles.ResponsibleStaff && a.From <= responsibleDate &&
+                            (a.Until == null || a.Until >= responsibleDate)).ToList();
+                        var available = personnel.Where(p => assigned.All(a => a.StaffId != p.Id)).ToList();
+                        <tr><td>@child.Name</td><td>@child.Code</td><td>
+                            @foreach (var assignment in assigned.DefaultIfEmpty()) {
+                                <div class="mb-2">
+                                    <span>@(assignment is null ? "Atanmadı" : StaffName(assignment.StaffId))</span>
+                                    @if (unitManager && upper.Active && child.Active && canEditCurrentPeriod && available.Count > 0) {
+                                        <details class="unit-staff-assignment">
+                                            <summary>@(assignment is null ? "İlk sorumluyu seç" : "Değiştir")</summary>
+                                            <form asp-action="SetChildUnitResponsible" method="post" class="unit-staff-assignment-form">
+                                                <input type="hidden" name="unitId" value="@child.Id" />
+                                                <input type="hidden" name="period" value="@Model.Period" />
+                                                @if (assignment is not null) {
+                                                    <input type="hidden" name="currentAssignmentId" value="@assignment.Id" />
+                                                }
+                                                <label class="form-label">Sorumlu personel
+                                                    <select name="staffId" class="form-select" required>
+                                                        <option value="">Seçiniz</option>
+                                                        @foreach (var staff in available) {
+                                                            <option value="@staff.Id">@staff.Name · @staff.Username</option>
+                                                        }
+                                                    </select>
+                                                </label>
+                                                <button type="submit" class="btn btn-outline-primary">Kaydet</button>
+                                            </form>
+                                        </details>
+                                    }
+                                </div>
+                            }
+                        </td></tr>
                     }</tbody></table></div>
                 }
-                @if (Model.Role == ProgramRoles.UnitResponsible && upper.Active) {
+                @if (unitManager && upper.Active && canEditCurrentPeriod) {
                     <details class="unit-staff-assignment mt-2">
                         <summary>Alt birim aç</summary>
                         <form asp-action="CreateChildUnitWithStaff" method="post" class="unit-staff-assignment-form">
@@ -89,66 +150,28 @@
                             <label class="form-label">Alt birim adı
                                 <input name="name" class="form-control" required minlength="2" maxlength="200" />
                             </label>
-                            <label class="form-label">Sorumlu Personel ad soyadı
-                                <input name="staffFullName" class="form-control" required minlength="2" maxlength="200" />
-                            </label>
-                            <label class="form-label">Sicil no
-                                <input name="personnelNumber" class="form-control" required maxlength="30" autocomplete="off" spellcheck="false" />
-                            </label>
-                            <button type="submit" class="btn btn-primary">Alt birimi oluştur</button>
-                        </form>
-                    </details>
-                }
-                @if (secretary) {
-                    <details class="unit-staff-assignment mt-2"><summary>Dönem sorumlusunu değiştir</summary>
-                        <form asp-action="AssignUnitStaff" method="post" class="unit-staff-assignment-form">
-                            @Html.AntiForgeryToken()<input type="hidden" name="unitId" value="@upper.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                            <label class="form-label">Birim Sorumlusu
-                                <select name="staffId" class="form-select" required>
-                                    <option value="">Seçiniz</option>
-                                    @foreach (var staff in managers) { <option value="@staff.Id">@staff.Name</option> }
-                                </select>
-                            </label>
-                            <label class="form-label">Başlangıç
-                                <input type="date" name="from" value="@today" class="form-control" required />
-                            </label>
-                            <label class="form-label">Bitiş
-                                <input type="date" name="until" class="form-control" />
-                            </label>
-                            <button type="submit" class="btn btn-outline-primary">Ata</button>
-                        </form>
-                    </details>
-                }
-                @if (!secretary && children.Count > 0) {
-                    <details class="unit-staff-assignment mt-2"><summary>Alt birime Sorumlu Personel ata</summary>
-                        <form asp-action="AssignUnitStaff" method="post" class="unit-staff-assignment-form">
-                            @Html.AntiForgeryToken()<input type="hidden" name="period" value="@Model.Period" />
-                            <label class="form-label">Alt birim
-                                <select name="unitId" class="form-select" required>
-                                    @foreach (var child in children) { <option value="@child.Id">@child.Name</option> }
-                                </select>
-                            </label>
                             <label class="form-label">Sorumlu Personel
-                                <select name="staffId" class="form-select" required>
+                                <select name="responsibleStaffId" class="form-select" required>
                                     <option value="">Seçiniz</option>
-                                    @foreach (var staff in personnel) { <option value="@staff.Id">@staff.Name</option> }
+                                    @foreach (var staff in personnel) {
+                                        <option value="@staff.Id">@staff.Name · @staff.Username</option>
+                                    }
                                 </select>
                             </label>
-                            <label class="form-label">Başlangıç
-                                <input type="date" name="from" value="@today" class="form-control" required />
-                            </label>
-                            <label class="form-label">Bitiş
-                                <input type="date" name="until" class="form-control" />
-                            </label>
-                            <button type="submit" class="btn btn-outline-primary">Ata</button>
+                            <button type="submit" class="btn btn-primary" disabled="@(personnel.Count == 0)">Alt birimi oluştur</button>
+                            @if (personnel.Count == 0) {
+                                <p class="product-help">Önce fakülte sekreterliği bir Sorumlu Personel hesabı oluşturmalı.</p>
+                            }
                         </form>
                     </details>
                 }
             </article>
         }
     </section>
+    }
 
-    @if(Model.Participations.Count > 0 && Model.Role == ProgramRoles.UnitResponsible){
+    @if (Model.Participations.Count > 0 && unitManager && canEditCurrentPeriod &&
+        Model.Units.Any(u => u.Active && u.ParentUnitId != null)) {
     <section class="product-panel p-3 mb-3" aria-labelledby="bulk-title">
         <h2 id="bulk-title">Çoklu birim ataması</h2>
         <p>Öğrencileri seçip hedef birim ile başlangıç tarihini belirleyin. Önizleme yetki, katılım ve kapasiteyi kontrol eder; onayda tüm kayıtlar birlikte kaydedilir.</p>
@@ -167,7 +190,7 @@
             </tbody></table></div>
             <div class="d-flex flex-wrap gap-3 align-items-end">
                 <label>Hedef birim<select name="unitId" class="form-select" required><option value="">Seçiniz</option>
-                    @foreach (var unit in secretary ? Model.Units.Where(u => u.ParentUnitId == null || u.OutsideFaculty) : Model.Units.Where(u => u.ParentUnitId != null)) {
+                    @foreach (var unit in Model.Units.Where(u => u.Active && u.ParentUnitId != null)) {
                         <option value="@unit.Id">@unit.Name @(unit.Capacity.HasValue ? $"· kapasite {unit.Capacity}" : "")</option>
                     }
                 </select></label>
@@ -178,7 +201,7 @@
     </section>
     }
 
-    @if (!secretary) {
+    @if (unitManager) {
     <section class="product-panel p-3" aria-labelledby="students-title">
         <h2 id="students-title">Aktif öğrenciler ve fiilî birim</h2>
         <p>Akademik bölüm eşlemesi ilk sorumluluk içindir; fiilî çalışma yeri ayrıca atanır.</p>
@@ -188,35 +211,38 @@
             var actual = assignments.FirstOrDefault(a => a.Kind == "Actual" && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
             var initial = assignments.FirstOrDefault(a => a.Kind == "Initial" && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
             var personal = Model.PersonalAssignments.FirstOrDefault(a => a.ParticipationId == participant.Id && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
-            var selectableUnits = secretary ? Model.Units.Where(u => u.ParentUnitId == null || u.OutsideFaculty) : Model.Units.Where(u => u.ParentUnitId != null);
+            var actualUnitId = actual?.UnitId ?? participant.UnitId;
+            var placementUnitId = actualUnitId ?? initial?.UnitId;
+            var currentUnit = Model.Units.FirstOrDefault(u => u.Id == placementUnitId);
+            var managedParentId = currentUnit?.ParentUnitId ?? currentUnit?.Id;
+            var selectableUnits = Model.Units.Where(u => u.Active && u.ParentUnitId.HasValue &&
+                u.ParentUnitId == managedParentId && u.Id != actualUnitId).ToList();
+            var availableStaff = personnel.Where(staff => staff.Id != personal?.StaffId &&
+                Model.StaffAssignments.Any(a => a.UnitId == actualUnitId && a.StaffId == staff.Id &&
+                    a.Role == ProgramRoles.ResponsibleStaff && a.From <= Model.Today &&
+                    (a.Until == null || a.Until >= Model.Today))).ToList();
+            var canAssign = canEditCurrentPeriod && participant.Student.Active && participant.Start <= Model.Today &&
+                (participant.End == null || participant.End >= Model.Today);
             <article class="card p-3 mb-2">
                 <h3><button type="button" class="student-name-link" data-student-detail-id="@participant.Id" data-student-detail-date="@today" aria-label="@participant.Student.Name öğrenci bilgisini aç">@participant.Student.Name</button> <small class="text-muted">@participant.Student.StudentNo</small></h3>
                 <p class="mb-1">@participant.Student.Department · İlk sorumlu: @(initial == null ? "Atanmadı" : UnitName(initial.UnitId)) · Fiilî yer: @(actual == null ? participant.Unit : UnitName(actual.UnitId))</p>
                 <p class="product-help">Sorumlu Personel: @(personal == null ? "Birim atamasına göre" : StaffName(personal.StaffId))</p>
-                @if (secretary && Model.CanProvisionAccounts) {
-                    if (Model.AccountStudentIds.Contains(participant.StudentId)) {
-                        <p class="product-help">Giriş hesabı: Bağlı</p>
-                    } else {
-                        <form asp-action="CreateStudentAccount" method="post" class="mb-2">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="participationId" value="@participant.Id" />
-                            <input type="hidden" name="period" value="@Model.Period" />
-                            <button class="btn btn-outline-primary btn-sm" type="submit">Doğrulanmış kayıttan öğrenci giriş hesabı aç</button>
-                        </form>
-                    }
-                }
                 <div class="row g-2">
+                    @if (canAssign && selectableUnits.Count > 0) {
                     <form asp-action="AssignStudent" method="post" class="col-md-7 d-flex gap-2 align-items-end flex-wrap">
                         @Html.AntiForgeryToken()<input type="hidden" name="participationId" value="@participant.Id" /><input type="hidden" name="period" value="@Model.Period" />
                         <label class="form-label">Fiilî birim<select name="unitId" class="form-select" required><option value="">Seçiniz</option>@foreach (var unit in selectableUnits) { <option value="@unit.Id">@unit.Name</option> }</select></label>
                         <label class="form-label">Başlangıç<input type="date" name="from" value="@today" class="form-control" required /></label>
                         <button class="btn btn-outline-primary">Birim ata</button>
                     </form>
+                    }
+                    @if (canAssign && availableStaff.Count > 0) {
                     <form asp-action="AssignStudentStaff" method="post" class="col-md-5 d-flex gap-2 align-items-end flex-wrap">
                         @Html.AntiForgeryToken()<input type="hidden" name="participationId" value="@participant.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                        <label class="form-label">Bireysel sorumlu<select name="staffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in personnel) { <option value="@staff.Id">@staff.Name</option> }</select></label>
-                        <input type="hidden" name="from" value="@today" /><button class="btn btn-outline-primary">Ata</button>
+                        <label class="form-label">Bireysel sorumlu<select name="staffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in availableStaff) { <option value="@staff.Id">@staff.Name</option> }</select></label>
+                        <input type="hidden" name="from" value="@today" /><button class="btn btn-outline-primary">@(personal is null ? "Ata" : "Değiştir")</button>
                     </form>
+                    }
                 </div>
                 @if (assignments.Count > 0) { <details class="mt-2"><summary>Tarihli atama geçmişi</summary><ul>@foreach (var assignment in assignments) { <li>@(assignment.Kind == "Initial" ? "İlk sorumluluk" : "Fiilî birim") · @UnitName(assignment.UnitId) · @assignment.From.ToString("dd.MM.yyyy") – @(assignment.Until?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</li> }</ul></details> }
             </article>

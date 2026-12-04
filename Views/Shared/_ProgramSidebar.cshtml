@@ -31,14 +31,14 @@
         if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
         var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
         var searchFeatures=item.Item1 switch {
+            "overview" when role == ProgramRoles.Secretary => "Dönem özeti|Bekleyen işlemler|Bekleyen plan kararları~plan onayı,düzeltme iste|Son hareketler",
             "overview" => "Dönem özeti|Bekleyen işlemler|Son hareketler",
             "profile" => "Öğrenci bilgilerim|Ders bilgilerim|İletişim bilgilerim",
             "registration" when role=="SECRETARY" => "Excel ile öğrenci kaydı~excel yükle,öğrenci içe aktar|Kayıt durumları",
             "registration" when student => "Öğrenci profili|Kayıt ve belgeler~evrak,başvuru belgeleri|Katılım durumu",
             "registration" => "Öğrenci kayıtları|Katılım başlangıcı",
             "calendar" => "Aylık takvim|Haftalık takvim|Ders tarihleri|Sınav tarihleri|Onaylı çalışma günleri",
-            "plan" when student => "Çalışma günü seç~gün seçimi,çalışma takvimi|Aylık plan oluştur|Planı düzenle",
-            "plan" => "Aylık planları incele|Plan onayı|Plan düzeltme talebi",
+            "plan" => "Çalışma günü seç~gün seçimi,çalışma takvimi|Aylık plan oluştur|Planı düzenle",
             "leave" when student => "İzin talebi oluştur~izin al,izin iste|İzin günleri|İzin geçmişi",
             "leave" => "İzin taleplerini incele|İzin günleri|İzin geçmişi",
             "attendance" when student => "QR okut~qr tarama,devam doğrulama|Giriş ve çıkış kaydı|Devam geçmişi",
@@ -51,12 +51,12 @@
         <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" data-search-features="@searchFeatures" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @(item.Item1=="calendar" && !student ? "Birim takvimi" : item.Item1=="registration" && role=="SECRETARY" ? "Excel öğrenci kayıtları" : item.Item2)</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
-        <a asp-controller="UnitHierarchy" asp-action="Index" data-search-features="@(role=="SECRETARY"?(canProvisionAccounts?"Personel hesabı oluştur|Üst birim aç|Birim sorumlusu ata":"Üst birim aç|Birim sorumlusu ata"):"Alt birim aç|Sorumlu personel ata|Birim sorumluları")" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
+        <a asp-controller="UnitHierarchy" asp-action="Index" data-search-features="@(role=="SECRETARY"?(canProvisionAccounts?"Personel hesabı oluştur|Üst birim aç|Üst birim sorumlusunu değiştir":"Üst birim aç|Üst birim sorumlusunu değiştir"):"Alt birim aç|Alt birime öğrenci ata|Alt birim personelini değiştir")" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
     }
     @if(role=="SECRETARY"){
         <a asp-controller="ProgramUnitAssignment" asp-action="Index" data-search-features="Öğrenciye birim ata~birim atama|Toplu birim ataması|Atanmamış öğrenciler" class="@(controller=="ProgramUnitAssignment"?"active":null)"><i class="bi bi-person-plus" aria-hidden="true"></i> Birim ata</a>
     }
-    @if(role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" or "STUDENT"){
+    @if(ProgramWorkspace.CanViewStaffMonitor(role)){
         <a asp-controller="ProgramStaffMonitor" asp-action="Index" data-search-features="Atama geçmişi|Sorumlu personel bilgileri" class="@(controller=="ProgramStaffMonitor"?"active":null)"><i class="bi bi-person-check" aria-hidden="true"></i> @(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</a>
     }
     @if(role is "STUDENT" or "SECRETARY"){

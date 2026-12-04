@@ -4,7 +4,6 @@
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
-    var manager=Model.Role is "SUPER" or "SECRETARY";
     var selected=Model.SelectedView;
     var screen=ProgramWorkspace.Screens[selected];
     if(selected=="overview") screen=(ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle),ProgramWorkspace.ScopeDescription(Model.Role));
@@ -12,7 +11,8 @@
     if(selected=="registration" && Model.Role=="SECRETARY") screen=("Excel öğrenci kayıtları","Öğrenci kayıtlarını Excel dosyasından içe aktarın ve durumlarını izleyin.");
     ViewData["Title"]=screen.Title;
     var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","RESPONSIBLE_STAFF"=>"Sorumlu personel","UNIT_RESPONSIBLE"=>"Birim sorumlusu","SECRETARY"=>"Fakülte sekreteri",_=>"Sistem yöneticisi"};
-    var recordViews=new[]{"registration","plan","leave","attendance","tasks"};
+    var recordViews = new[] { "registration", "plan", "leave", "attendance", "tasks" }
+        .Where(view => ProgramWorkspace.Allows(Model.Role, view)).ToArray();
     var descriptions=System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.Where(x=>ProgramWorkspace.Allows(Model.Role,x.Key)).ToDictionary(x=>x.Key,x=>new{Title=x.Key=="overview"?ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle):x.Key=="calendar"&&Model.Role!="STUDENT"?"Birim takvimi":x.Key=="registration"&&Model.Role=="SECRETARY"?"Excel öğrenci kayıtları":x.Value.Title,Description=x.Key=="overview"?ProgramWorkspace.ScopeDescription(Model.Role):x.Key=="calendar"&&Model.Role!="STUDENT"?"Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri.":x.Key=="registration"&&Model.Role=="SECRETARY"?"Öğrenci kayıtlarını Excel dosyasından içe aktarın ve durumlarını izleyin.":x.Value.Description}));
 }
 <div class="container py-4 su-program program-product" data-user-role="@Model.Role" data-initial-view="@selected" data-workspace-screens="@descriptions">
@@ -25,6 +25,9 @@
     <section data-workspace-section="overview" hidden="@(selected!="overview")" aria-label="Dönem özeti">
         <partial name="Workspace/_Metrics" model="Model"/>
         <partial name="Workspace/_Overview" model="Model"/>
+        @if (Model.Role == ProgramRoles.Secretary) {
+            <partial name="Workspace/_PlanReviewQueue" model="Model" />
+        }
         <partial name="Workspace/_RoleHome" model="Model"/>
     </section>
     @if(ProgramWorkspace.Allows(Model.Role,"profile")){
@@ -41,7 +44,7 @@
     @if(ProgramWorkspace.Allows(Model.Role,"assignment")){
     <section data-workspace-section="assignment" hidden="@(selected!="assignment")" aria-label="Önceki danışman atama geçmişi"><partial name="Workspace/_Assignments" model="Model"/></section>
     }
-    @if(manager){
+    @if(ProgramWorkspace.Allows(Model.Role,"unit-assignment")){
     <section data-workspace-section="unit-assignment" hidden="@(selected!="unit-assignment")" aria-label="Öğrenciyi çalışma birimine ata"><partial name="Workspace/_UnitAssignments" model="Model"/></section>
     }
     <section data-workspace-section="attendance" hidden="@(selected!="attendance")" aria-label="Devam doğrulama">
@@ -67,8 +70,8 @@
         <partial name="Workspace/_AttendanceAudit" model="Model"/>
     </section>
     <section data-workspace-section="reports" hidden="@(selected!="reports")" aria-label="Rapor filtreleri ve gerçek kayıtlar"><partial name="Workspace/_Reports" model="Model"/></section>
-    @if(manager){<section data-workspace-section="management" hidden="@(selected!="management")" aria-label="Program yönetimi"><partial name="Workspace/_Management" model="Model"/><partial name="Workspace/_System" model="Model"/></section>}
-    <section data-workspace-section="registration plan leave attendance tasks" hidden="@(!recordViews.Contains(selected))">
+    @if(ProgramWorkspace.Allows(Model.Role,"management")){<section data-workspace-section="management" hidden="@(selected!="management")" aria-label="Program yönetimi"><partial name="Workspace/_Management" model="Model"/><partial name="Workspace/_System" model="Model"/></section>}
+    <section data-workspace-section="@(string.Join(" ", recordViews))" hidden="@(!recordViews.Contains(selected))">
         <h2 id="program-records" class="program-section-title" tabindex="-1"><span data-workspace-title>@screen.Title</span><span>@Model.Students.Count katılım dönemi@if(Model.Role!="STUDENT" && Model.Students.Any(p=>IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo))){<small> · @Model.Students.Count(p=>IskurOtomasyonu.Services.SyntheticAccountCatalog.IsSyntheticStudentNo(p.Student.StudentNo)) pilot test</small>}</span></h2>
         @if(!Model.Students.Any()){
             <div class="program-empty"><i class="bi bi-folder2-open" aria-hidden="true"></i><h3 data-workspace-empty-title>@screen.Title için katılım kaydı bulunamadı</h3><p>@(Model.Role=="STUDENT"?"Katılım başlangıcınız yetkili birim tarafından doğrulandığında plan, izin ve görev işlemleriniz burada açılır.":"Seçili filtrelerde veya yetki alanınızda katılım kaydı bulunamadı. Dönem ve kayıt filtrelerini kontrol edin.")</p></div>
@@ -76,4 +79,13 @@
         <partial name="Workspace/_Participations" model="Model"/>
     </section>
 </div>
-@section Scripts {<script src="~/js/program.js" asp-append-version="true"></script><script src="~/js/program-plan-editor.js" asp-append-version="true"></script><script src="~/js/program-calendar.js" asp-append-version="true"></script><script src="~/js/program-leave-calendar.js" asp-append-version="true"></script><script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script><script src="~/js/attendance-scanner.js" asp-append-version="true"></script>}
+@section Scripts {
+    <script src="~/js/program.js" asp-append-version="true"></script>
+    @if (ProgramWorkspace.Allows(Model.Role, "plan")) {
+        <script src="~/js/program-plan-editor.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/program-calendar.js" asp-append-version="true"></script>
+    <script src="~/js/program-leave-calendar.js" asp-append-version="true"></script>
+    <script src="~/lib/jsqr/jsQR.js" asp-append-version="true"></script>
+    <script src="~/js/attendance-scanner.js" asp-append-version="true"></script>
+}

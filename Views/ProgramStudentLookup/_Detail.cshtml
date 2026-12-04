@@ -1,7 +1,9 @@
 @model IskurOtomasyonu.Models.StudentQuickDetail
+@using IskurOtomasyonu.Models
 @{
     var today = IskurOtomasyonu.Services.ProgramRules.Today(TimeProvider.System.GetUtcNow());
     var current = Model.Active && Model.Start <= today && (Model.End is null || Model.End >= today);
+    var role = ViewData["WorkspaceRole"] as string ?? "";
 }
 <div class="student-detail-heading" data-student-id="@Model.StudentId">
     <span class="student-detail-eyebrow">ÖĞRENCİ KAYDI</span>
@@ -17,7 +19,13 @@
     <div><dt>Son plan durumu</dt><dd>@(Model.LatestPlanState ?? "Plan bulunamadı")</dd></div>
     <div><dt>Açık görev</dt><dd>@Model.OpenTasks</dd></div>
 </dl>
-<div class="student-detail-actions">
-    <a asp-controller="Program" asp-action="Index" asp-route-view="registration" asp-route-student="@Model.StudentId" class="btn btn-outline-primary">Kayıt ayrıntıları</a>
-    <a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-student="@Model.StudentId" class="btn btn-primary">Çalışma planı</a>
-</div>
+@if (ProgramWorkspace.Allows(role, "registration") || ProgramWorkspace.Allows(role, "plan")) {
+    <div class="student-detail-actions">
+        @if (ProgramWorkspace.Allows(role, "registration")) {
+            <a asp-controller="Program" asp-action="Index" asp-route-view="registration" asp-route-student="@Model.StudentId" class="btn btn-outline-primary">Kayıt ayrıntıları</a>
+        }
+        @if (ProgramWorkspace.Allows(role, "plan")) {
+            <a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-student="@Model.StudentId" class="btn btn-primary">Çalışma planı</a>
+        }
+    </div>
+}

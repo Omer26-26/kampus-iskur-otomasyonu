@@ -51,9 +51,11 @@ internal static class ProgramStudentUnitAssignmentApiTests
             Faculty = ProgramRoles.ProgramFaculty, ParentUnit = upper, Capacity = 2 };
         var target = new ProgramWorkUnit { Name = "Hedef alt", Code = "ASSIGN-DEST",
             Faculty = ProgramRoles.ProgramFaculty, ParentUnit = upper, Capacity = 1 };
+        var sibling = new ProgramWorkUnit { Name = "Diğer alt", Code = "ASSIGN-SIBLING",
+            Faculty = ProgramRoles.ProgramFaculty, ParentUnit = upper, Capacity = 2 };
         var foreign = new ProgramWorkUnit { Name = "Yabancı fakülte", Code = "ASSIGN-FOREIGN",
             Faculty = "Fen Fakültesi" };
-        db.Units.AddRange(upper, source, target, foreign);
+        db.Units.AddRange(upper, source, target, sibling, foreign);
         ProgramStudent Student(string no) => new()
         {
             Name = "Atama öğrencisi " + no, StudentNo = no,
@@ -74,7 +76,8 @@ internal static class ProgramStudentUnitAssignmentApiTests
         };
         var secretary = Staff("assignment-secretary", ProgramRoles.Secretary);
         var manager = Staff("assignment-manager", ProgramRoles.UnitResponsible);
-        accounts.Staff.AddRange(secretary, manager);
+        var worker = Staff("assignment-worker", ProgramRoles.ResponsibleStaff);
+        accounts.Staff.AddRange(secretary, manager, worker);
         var studentAccount = new SqlStudentEntity
         {
             Id = Guid.NewGuid(), StudentNo = studentA.StudentNo, TcNo = studentA.TcNo,
@@ -209,6 +212,52 @@ internal static class ProgramStudentUnitAssignmentApiTests
         Check(duplicate.StatusCode == HttpStatusCode.Conflict &&
               await db.StudentUnitAssignments.CountAsync() == countBefore,
             "Aynı veya sonraki tarihte ikinci atama yapılamaz");
+
+        var sameDayPath = $"/api/v1/katilimlar/{participationB.Id}/birim-atamalari";
+        using var sameDay = await Post(sameDayPath, new(source.Id, "2026-2027", today));
+        var todayAssignment = await db.StudentUnitAssignments.AsNoTracking().SingleAsync(a =>
+            a.ParticipationId == participationB.Id && a.From <= today && (a.Until == null || a.Until >= today));
+        Check(sameDay.StatusCode == HttpStatusCode.Created && todayAssignment.UnitId == source.Id &&
+              todayAssignment.From == today && participationB.UnitId == source.Id &&
+              await db.StudentUnitAssignments.CountAsync() == countBefore &&
+              await db.Audits.AnyAsync(a => a.Record == participationB.Id.ToString() &&
+                  a.Actor == manager.Id.ToString() && a.Detail.Contains(upper.Id.ToString())),
+            "Sekreterin bugün üst birime aldığı öğrenci aynı gün alt birime tek güncel kayıtla aktarılır");
+
+        db.StudentStaffAssignments.Add(new ProgramStudentStaffAssignment
+        {
+            ParticipationId = participationB.Id, StaffId = worker.Id, From = today, AssignedBy = manager.Id
+        });
+        await db.SaveChangesAsync();
+        mvcSession.SetString("StaffId", manager.Id.ToString());
+        var batchPreview = await mvc.PreviewBulk([participationB.Id], sibling.Id, "2026-2027", today);
+        Check(batchPreview is ViewResult { Model: UnitHierarchyBulkPreview { Errors.Count: 0 } } &&
+              participationB.UnitId == source.Id &&
+              await db.StudentStaffAssignments.AnyAsync(a => a.ParticipationId == participationB.Id),
+            "Aynı gün alt birim değişikliği toplu önizlemede yazma yapmadan doğrulanır");
+        var batchSaved = await mvc.AssignBulk([participationB.Id], sibling.Id, "2026-2027", today);
+        Check(batchSaved is RedirectToActionResult && participationB.UnitId == sibling.Id &&
+              await db.StudentUnitAssignments.CountAsync(a => a.ParticipationId == participationB.Id &&
+                  a.From == today) == 1 && !await db.StudentStaffAssignments.AnyAsync(a =>
+                  a.ParticipationId == participationB.Id && a.From == today) &&
+              await db.Audits.AnyAsync(a => a.Action == "Toplu fiilî birim ataması" &&
+                  a.Detail.Contains(worker.Id.ToString())),
+            "Toplu aynı gün nakli eski birimin bireysel sorumlusunu kaldırır ve işlem izini tutar");
+
+        var day = new PlannedDay { Date = today, Hours = 7.50m };
+        db.Plans.Add(new MonthlyPlan { ParticipationId = participationB.Id, Year = today.Year,
+            Month = today.Month, State = "Onaylandı", ProfileSnapshot = "{}", Days = [day] });
+        db.Attendance.Add(new ProgramAttendance
+        {
+            PlannedDayId = day.Id, State = "Legacy", At = clock.GetUtcNow(), Hours = 7.50m
+        });
+        await db.SaveChangesAsync();
+        using var attended = await Post(sameDayPath, new(source.Id, "2026-2027", today));
+        Check(attended.StatusCode == HttpStatusCode.Conflict && participationB.UnitId == sibling.Id &&
+              await db.StudentUnitAssignments.AsNoTracking().AnyAsync(a => a.Id == todayAssignment.Id &&
+                  a.UnitId == sibling.Id),
+            "Bugün devamı kaydedilmiş öğrencinin fiilî birimi aynı gün değiştirilemez");
+
         using var foreignResult = await Post(path,
             request with { BirimKimligi = foreign.Id });
         Check(foreignResult.StatusCode == HttpStatusCode.NotFound,
@@ -229,7 +278,8 @@ internal static class ProgramStudentUnitAssignmentApiTests
         Check(studentWrite.StatusCode == HttpStatusCode.Forbidden,
             "Öğrenci kendi birimini atayamaz");
         Check(await db.Audits.CountAsync(a => a.Action ==
-                  "Öğrenci fiilî birime atandı") == 2,
+                  "Öğrenci fiilî birime atandı") == 3 &&
+              await db.Audits.CountAsync(a => a.Action == "Toplu fiilî birim ataması") == 1,
             "Yalnız başarılı MVC/API atamaları denetim izi oluşturur");
         await app.StopAsync();
         Console.WriteLine($"RESULT: {checks} student-unit assignment API checks passed.");

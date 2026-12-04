@@ -72,7 +72,6 @@ public sealed class UnitHierarchyController(
                 .ToList();
         }
         var participationIds = students.Select(p => p.Id).ToList();
-        var programStudentIds = students.Select(p => p.StudentId).Distinct().ToList();
         var model = new UnitHierarchyPage
         {
             Role = access.Role, CanProvisionAccounts = !HostedDemoAccountCatalog.IsHostedStaff(access.ActorId),
@@ -86,7 +85,7 @@ public sealed class UnitHierarchyController(
                 .Where(s => s.IsActive && s.Faculty == ProgramRoles.ProgramFaculty &&
                     (s.Role == ProgramRoles.UnitResponsible || s.Role == ProgramRoles.ResponsibleStaff))
                 .OrderBy(s => s.FullName)
-                .Select(s => new StaffOption(s.Id, s.FullName, s.Role, s.Department, s.Faculty)).ToListAsync(),
+                .Select(s => new UnitHierarchyStaffOption(s.Id, s.FullName, s.Role, s.Username)).ToListAsync(),
             StaffAssignments = await db.UnitStaffAssignments.AsNoTracking()
                 .Where(a => a.Period == period && unitIds.Contains(a.UnitId))
                 .OrderBy(a => a.From).ToListAsync(),
@@ -96,9 +95,6 @@ public sealed class UnitHierarchyController(
             PersonalAssignments = await db.StudentStaffAssignments.AsNoTracking()
                 .Where(a => participationIds.Contains(a.ParticipationId))
                 .OrderBy(a => a.From).ToListAsync(),
-            AccountStudentIds = (await db.AccountLinks.AsNoTracking()
-                .Where(link => programStudentIds.Contains(link.ProgramStudentId))
-                .Select(link => link.ProgramStudentId).ToListAsync()).ToHashSet(),
             Participations = students
         };
         return View(model);
@@ -321,14 +317,14 @@ public sealed class UnitHierarchyController(
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateChildUnitWithStaff(Guid parentUnitId, string? name,
-        string? staffFullName, string? personnelNumber, string? period)
+        string? staffFullName, string? personnelNumber, string? period, Guid? responsibleStaffId = null)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
         try
         {
             await new ProgramUnitCreateService(db, accounts, access, clock)
                 .CreateChildWithStaffAsync(parentUnitId, name, staffFullName, personnelNumber,
-                    period, HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+                    period, HttpContext.TraceIdentifier, HttpContext.RequestAborted, responsibleStaffId);
             TempData["UnitMessage"] = "Alt birim oluşturuldu ve Sorumlu Personel atandı.";
             return RedirectToAction(nameof(Index), new { period });
         }
@@ -337,6 +333,48 @@ public sealed class UnitHierarchyController(
             return error.StatusCode is 403 or 404
                 ? StatusCode(error.StatusCode)
                 : Error(error.Message, period);
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeUpperUnitResponsible(Guid unitId, Guid staffId, string period,
+        Guid currentAssignmentId)
+    {
+        if (!await access.Load(HttpContext.Session)) return Unauthorized();
+        try
+        {
+            await new ProgramUnitStaffAssignmentService(db, accounts, access, clock)
+                .ChangeUpperResponsibleAsync(unitId, staffId, period, currentAssignmentId,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = "Üst birim sorumlusu değiştirildi.";
+            return RedirectToAction(nameof(Index), new { period });
+        }
+        catch (ProgramUnitStaffAssignmentFailure error)
+        {
+            return error.StatusCode is 403 or 404
+                ? StatusCode(error.StatusCode)
+                : Error(error.Message, period);
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetChildUnitResponsible(Guid unitId, Guid staffId, string period,
+        Guid? currentAssignmentId = null)
+    {
+        if (!await access.Load(HttpContext.Session)) return Unauthorized();
+        try
+        {
+            await new ProgramUnitStaffAssignmentService(db, accounts, access, clock)
+                .SetChildResponsibleAsync(unitId, staffId, period, currentAssignmentId,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = currentAssignmentId.HasValue
+                ? "Alt birim personeli değiştirildi." : "Alt birim personeli atandı.";
+            return RedirectToAction(nameof(Index), new { period });
+        }
+        catch (ProgramUnitStaffAssignmentFailure error)
+        {
+            return error.StatusCode is 403 or 404
+                ? StatusCode(error.StatusCode) : Error(error.Message, period);
         }
     }
 
@@ -395,6 +433,7 @@ public sealed class UnitHierarchyController(
         if (!access.CanManageChildUnits) return StatusCode(403);
         if (!ValidDates(period, from, null) || from < Today)
             return Error("Atama tarihi bugün veya sonraki bir tarih olmalıdır.", period);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var participation = await access.Scope(db.Participations.Include(p => p.Student), from)
             .SingleOrDefaultAsync(p => p.Id == participationId && p.Student.Active &&
                 p.Start <= from && (p.End == null || p.End >= from));
@@ -411,25 +450,34 @@ public sealed class UnitHierarchyController(
         if (!await accounts.Staff.AnyAsync(s => s.Id == staffId && s.IsActive &&
             s.Role == ProgramRoles.ResponsibleStaff && s.Faculty == ProgramRoles.ProgramFaculty))
             return Error("Aktif Sorumlu Personel hesabı bulunamadı.", period);
-        if (!await db.UnitStaffAssignments.AnyAsync(a => a.StaffId == staffId &&
+        var unitStaff = await db.UnitStaffAssignments.Where(a => a.StaffId == staffId &&
             a.UnitId == unitId && a.Role == ProgramRoles.ResponsibleStaff &&
-            a.Period == period && a.From <= from && (a.Until == null || a.Until >= from)))
+            a.Period == period && a.From <= from && (a.Until == null || a.Until >= from))
+            .OrderByDescending(a => a.Until == null).ThenByDescending(a => a.Until).FirstOrDefaultAsync();
+        if (unitStaff is null)
             return Error("Sorumlu Personel öğrencinin fiilî biriminde görevli değil.", period);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var overlaps = await db.StudentStaffAssignments.Where(a => a.ParticipationId == participationId &&
             (a.Until == null || a.Until >= from)).ToListAsync();
-        if (overlaps.Any(a => a.From >= from))
+        if (overlaps.Any(a => a.From > from))
             return Error("Çakışan bireysel personel ataması var.", period);
-        foreach (var old in overlaps) old.Until = from.AddDays(-1);
+        foreach (var old in overlaps)
+        {
+            if (old.From == from) db.StudentStaffAssignments.Remove(old);
+            else old.Until = from.AddDays(-1);
+        }
         db.StudentStaffAssignments.Add(new ProgramStudentStaffAssignment
         {
             ParticipationId = participationId, StaffId = staffId,
-            From = from, AssignedBy = access.ActorId
+            From = from, Until = unitStaff.Until, AssignedBy = access.ActorId
         });
         Audit("Öğrenci sorumlu personeli atandı", participationId.ToString(),
             $"{staffId}; {from:yyyy-MM-dd}");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
+        catch (DbUpdateException ex)
+        {
+            logger.LogWarning(ex, "Bireysel personel ataması eşzamanlı çakıştı: {ParticipationId}", participationId);
+            return Error("Öğrenci veya personel ataması değişti. Sayfayı yenileyiniz.", period);
+        }
         TempData["UnitMessage"] = "Bireysel sorumlu personel ataması kaydedildi.";
         return RedirectToAction(nameof(Index), new { period });
     }
@@ -440,7 +488,8 @@ public sealed class UnitHierarchyController(
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
         if (access.Role is not (ProgramRoles.Secretary or ProgramRoles.UnitResponsible)) return StatusCode(403);
-        var result = await ValidateBulk(participationIds, unitId, period, from);
+        var result = await new ProgramStudentUnitAssignmentService(db, access, clock)
+            .PreviewBulkAsync(participationIds, unitId, period, from, HttpContext.RequestAborted);
         if (result.Forbidden) return StatusCode(403);
         return View("BulkPreview", result.Page);
     }
@@ -451,53 +500,24 @@ public sealed class UnitHierarchyController(
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
         if (access.Role is not (ProgramRoles.Secretary or ProgramRoles.UnitResponsible)) return StatusCode(403);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        // Recompute the entire preview under the write transaction. No row is changed on a failed batch.
-        var validation = await ValidateBulk(participationIds, unitId, period, from);
-        if (validation.Forbidden) return StatusCode(403);
-        if (validation.Page.Errors.Count > 0) return Conflict(string.Join(" ", validation.Page.Errors));
-        var target = validation.Page.TargetUnit!;
-        var ids = validation.Page.Participants.Select(p => p.Id).ToList();
-        var existing = await db.StudentUnitAssignments.Where(a => ids.Contains(a.ParticipationId) &&
-            a.Kind == "Actual" && a.From < from && (a.Until == null || a.Until >= from)).ToListAsync();
-        foreach (var old in existing) old.Until = from.AddDays(-1);
-        if (existing.Any(a => a.UnitId != unitId))
+        try
         {
-            var oldPersonnel = await db.StudentStaffAssignments.Where(a =>
-                ids.Contains(a.ParticipationId) && a.From < from &&
-                (a.Until == null || a.Until >= from)).ToListAsync();
-            foreach (var old in oldPersonnel) old.Until = from.AddDays(-1);
+            var result = await new ProgramStudentUnitAssignmentService(db, access, clock)
+                .AssignBulkAsync(participationIds, unitId, period, from,
+                    HttpContext.TraceIdentifier, HttpContext.RequestAborted);
+            TempData["UnitMessage"] = $"{result.Count} öğrenci {result.UnitName} birimine tarihli olarak atandı.";
+            return RedirectToAction(nameof(Index), new { period });
         }
-        foreach (var participant in validation.Page.Participants)
+        catch (ProgramStudentUnitAssignmentFailure error)
         {
-            db.StudentUnitAssignments.Add(new ProgramStudentUnitAssignment
+            return error.StatusCode switch
             {
-                ParticipationId = participant.Id, UnitId = target.Id,
-                Kind = "Actual", From = from, AssignedBy = access.ActorId
-            });
-            if (from == Today)
-            {
-                var tracked = await db.Participations.SingleAsync(p => p.Id == participant.Id);
-                tracked.UnitId = target.Id;
-                tracked.Unit = target.Name;
-            }
+                403 => StatusCode(403),
+                404 => NotFound(),
+                _ => Conflict(error.Message)
+            };
         }
-        Audit("Toplu fiilî birim ataması", target.Id.ToString(),
-            $"Period={period}; From={from:yyyy-MM-dd}; Count={ids.Count}; ParticipationIds={string.Join(',', ids)}");
-        try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
-        catch (DbUpdateException ex)
-        {
-            logger.LogWarning(ex, "Toplu birim ataması eşzamanlı çakışması: {UnitId}", unitId);
-            return Conflict("Öğrenci veya kapasite durumu değişti; önizlemeyi yenileyiniz.");
-        }
-        TempData["UnitMessage"] = $"{ids.Count} öğrenci {target.Name} birimine tarihli olarak atandı.";
-        return RedirectToAction(nameof(Index), new { period });
     }
-
-    private Task<ProgramStudentUnitCapacityValidator.ProgramStudentUnitValidation> ValidateBulk(
-        Guid[] participationIds, Guid unitId, string period, DateOnly from) =>
-        new ProgramStudentUnitCapacityValidator(db, access, clock)
-            .ValidateAsync(participationIds, unitId, period, from);
     private async Task<bool> IsCurrentUnitManager(Guid upperUnitId, string period) =>
         await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == upperUnitId &&
             a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&

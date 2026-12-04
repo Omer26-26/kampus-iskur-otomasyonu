@@ -419,7 +419,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         string[] slots, bool[] classes, bool declaration, string? explanation,
         DateOnly[]? exams = null, string[]? startTimes = null, string[]? endTimes = null)
     {
-        if (access.Role is not ("STUDENT" or "SECRETARY") ||
+        if (access.Role != ProgramRoles.Student ||
             !await Scoped.AnyAsync(p => p.Id == id && p.Student.Active))
             return StatusCode(403);
         if (dates.Length != slots.Length || dates.Length != classes.Length ||

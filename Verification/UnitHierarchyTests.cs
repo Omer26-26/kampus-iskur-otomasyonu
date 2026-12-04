@@ -399,6 +399,103 @@ internal static class UnitHierarchyTests
             a.From == today && a.Until == managerUntil && a.Period == period),
             "Sorumlu Personel alt birim açılırken yönetici yetkisi süresince atanır");
 
+        const string selectedChildName = "Personel seçilerek açılan alt birim";
+        Check(workerA.PersonnelNumber is null &&
+            await managerController.CreateChildUnitWithStaff(upperA.Id, selectedChildName,
+                null, null, period, workerA.Id) is RedirectToActionResult,
+            "Sicili olmayan kayıtlı personel hesabı seçilerek alt birim açılır");
+        var selectedChild = await db.Units.SingleAsync(u => u.Name == selectedChildName);
+        var firstChildStaff = await db.UnitStaffAssignments.AsNoTracking()
+            .SingleAsync(a => a.UnitId == selectedChild.Id);
+        Check(firstChildStaff.StaffId == workerA.Id && firstChildStaff.Until == managerUntil,
+            "Alt birim oluşturma işlemi ilk görevlendirmeyi tek kayıt olarak yapar");
+        Check(await secretaryController.SetChildUnitResponsible(selectedChild.Id, workerB.Id, period, firstChildStaff.Id)
+                is StatusCodeResult { StatusCode: 403 } &&
+            await managerController.SetChildUnitResponsible(childB.Id, workerB.Id, period)
+                is StatusCodeResult { StatusCode: 403 },
+            "Alt birim personelini yalnız kendi üst biriminin yöneticisi değiştirebilir");
+        await managerController.SetChildUnitResponsible(selectedChild.Id, workerB.Id, period);
+        Check(await db.UnitStaffAssignments.CountAsync(a => a.UnitId == selectedChild.Id) == 1 &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.Id == firstChildStaff.Id),
+            "Personeli olan alt birimde ikinci ilk atama engellenir");
+        Check(await managerController.SetChildUnitResponsible(selectedChild.Id, workerB.Id, period,
+                firstChildStaff.Id) is RedirectToActionResult,
+            "Yönetici tarih girmeden alt birimdeki personeli değiştirir");
+        var changedChildStaff = await db.UnitStaffAssignments.AsNoTracking()
+            .SingleAsync(a => a.UnitId == selectedChild.Id);
+        Check(changedChildStaff.StaffId == workerB.Id && changedChildStaff.Id != firstChildStaff.Id &&
+            changedChildStaff.From == today && changedChildStaff.Until == managerUntil,
+            "Değiştirme mükerrer atama bırakmaz ve yetki bitişi sunucuda belirlenir");
+        await managerController.SetChildUnitResponsible(selectedChild.Id, workerA.Id, period, firstChildStaff.Id);
+        Check(await db.UnitStaffAssignments.AnyAsync(a => a.Id == changedChildStaff.Id && a.StaffId == workerB.Id),
+            "Güncel olmayan alt birim değiştirme formu reddedilir");
+
+        var formerChildStaff = await db.UnitStaffAssignments.SingleAsync(a => a.UnitId == childWithStaff.Id);
+        formerChildStaff.From = today.AddDays(-2);
+        var linkedStudent = new Participation { StudentId = studentA.Id, UnitId = childWithStaff.Id,
+            Unit = childWithStaff.Name, Start = today.AddDays(-2) };
+        db.Participations.Add(linkedStudent);
+        var personalLink = new ProgramStudentStaffAssignment { ParticipationId = linkedStudent.Id,
+            StaffId = workerB.Id, From = today.AddDays(-1) };
+        db.StudentStaffAssignments.Add(personalLink);
+        await db.SaveChangesAsync();
+        Check(await managerController.SetChildUnitResponsible(childWithStaff.Id, workerA.Id, period, formerChildStaff.Id)
+                is RedirectToActionResult &&
+            (await db.UnitStaffAssignments.SingleAsync(a => a.Id == formerChildStaff.Id)).Until == today.AddDays(-1) &&
+            (await db.StudentStaffAssignments.SingleAsync(a => a.Id == personalLink.Id)).Until == today.AddDays(-1),
+            "Eski birim personelinin kayıtları korunur ve o birimdeki bireysel öğrenci yetkisi kapanır");
+
+        const string upperName = "İlk sorumlusu seçilen üst birim";
+        Check(await secretaryController.CreateUpperUnitSimple(upperName, managerA.Id, period)
+            is RedirectToActionResult, "Üst birim ilk sorumlusu ile oluşturulur");
+        var upperWithResponsible = await db.Units.SingleAsync(u => u.Name == upperName);
+        var firstResponsible = await db.UnitStaffAssignments.AsNoTracking()
+            .SingleAsync(a => a.UnitId == upperWithResponsible.Id);
+        Check(firstResponsible.StaffId == managerA.Id && firstResponsible.From == today &&
+            firstResponsible.Until is null && firstResponsible.Period == period,
+            "İlk sorumlu aynı gün etkinleşir ve ikinci atama gerekmez");
+
+        Check(await managerController.ChangeUpperUnitResponsible(upperWithResponsible.Id,
+            managerB.Id, period, firstResponsible.Id) is StatusCodeResult { StatusCode: 403 },
+            "Birim Sorumlusu üst birimdeki sorumluyu değiştiremez");
+        await secretaryController.ChangeUpperUnitResponsible(upperWithResponsible.Id,
+            managerB.Id, period, Guid.Empty);
+        await secretaryController.ChangeUpperUnitResponsible(upperWithResponsible.Id,
+            workerB.Id, period, firstResponsible.Id);
+        Check(await db.UnitStaffAssignments.CountAsync(a => a.UnitId == upperWithResponsible.Id) == 1 &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.Id == firstResponsible.Id && a.StaffId == managerA.Id),
+            "Mevcut atama bilgisi veya uygun personel rolü yoksa sorumlu değişmez");
+
+        var beforeChangeAudits = await db.Audits.CountAsync(a => a.Record == upperWithResponsible.Id.ToString());
+        Check(await secretaryController.ChangeUpperUnitResponsible(upperWithResponsible.Id,
+            managerB.Id, period, firstResponsible.Id) is RedirectToActionResult,
+            "Sekreter sorumluyu tarih seçmeden aynı gün değiştirebilir");
+        var sameDayReplacement = await db.UnitStaffAssignments.AsNoTracking()
+            .SingleAsync(a => a.UnitId == upperWithResponsible.Id);
+        Check(sameDayReplacement.Id != firstResponsible.Id &&
+            sameDayReplacement.StaffId == managerB.Id && sameDayReplacement.From == today &&
+            sameDayReplacement.Until is null && sameDayReplacement.AssignedBy == secretary.Id &&
+            await db.Audits.CountAsync(a => a.Record == upperWithResponsible.Id.ToString()) == beforeChangeAudits + 1 &&
+            await db.Audits.AnyAsync(a => a.Record == upperWithResponsible.Id.ToString() &&
+                a.Action == "Üst birim sorumlusu değiştirildi"),
+            "Aynı gün değişiklik tek etkin atama bırakır ve işlem günlüğüne yazılır");
+        await secretaryController.ChangeUpperUnitResponsible(upperWithResponsible.Id,
+            managerA.Id, period, firstResponsible.Id);
+        Check(await db.UnitStaffAssignments.CountAsync(a => a.UnitId == upperWithResponsible.Id) == 1 &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.Id == sameDayReplacement.Id && a.StaffId == managerB.Id) &&
+            await db.Audits.CountAsync(a => a.Record == upperWithResponsible.Id.ToString()) == beforeChangeAudits + 1,
+            "Eski form yeniden gönderilirse yeni sorumlu ve işlem günlüğü değişmez");
+
+        Check(await secretaryController.ChangeUpperUnitResponsible(upperA.Id, managerB.Id,
+            period, managerAssignment.Id) is RedirectToActionResult &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.Id == managerAssignment.Id &&
+                a.StaffId == managerA.Id && a.Until == today.AddDays(-1)) &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == upperA.Id && a.From <= today &&
+                (a.Until == null || a.Until >= today)) == 1 &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == upperA.Id &&
+                a.StaffId == managerB.Id && a.From == today && a.Until == managerUntil),
+            "Önceki tarihte başlayan sorumluluk dün kapanır ve yeni sorumlu bugün başlar");
+
         Console.WriteLine($"RESULT: {checks} unit hierarchy checks passed.");
     }
 }

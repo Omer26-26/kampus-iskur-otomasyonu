@@ -230,11 +230,16 @@ internal static class ProgramUnitStaffAssignmentApiTests
         builder.Services.AddSingleton(db);
         builder.Services.AddSingleton(accounts);
         builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.Services.AddDbContextFactory<LegacyDbContext>(options => options.UseSqlite("Data Source=:memory:"));
+        builder.Services.AddSingleton<RelationalAttendanceStore>();
+        builder.Services.AddSingleton<AttendanceService>();
+        builder.Services.AddSingleton<MemberService>();
         builder.Services.AddScoped<ProgramAccess>();
         builder.Services.AddDistributedMemoryCache();
         builder.Services.AddAntiforgery();
         builder.Services.AddSession();
         await using var app = builder.Build();
+        app.UseDeveloperExceptionPage();
         app.UseRouting();
         app.UseSession();
         app.MapGet("/_test/login/{role}", (HttpContext context, string role) =>
@@ -252,6 +257,7 @@ internal static class ProgramUnitStaffAssignmentApiTests
         });
         app.MapGet("/_test/csrf", (HttpContext context, [FromServices] IAntiforgery anti) =>
             anti.GetAndStoreTokens(context).RequestToken!);
+        app.MapControllerRoute("unit-forms", "{controller}/{action}/{id?}");
         app.MapControllers();
         await app.StartAsync();
         var baseUri = new Uri(app.Urls.Single());
@@ -318,6 +324,40 @@ internal static class ProgramUnitStaffAssignmentApiTests
             Request(worker.Id, today.AddDays(1), managerUntil));
         Check(anonymousDenied.StatusCode == HttpStatusCode.Unauthorized,
             "Oturumsuz HTTP POST, token bulunsa bile 401 olur");
+
+        var currentChildStaff = await db.UnitStaffAssignments.AsNoTracking().SingleAsync(a => a.UnitId == httpChild.Id);
+        using var staffPage = await managerClient.GetAsync("/UnitHierarchy/Index");
+        var page = await staffPage.Content.ReadAsStringAsync();
+        if (!staffPage.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Alt birim ekranı HTTP {(int)staffPage.StatusCode}: {page.Split('\n')[0]}");
+        Check(page.Contains("/UnitHierarchy/SetChildUnitResponsible") &&
+              page.Contains($"name=\"currentAssignmentId\" value=\"{currentChildStaff.Id}\"") &&
+              !page.Contains("/UnitHierarchy/AssignUnitStaff") && !page.Contains("name=\"until\""),
+            "Alt birim kartı mevcut personel için yalnızca tarih alanı olmayan değiştirme formunu açar");
+        FormUrlEncodedContent ChildForm(string? csrf)
+        {
+            var values = new Dictionary<string, string>
+            {
+                ["unitId"] = httpChild.Id.ToString(), ["staffId"] = worker.Id.ToString(),
+                ["period"] = "2026-2027", ["currentAssignmentId"] = currentChildStaff.Id.ToString()
+            };
+            if (csrf is not null) values["__RequestVerificationToken"] = csrf;
+            return new FormUrlEncodedContent(values);
+        }
+        const string childUpdatePath = "/UnitHierarchy/SetChildUnitResponsible";
+        using var missingChildToken = await managerClient.PostAsync(childUpdatePath, ChildForm(null));
+        Check(missingChildToken.StatusCode == HttpStatusCode.BadRequest,
+            "Alt birim değiştirme formu oturumla birlikte form doğrulaması da ister");
+        using var wrongManager = await otherClient.PostAsync(childUpdatePath, ChildForm(otherToken));
+        Check(wrongManager.StatusCode == HttpStatusCode.Forbidden,
+            "Başka üst birim yöneticisi değiştirme formunu gönderemez");
+        using var childUpdate = await managerClient.PostAsync(childUpdatePath, ChildForm(token));
+        Check(childUpdate.StatusCode == HttpStatusCode.OK &&
+            await db.UnitStaffAssignments.CountAsync(a => a.UnitId == httpChild.Id && a.From <= today &&
+                (a.Until == null || a.Until >= today)) == 1 &&
+            await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == httpChild.Id && a.StaffId == worker.Id &&
+                a.From == today && a.Until == managerUntil),
+            "Alt birim formu doğru yöneticiyle yeni personeli tek etkin kayıt olarak kaydeder");
         await app.StopAsync();
 
         var upperResult = await secretaryControllers.api.Create(upper.Id,

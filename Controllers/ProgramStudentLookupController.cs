@@ -85,6 +85,7 @@ public sealed class ProgramStudentLookupController(ProgramDbContext db, ProgramA
             participation.Student.Name, participation.Student.StudentNo, participation.Student.Faculty,
             participation.Student.Department, assignment ?? participation.Unit, participation.Start, participation.End,
             participation.Student.Active, latestPlan, openTasks);
+        ViewData["WorkspaceRole"] = access.Role;
         return PartialView("_Detail", result);
     }
 }

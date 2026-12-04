@@ -1,0 +1,70 @@
+@model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Models
+@using System.Text.Json
+@{
+    var participants = Model.Students.Where(p => p.Student.Active).ToDictionary(p => p.Id);
+    var pendingChanges = Model.PlanChangeRequests.ToLookup(request => request.PlanId);
+    var reviews = Model.Plans.Where(plan => participants.ContainsKey(plan.ParticipationId) &&
+        (plan.State == "Bekliyor" || pendingChanges.Contains(plan.Id)))
+        .OrderBy(plan => participants[plan.ParticipationId].Student.Name).ToList();
+}
+
+<section class="product-panel" aria-labelledby="plan-review-heading">
+    <div class="product-panel-heading">
+        <h2 id="plan-review-heading">Bekleyen plan kararları</h2>
+        <p>Seçili ayda inceleme bekleyen öğrenci talepleri.</p>
+    </div>
+    @if (reviews.Count == 0) {
+        <p class="product-help">Seçili filtrelerde bekleyen karar yok.</p>
+    }
+    @foreach (var plan in reviews) {
+        var participation = participants[plan.ParticipationId];
+        var changeRequest = pendingChanges[plan.Id].FirstOrDefault();
+        ProgramPlanChangeSnapshot? proposal = null;
+        if (changeRequest is not null) {
+            try { proposal = JsonSerializer.Deserialize<ProgramPlanChangeSnapshot>(changeRequest.SnapshotJson); }
+            catch (JsonException) { }
+        }
+        <details class="border-top py-2">
+            <summary>@participation.Student.Name · @participation.Student.StudentNo · @(changeRequest is null ? "İlk onay" : "Düzeltme talebi")</summary>
+            <div class="mt-2">
+                @if (!string.IsNullOrWhiteSpace(plan.Explanation)) {
+                    <p>Plan açıklaması: @plan.Explanation</p>
+                }
+                @if (changeRequest is not null) {
+                    <p>Talep gerekçesi: @changeRequest.Reason</p>
+                }
+                @if (proposal?.Days is not null) {
+                    <p>İstenen çalışma tarihleri</p>
+                    <ul>
+                        @foreach (var day in proposal.Days.OrderBy(day => day.Date)) {
+                            <li>@day.Date.ToString("dd.MM.yyyy") · @day.StartTime.ToString("HH:mm")–@day.EndTime.ToString("HH:mm") · @day.Slot</li>
+                        }
+                    </ul>
+                }
+                else if (changeRequest is not null) {
+                    <p class="text-danger">Düzeltme talebinin çalışma tarihleri okunamadı.</p>
+                }
+                <p>@(changeRequest is null ? "Gönderilen çalışma tarihleri" : "Yürürlükteki çalışma tarihleri")</p>
+                <ul>
+                    @foreach (var day in plan.Days.OrderBy(day => day.Date)) {
+                        <li>@day.Date.ToString("dd.MM.yyyy") · @(day.StartTime is { } start && day.EndTime is { } end ? $"{start:HH:mm}–{end:HH:mm}" : day.Slot) · @day.Hours saat</li>
+                    }
+                </ul>
+                <form asp-action="ApprovePlan" method="post" class="mb-2">
+                    <input name="id" type="hidden" value="@plan.Id" />
+                    <label class="form-label w-100">Karar notu<input name="note" maxlength="2000" class="form-control" /></label>
+                    <button name="approve" value="true" class="btn btn-outline-success">Onayla</button>
+                    <button name="approve" value="false" class="btn btn-outline-danger">Reddet</button>
+                </form>
+                @if (changeRequest is null) {
+                    <form asp-action="RequestPlanEdit" method="post">
+                        <input name="id" type="hidden" value="@plan.Id" />
+                        <label class="form-label w-100">Düzenleme gerekçesi<textarea name="note" required maxlength="2000" rows="2" class="form-control"></textarea></label>
+                        <button type="submit" class="btn btn-outline-warning">Düzenleme iste</button>
+                    </form>
+                }
+            </div>
+        </details>
+    }
+</section>

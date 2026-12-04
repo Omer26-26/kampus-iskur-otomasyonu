@@ -245,6 +245,10 @@
             </div>
         </div>
         <div class="read-calendar-dialog-body" data-calendar-dialog-body></div>
-        <div class="read-calendar-dialog-footer"><span><i class="bi bi-info-circle" aria-hidden="true"></i> Ders ve sınav kayıtları öğrenci beyanına dayanır.</span><a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Çalışma planına git <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        <div class="read-calendar-dialog-footer"><span><i class="bi bi-info-circle" aria-hidden="true"></i> Ders ve sınav kayıtları öğrenci beyanına dayanır.</span>
+            @if (IskurOtomasyonu.Models.ProgramWorkspace.Allows(Model.Role, "plan")) {
+                <a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Çalışma planına git <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            }
+        </div>
     </dialog>
 </div>

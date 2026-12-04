@@ -168,14 +168,23 @@ static class VizeHttpTests
             fields.Add(new("startTimes", "09:00"));
             fields.Add(new("endTimes", "17:00"));
         }
-        var planHtml = await secretary.Get($"/Program?view=plan&year={month.Year}&month={month.Month}&student={person.Id}");
+        var planUrl = $"/Program?view=plan&year={month.Year}&month={month.Month}";
+        var planHtml = await newStudent.Get(planUrl);
         DeferCheck(planHtml.Contains("action=\"/Program/Plan\""), "İlk aylık plan formu arayüzde mevcut");
-        await secretary.PostListOk("/Program/Plan", fields);
+        Check(await secretary.GetStatus(planUrl) == HttpStatusCode.Forbidden &&
+              await unitManager.GetStatus(planUrl) == HttpStatusCode.Forbidden &&
+              await worker.GetStatus(planUrl) == HttpStatusCode.Forbidden,
+            "Çalışma planı sayfası yalnız öğrenciye açılıyor");
+        await newStudent.PostListOk("/Program/Plan", fields);
         var plan = await db.Plans.AsNoTracking().Include(p => p.Days)
             .SingleAsync(p => p.ParticipationId == participation.Id && p.Year == month.Year && p.Month == month.Month);
         Check(plan.State == "Bekliyor" && plan.Days.Count == selected.Count &&
               plan.Days.All(d => d.StartTime == new TimeOnly(9, 0)),
-            "Sekreterin aylık planı saatleriyle kaydedildi");
+            "Öğrencinin aylık planı saatleriyle kaydedildi");
+        var secretaryOverview = await secretary.Get($"/Program?view=overview&year={month.Year}&month={month.Month}&student={person.Id}");
+        Check(secretaryOverview.Contains("action=\"/Program/ApprovePlan\"") &&
+              !secretaryOverview.Contains("action=\"/Program/Plan\""),
+            "Sekreter plan düzenleyici yerine karar işlemini genel bakıştan açar");
         Check(await unitManager.PostStatus("/Program/ApprovePlan", new()
         {
             ["id"] = plan.Id.ToString(), ["approve"] = "true", ["note"] = "yetkisiz"

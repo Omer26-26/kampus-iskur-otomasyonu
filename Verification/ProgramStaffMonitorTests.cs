@@ -68,12 +68,13 @@ internal static class ProgramStaffMonitorTests
             Role = role, IsActive = true
         };
         var secretary = Staff("Secretary", ProgramRoles.Secretary);
+        var admin = Staff("Technical Admin", ProgramRoles.TechnicalAdmin);
         var managerA = Staff("Manager A", ProgramRoles.UnitResponsible);
         var managerB = Staff("Manager B", ProgramRoles.UnitResponsible);
         var workerA = Staff("Worker A", ProgramRoles.ResponsibleStaff);
         var workerB = Staff("Worker B", ProgramRoles.ResponsibleStaff);
         var workerC = Staff("Worker C", ProgramRoles.ResponsibleStaff);
-        accounts.Staff.AddRange(secretary, managerA, managerB, workerA, workerB, workerC);
+        accounts.Staff.AddRange(secretary, admin, managerA, managerB, workerA, workerB, workerC);
         var studentAccount = new SqlStudentEntity
         {
             Id = Guid.NewGuid(), StudentNo = alpha.Student.StudentNo, TcNo = alpha.Student.TcNo,
@@ -176,47 +177,44 @@ internal static class ProgramStaffMonitorTests
               await Index(student: true, unitId: unitA.Id) is StatusCodeResult { StatusCode: 403 },
             "Öğrenci yalnız kendi kaydını görür ve personel filtresi kullanamaz");
 
-        var oldManager = await Page(managerA.Id, date: oldDate);
-        var managerNow = await Page(managerA.Id, date: currentDate);
-        Check(oldManager.Rows.Any(r => r.ParticipationId == alpha.Id) &&
-              managerNow.Rows.Count == 1 && managerNow.Rows[0].ParticipationId == beta.Id &&
-              (await Page(managerB.Id, date: currentDate)).Rows.Single().ParticipationId == alpha.Id,
-            "Birim sorumlusu tarihli fiilî birim kapsamını görür");
-        Check(await Index(managerA.Id, date: currentDate, unitId: unitB.Id) is
-                  StatusCodeResult { StatusCode: 403 } &&
-              await Index(managerA.Id, date: currentDate, staffId: workerA.Id) is
-                  StatusCodeResult { StatusCode: 403 },
-            "Filtre parametresi başka birimin öğrenci veya personelini açamaz");
-        Check((await Page(managerA.Id, date: currentDate)).Departments
-                  .SequenceEqual(new[] { "Diğer bölüm" }) &&
-              await Index(managerA.Id, date: currentDate,
-                  department: "Sentetik bölüm") is StatusCodeResult { StatusCode: 403 },
-            "Bölüm seçenekleri de tarihli yetki kapsamıyla sınırlıdır");
-        Check((await Page(workerA.Id, date: oldDate)).Rows.Any(r => r.ParticipationId == alpha.Id) &&
-              (await Page(workerC.Id, date: currentDate)).Rows.Count == 0 &&
-              (await Page(workerB.Id, date: currentDate)).Rows.Select(r => r.ParticipationId)
-                  .Order().SequenceEqual(new[] { alpha.Id, beta.Id }.Order()),
-            "Sorumlu personel yalnız o tarihteki etkin atamalarını görür; bireysel atama önceliklidir");
+        Check((await Page(admin.Id, date: currentDate)).Rows.Count == all.Rows.Count,
+            "Teknik yönetici personel izlemeye erişir");
+        Check(await Index(managerA.Id, date: oldDate) is StatusCodeResult { StatusCode: 403 } &&
+              await Index(managerB.Id, date: currentDate, unitId: unitB.Id) is StatusCodeResult { StatusCode: 403 },
+            "Birim Sorumlusu kendi biriminde de personel izleme ekranını açamaz");
+        Check(await Index(workerA.Id, date: oldDate) is StatusCodeResult { StatusCode: 403 } &&
+              await Index(workerB.Id, date: currentDate, staffId: workerB.Id) is StatusCodeResult { StatusCode: 403 },
+            "Sorumlu Personel kendi kaydını filtrelese de personel izleme ekranını açamaz");
+        foreach (var actor in new[] { admin, secretary, managerA, workerA })
+        {
+            var session = new MemorySession();
+            session.SetString(LoginController.AdminSessionKey, "true");
+            session.SetString(LoginController.AdminRoleKey, ProgramRoles.Secretary);
+            session.SetString("StaffId", actor.Id.ToString());
+            var context = new DefaultHttpContext { Session = session };
+            context.Request.QueryString = new QueryString("?view=plan");
+            var actorAccess = new ProgramAccess(accounts, db, clock);
+            var controller = new ProgramController(db, accounts, actorAccess, clock)
+            { ControllerContext = new() { HttpContext = context } };
+            Check(await actorAccess.Load(session) && actorAccess.Role == actor.Role,
+                $"{actor.Role} erişim denetiminde veritabanındaki rolüyle doğrulanır");
+            Check(!ProgramWorkspace.Allows(actor.Role, "plan") &&
+                  await controller.Index(2026, 11, null, null, null, null, null,
+                      null, null, null, null) is StatusCodeResult { StatusCode: 403 } &&
+                  await controller.Plan(alpha.Id, 2026, 11, [], [], [], true, null)
+                      is StatusCodeResult { StatusCode: 403 },
+                $"{actor.Role} çalışma planı sayfasına veya öğrenci plan kayıt işlemine erişemez");
+        }
+        Check(ProgramWorkspace.Allows(ProgramRoles.Student, "plan"),
+            "Öğrencinin çalışma planı sayfası açıktır");
         var alphaHistory = all.Rows.Single(r => r.ParticipationId == alpha.Id).History;
         Check(alphaHistory.Any(h => h.StaffName == workerA.FullName) &&
               alphaHistory.Any(h => h.StaffName == workerB.FullName) &&
               alphaHistory.All(h => h.StaffName != workerC.FullName),
             "Atama geçmişi öğrenci birimiyle tarihleri çakışmayan personeli içermez");
-        var managerHistory = (await Page(managerB.Id, date: currentDate)).Rows.Single().History;
-        Check(managerHistory.Any(h => h.StaffName == workerB.FullName) &&
-              managerHistory.All(h => h.StaffName != workerA.FullName &&
-                                      h.StaffName != unitA.Name),
-            "Birim sorumlusu başka birimin geçmiş atamalarını görmez");
-        var managerAHistory = oldManager.Rows.Single(r => r.ParticipationId == alpha.Id).History;
-        Check(managerAHistory.Where(h => h.StaffName == workerB.FullName && h.Source == "Bireysel")
-                  .All(h => h.From >= new DateOnly(2026, 11, 9) &&
-                            h.Until <= new DateOnly(2026, 11, 10)) &&
-              managerHistory.Where(h => h.StaffName == workerB.FullName && h.Source == "Bireysel")
-                  .All(h => h.From >= new DateOnly(2026, 11, 11) &&
-                            h.Until <= new DateOnly(2026, 11, 20)) &&
-              managerAHistory.Any(h => h.StaffName == workerB.FullName && h.Source == "Bireysel") &&
-              managerHistory.Any(h => h.StaffName == workerB.FullName && h.Source == "Bireysel"),
-            "Bireysel atama geçmişi yöneticinin tarihli birim aralığına kırpılır");
+        Check(alphaHistory.Any(h => h.StaffName == workerB.FullName && h.Source == "Bireysel" &&
+            h.From == new DateOnly(2026, 11, 9) && h.Until == new DateOnly(2026, 11, 20)),
+            "Sekreter bireysel atamanın kayıtlı tarih aralığını görür");
         Check(await Index(secretary.Id, selectedPeriod: "2026-2028") is BadRequestObjectResult &&
               await Index(secretary.Id, date: new DateOnly(2027, 9, 1)) is BadRequestObjectResult &&
               await Index(secretary.Id, status: "unknown") is BadRequestObjectResult,

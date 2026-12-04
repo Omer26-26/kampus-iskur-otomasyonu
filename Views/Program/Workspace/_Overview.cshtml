@@ -12,7 +12,9 @@
     var waitingTasks=visibleTasks.Count(t=>!t.Completed);
     var leaveRisk=Model.Students.Where(p=>visibleIds.Contains(p.Id)).Count(p=>visibleLeaves.Where(l=>l.ParticipationId==p.Id&&l.Type=="İzin"&&(l.State=="Bekliyor"||l.State=="Onaylandı")).Sum(l=>l.Days)>ProgramLeaveRules.Entitlement(p));
     var events=new List<(DateTime At,string Title,string Detail)>();
-    events.AddRange(visiblePlans.Select(p=>(p.ChangedAt,"Aylık plan · "+p.State,$"{p.Year}-{p.Month:00}")));
+    if (Model.Role is ProgramRoles.Student or ProgramRoles.Secretary) {
+        events.AddRange(visiblePlans.Select(p=>(p.ChangedAt,"Aylık plan · "+p.State,$"{p.Year}-{p.Month:00}")));
+    }
     events.AddRange(visibleLeaves.Select(l=>(l.AppliedAt,"İzin talebi · "+l.State,$"{l.Start:dd.MM.yyyy} – {l.End:dd.MM.yyyy}")));
     events.AddRange(Model.Assignments.Where(a=>visibleIds.Contains(a.ParticipationId)).Select(a=>(a.From,"Önceki danışman ataması","Arşiv kaydı")));
     events.AddRange(visibleTasks.Select(t=>(t.AssignedAt,"Görev atandı",t.Description)));
@@ -34,13 +36,13 @@
             <div class="alert alert-warning" role="status"><strong>@leaveRisk katılımda izin sınırı aşımı veya aşım riski</strong><p>İzin kayıtları yetkili incelemesi gerektiriyor. Otomatik ilişik kesme uygulanmaz.</p><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave">İzin kayıtlarını incele →</a></div>
         }
         <ul class="product-list">
-            <li><div><strong>Aylık çalışma planları</strong><small>@visiblePlans.Count plan · Seçili ay</small></div><a asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month" data-workspace-view="plan" class="product-status @(pendingPlans>0?"is-pending":"")">@pendingPlans bekleyen →</a></li>
+            @if (ProgramWorkspace.Allows(Model.Role, "plan")) {<li><div><strong>Aylık çalışma planım</strong><small>@visiblePlans.Count plan · Seçili ay</small></div><a asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month" data-workspace-view="plan" class="product-status @(pendingPlans>0?"is-pending":"")">@pendingPlans bekleyen →</a></li>}
             @if(ProgramWorkspace.Allows(Model.Role,"leave")){<li><div><strong>İzin talepleri</strong><small>@visibleLeaves.Count talep · Görüntülenen gerçek katılımlar</small></div><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave" class="product-status @(pendingLeaves>0?"is-pending":"")">@pendingLeaves bekleyen →</a></li>}
             <li><div><strong>Görev ve değerlendirmeler</strong><small>@visibleTasks.Count görev · Görüntülenen gerçek katılımlar</small></div><a asp-action="Index" asp-route-view="tasks" data-workspace-view="tasks" class="product-status">@waitingTasks açık görev →</a></li>
             @if(Model.Role is "SUPER" or "SECRETARY"){<li><div><strong>Katılım başlangıcı bekleyenler</strong><small>Hesap açılışı katılım başlangıcı sayılmaz.</small></div><a asp-action="Index" asp-route-view="registration" data-workspace-view="registration" class="product-status">@Model.AwaitingParticipation.Count(s=>!SyntheticAccountCatalog.IsSyntheticStudentNo(s.StudentNo)) öğrenci →</a></li>}
         </ul>
         @if(Model.Role!="STUDENT"){
-        <div class="product-actions"><a asp-action="Index" asp-route-view="plan" data-workspace-view="plan" class="btn btn-primary">Çalışma planını aç</a><a asp-action="Index" asp-route-view="reports" data-workspace-view="reports" class="btn btn-outline-primary">Dönem raporu</a></div>
+        <div class="product-actions"><a asp-action="Index" asp-route-view="reports" data-workspace-view="reports" class="btn btn-outline-primary">Dönem raporu</a></div>
         }
     </section>
     <section class="product-panel overview-primary">

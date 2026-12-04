@@ -14,10 +14,11 @@ public sealed class UnitHierarchyPage
     public IReadOnlyList<ProgramUnitStaffAssignment> StaffAssignments { get; init; } = [];
     public IReadOnlyList<ProgramStudentUnitAssignment> StudentAssignments { get; init; } = [];
     public IReadOnlyList<ProgramStudentStaffAssignment> PersonalAssignments { get; init; } = [];
-    public IReadOnlySet<Guid> AccountStudentIds { get; init; } = new HashSet<Guid>();
     public IReadOnlyList<Participation> Participations { get; init; } = [];
-    public IReadOnlyList<StaffOption> Staff { get; init; } = [];
+    public IReadOnlyList<UnitHierarchyStaffOption> Staff { get; init; } = [];
 }
+
+public sealed record UnitHierarchyStaffOption(Guid Id, string Name, string Role, string Username);
 
 public sealed class UnitHierarchyBulkPreview
 {

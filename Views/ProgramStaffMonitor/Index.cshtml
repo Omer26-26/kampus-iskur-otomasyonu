@@ -2,8 +2,8 @@
 @using IskurOtomasyonu.Models
 @using IskurOtomasyonu.Services
 @{
-    ViewData["Title"] = "Sorumlu Personel izlemesi";
     var student = Model.Role == ProgramRoles.Student;
+    ViewData["Title"] = student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi";
     string StateText(string state) => state switch
     {
         "assigned" => "Etkin atama",
@@ -25,10 +25,10 @@
     <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
         <div>
             <span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
-            <h1 class="h2 fw-bold mt-2 mb-1">@(student ? "Sorumlu Personelim" : "Sorumlu Personel izlemesi")</h1>
-            <p class="text-secondary mb-0">Öğrencilerin seçilen tarihteki bireysel ve birime bağlı sorumluluklarını görüntüleyin.</p>
+            <h1 class="h2 fw-bold mt-2 mb-1">@ViewData["Title"]</h1>
+            <p class="text-secondary mb-0">@(student ? "Size atanmış sorumlu personeli ve atama geçmişinizi görüntüleyin." : "Öğrencilerin seçilen tarihteki bireysel ve birime bağlı sorumluluklarını görüntüleyin.")</p>
         </div>
-        @if (Model.Role is ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.UnitResponsible)
+        @if (Model.Role == ProgramRoles.Secretary)
         {
             <a asp-controller="UnitHierarchy" asp-action="Index" asp-route-period="@Model.Period" class="btn btn-outline-primary">
                 <i class="bi bi-diagram-3" aria-hidden="true"></i> Atamaları yönet

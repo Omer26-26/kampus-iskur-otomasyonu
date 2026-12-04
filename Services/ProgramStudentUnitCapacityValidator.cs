@@ -12,7 +12,8 @@ public sealed class ProgramStudentUnitCapacityValidator(
     public sealed record ProgramStudentUnitValidation(UnitHierarchyBulkPreview Page, bool Forbidden);
 
     public async Task<ProgramStudentUnitValidation> ValidateAsync(Guid[] participationIds, Guid unitId,
-        string period, DateOnly from, bool allowSameDayReplacement = false)
+        string period, DateOnly from, bool allowSameDayReplacement = false,
+        CancellationToken cancellation = default)
     {
         participationIds ??= [];
         var errors = new List<string>();
@@ -28,7 +29,7 @@ public sealed class ProgramStudentUnitCapacityValidator(
         if (errors.Count > 0)
             return new ProgramStudentUnitValidation(WithErrors(errors), false);
         var target = await db.Units.AsNoTracking().SingleOrDefaultAsync(u =>
-            u.Id == unitId && u.Active && u.Faculty == ProgramRoles.ProgramFaculty);
+            u.Id == unitId && u.Active && u.Faculty == ProgramRoles.ProgramFaculty, cancellation);
         if (target == null) return new ProgramStudentUnitValidation(WithErrors(["Hedef birim bulunamadı."]), true);
         if (access.Role == ProgramRoles.Secretary)
         {
@@ -36,34 +37,40 @@ public sealed class ProgramStudentUnitCapacityValidator(
                 return new ProgramStudentUnitValidation(WithErrors(["Fakülte içi alt birimi yalnız Birim Sorumlusu atayabilir."]), true);
         }
         else if (target.ParentUnitId == null ||
-            !await IsCurrentUnitManager(target.ParentUnitId.Value, period))
+            !await IsCurrentUnitManager(target.ParentUnitId.Value, period, from, cancellation))
             return new ProgramStudentUnitValidation(WithErrors(["Hedef alt birim yetki alanı dışında."]), true);
 
         var selected = await db.Participations.AsNoTracking().Include(p => p.Student)
             .Where(p => participationIds.Contains(p.Id) &&
-                p.Student.Faculty == ProgramRoles.ProgramFaculty).ToListAsync();
+                p.Student.Faculty == ProgramRoles.ProgramFaculty).ToListAsync(cancellation);
         if (selected.Count != participationIds.Length)
             return new ProgramStudentUnitValidation(WithErrors(["Seçili öğrenci yetki alanı dışında."]), true);
         var scopedIds = await access.Scope(db.Participations.AsNoTracking(), from)
-            .Where(p => participationIds.Contains(p.Id)).Select(p => p.Id).ToListAsync();
+            .Where(p => participationIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellation);
         if (scopedIds.Count != selected.Count)
             return new ProgramStudentUnitValidation(WithErrors(["Seçili öğrenci yetki alanı dışında."]), true);
         var current = await db.StudentUnitAssignments.AsNoTracking()
-            .Include(a => a.Unit).Where(a => participationIds.Contains(a.ParticipationId) &&
+            .Where(a => participationIds.Contains(a.ParticipationId) &&
                 a.Kind == "Actual" && a.From <= from && (a.Until == null || a.Until >= from))
-            .ToListAsync();
+            .ToListAsync(cancellation);
+        var byParticipant = current.ToLookup(a => a.ParticipationId);
         var upcoming = await db.StudentUnitAssignments.AsNoTracking().Where(a =>
             participationIds.Contains(a.ParticipationId) && a.Kind == "Actual" &&
-            a.From >= from).ToListAsync();
+            (allowSameDayReplacement ? a.From > from : a.From >= from))
+            .Select(a => a.ParticipationId).Distinct().ToListAsync(cancellation);
         foreach (var participant in selected)
         {
             if (!participant.Student.Active || participant.Start > from ||
                 participant.End != null && participant.End < from)
                 errors.Add($"{participant.Student.StudentNo}: öğrenci veya katılım etkin değil.");
-            if (upcoming.Any(a => a.ParticipationId == participant.Id &&
-                (!allowSameDayReplacement || a.From > from)))
+            if (upcoming.Contains(participant.Id))
                 errors.Add($"{participant.Student.StudentNo}: aynı veya sonraki tarihte birim ataması var.");
-            var actual = current.SingleOrDefault(a => a.ParticipationId == participant.Id);
+            if (byParticipant[participant.Id].Skip(1).Any())
+            {
+                errors.Add($"{participant.Student.StudentNo}: çakışan fiilî birim atamaları var.");
+                continue;
+            }
+            var actual = byParticipant[participant.Id].SingleOrDefault();
             if ((actual?.UnitId ?? participant.UnitId) == target.Id)
                 errors.Add($"{participant.Student.StudentNo}: hedef birimde zaten çalışıyor.");
             if (access.Role == ProgramRoles.UnitResponsible)
@@ -71,11 +78,11 @@ public sealed class ProgramStudentUnitCapacityValidator(
                 var currentUnitId = actual?.UnitId ?? participant.UnitId;
                 var sameUpper = currentUnitId.HasValue && await db.Units.AnyAsync(u =>
                     u.Id == currentUnitId &&
-                    (u.Id == target.ParentUnitId || u.ParentUnitId == target.ParentUnitId));
+                    (u.Id == target.ParentUnitId || u.ParentUnitId == target.ParentUnitId), cancellation);
                 var initialScope = !currentUnitId.HasValue && await db.StudentUnitAssignments.AnyAsync(a =>
                     a.ParticipationId == participant.Id && a.Kind == "Initial" &&
                     a.UnitId == target.ParentUnitId && a.From <= from &&
-                    (a.Until == null || a.Until >= from));
+                    (a.Until == null || a.Until >= from), cancellation);
                 if (!sameUpper && !initialScope)
                     return new ProgramStudentUnitValidation(WithErrors(["Öğrenci başka fiilî birimden taşınamaz."]), true);
             }
@@ -84,7 +91,7 @@ public sealed class ProgramStudentUnitCapacityValidator(
         var capacityUnits = new List<ProgramWorkUnit> { target };
         if (target.ParentUnitId.HasValue)
         {
-            var parent = await db.Units.AsNoTracking().SingleAsync(u => u.Id == target.ParentUnitId);
+            var parent = await db.Units.AsNoTracking().SingleAsync(u => u.Id == target.ParentUnitId, cancellation);
             capacityUnits.Add(parent);
         }
         var targetProjected = 0;
@@ -96,7 +103,7 @@ public sealed class ProgramStudentUnitCapacityValidator(
                 ? new List<Guid> { target.Id }
                 : await db.Units.AsNoTracking()
                     .Where(u => u.Id == capacityUnit.Id || u.ParentUnitId == capacityUnit.Id)
-                    .Select(u => u.Id).ToListAsync();
+                    .Select(u => u.Id).ToListAsync(cancellation);
             var assigned = await db.StudentUnitAssignments.AsNoTracking()
                 .Include(a => a.Participation).ThenInclude(p => p.Student)
                 .Where(a => a.Kind == "Actual" && relevantUnitIds.Contains(a.UnitId) &&
@@ -106,18 +113,18 @@ public sealed class ProgramStudentUnitCapacityValidator(
                     !a.Participation.Student.StudentNo.StartsWith("269901") &&
                     a.Participation.Student.Active && a.Participation.Start <= periodEnd &&
                     (a.Participation.End == null || a.Participation.End >= from))
-                .ToListAsync();
+                .ToListAsync(cancellation);
             var legacy = await db.Participations.AsNoTracking().Include(p => p.Student).Where(p =>
                 p.UnitId != null && relevantUnitIds.Contains(p.UnitId.Value) &&
                 p.Student.Faculty == ProgramRoles.ProgramFaculty &&
                 !SyntheticAccountCatalog.AllSyntheticStudentNumbers.Contains(p.Student.StudentNo) &&
                 !p.Student.StudentNo.StartsWith("269901") &&
                 p.Student.Active && p.Start <= periodEnd && (p.End == null || p.End >= from))
-                .ToListAsync();
+                .ToListAsync(cancellation);
             var legacyIds = legacy.Select(p => p.Id).ToList();
             var otherActual = await db.StudentUnitAssignments.AsNoTracking().Where(a =>
                 legacyIds.Contains(a.ParticipationId) && a.Kind == "Actual" &&
-                a.From <= periodEnd && (a.Until == null || a.Until >= from)).ToListAsync();
+                a.From <= periodEnd && (a.Until == null || a.Until >= from)).ToListAsync(cancellation);
             var checkpoints = new HashSet<DateOnly> { from };
             void Boundary(DateOnly candidate)
             {
@@ -175,10 +182,11 @@ public sealed class ProgramStudentUnitCapacityValidator(
         }, false);
     }
 
-    private async Task<bool> IsCurrentUnitManager(Guid upperUnitId, string period) =>
-        await db.UnitStaffAssignments.AnyAsync(a => a.UnitId == upperUnitId &&
+    private Task<bool> IsCurrentUnitManager(Guid upperUnitId, string period, DateOnly from,
+        CancellationToken cancellation) => db.UnitStaffAssignments.AnyAsync(a =>
+            a.UnitId == upperUnitId && a.Unit.Active && a.Unit.Faculty == ProgramRoles.ProgramFaculty &&
             a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&
-            a.Period == period && a.From <= Today && (a.Until == null || a.Until >= Today));
+            a.Period == period && a.From <= Today && (a.Until == null || a.Until >= from), cancellation);
 
     private static bool ValidPeriod(string? period) => period != null &&
         Regex.IsMatch(period, @"^(20[0-9]{2})-(20[0-9]{2})$") &&

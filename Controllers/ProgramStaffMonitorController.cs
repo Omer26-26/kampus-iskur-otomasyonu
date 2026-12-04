@@ -21,9 +21,7 @@ public sealed class ProgramStaffMonitorController(
         Response.Headers.CacheControl = "no-store, private";
         Response.Headers["Referrer-Policy"] = "no-referrer";
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
-        if (access.Role is not (ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or
-            ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff or ProgramRoles.Student))
-            return StatusCode(403);
+        if (!ProgramWorkspace.CanViewStaffMonitor(access.Role)) return StatusCode(403);
         if (!ModelState.IsValid) return BadRequest("Tarih veya filtre biçimi geçersiz.");
 
         var today = ProgramRules.Today(clock.GetUtcNow());
@@ -69,12 +67,6 @@ public sealed class ProgramStaffMonitorController(
                 a.Role == ProgramRoles.ResponsibleStaff &&
                 a.From <= periodEnd && (a.Until == null || a.Until >= periodStart))
             .ToListAsync();
-        var managerAssignments = access.Role == ProgramRoles.UnitResponsible
-            ? await db.UnitStaffAssignments.AsNoTracking().Where(a =>
-                a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&
-                a.Period == period && a.From <= periodEnd &&
-                (a.Until == null || a.Until >= periodStart)).ToListAsync()
-            : [];
         var staffIds = personal.Select(a => a.StaffId).Concat(personal.Select(a => a.AssignedBy))
             .Concat(studentUnits.Select(a => a.AssignedBy))
             .Concat(unitStaff.Select(a => a.StaffId)).Concat(unitStaff.Select(a => a.AssignedBy))
@@ -88,9 +80,6 @@ public sealed class ProgramStaffMonitorController(
             from <= day && (until == null || until >= day);
         static bool Overlaps(DateOnly leftFrom, DateOnly? leftUntil, DateOnly rightFrom, DateOnly? rightUntil) =>
             leftFrom <= (rightUntil ?? DateOnly.MaxValue) && rightFrom <= (leftUntil ?? DateOnly.MaxValue);
-        static DateOnly Later(DateOnly left, DateOnly right) => left >= right ? left : right;
-        static DateOnly? Earlier(DateOnly? left, DateOnly? right) =>
-            left is null ? right : right is null ? left : left <= right ? left : right;
         var rows = new List<ProgramStaffMonitorRow>(participations.Count);
         foreach (var participation in participations)
         {
@@ -132,73 +121,21 @@ public sealed class ProgramStaffMonitorController(
                 .Select(a => (a.UnitId, a.From, a.Until)).ToList();
             if (unitHistory.Count == 0 && participation.UnitId is Guid legacyUnit)
                 unitHistory.Add((legacyUnit, participation.Start, participation.End));
-            // A manager may view a student's history only on days when both the
-            // student's effective unit and the manager's own assignment match.
-            // The current scope check alone does not authorize the whole period.
-            var managedUnitsByDate = new Dictionary<DateOnly, Guid>();
-            if (access.Role == ProgramRoles.UnitResponsible)
-            {
-                for (var day = Later(periodStart, participation.Start);
-                     day <= periodEnd && (participation.End is null || day <= participation.End);
-                     day = day.AddDays(1))
-                {
-                    var unitAtDate = studentUnits.Where(a => a.ParticipationId == participation.Id &&
-                            Covers(a.From, a.Until, day) && a.Kind == "Actual")
-                        .OrderByDescending(a => a.From).Select(a => (Guid?)a.UnitId).FirstOrDefault()
-                        ?? studentUnits.Where(a => a.ParticipationId == participation.Id &&
-                                Covers(a.From, a.Until, day) && a.Kind == "Initial")
-                            .OrderByDescending(a => a.From).Select(a => (Guid?)a.UnitId).FirstOrDefault()
-                        ?? (day == today ? participation.UnitId : null);
-                    if (unitAtDate is not Guid effectiveUnit) continue;
-                    if (managerAssignments.Any(a => Covers(a.From, a.Until, day) &&
-                            (a.UnitId == effectiveUnit ||
-                             units.TryGetValue(effectiveUnit, out var u) && u.ParentUnitId == a.UnitId)))
-                        managedUnitsByDate[day] = effectiveUnit;
-                }
-            }
-            IEnumerable<(DateOnly From, DateOnly? Until)> VisibleRanges(
-                DateOnly fromDate, DateOnly? untilDate, Guid? requiredUnit = null)
-            {
-                if (access.Role != ProgramRoles.UnitResponsible)
-                    return [(fromDate, untilDate)];
-                var start = Later(fromDate, periodStart);
-                var end = Earlier(untilDate, periodEnd) ?? periodEnd;
-                var result = new List<(DateOnly From, DateOnly? Until)>();
-                DateOnly? rangeStart = null;
-                for (var day = start; day <= end; day = day.AddDays(1))
-                {
-                    var visible = managedUnitsByDate.TryGetValue(day, out var effectiveUnit) &&
-                        (!requiredUnit.HasValue || requiredUnit.Value == effectiveUnit);
-                    if (visible && rangeStart is null) rangeStart = day;
-                    if (!visible && rangeStart is DateOnly beginning)
-                    {
-                        result.Add((beginning, day.AddDays(-1)));
-                        rangeStart = null;
-                    }
-                }
-                if (rangeStart is DateOnly finalStart) result.Add((finalStart, end));
-                return result;
-            }
-            var history = personal.Where(a => a.ParticipationId == participation.Id &&
-                    (access.Role != ProgramRoles.ResponsibleStaff || a.StaffId == access.ActorId))
-                .SelectMany(a => VisibleRanges(a.From, a.Until).Select(range =>
-                    new ProgramStaffMonitorHistory("Bireysel", StaffName(a.StaffId),
-                        range.From, range.Until, StaffName(a.AssignedBy), a.AssignedAt)))
+            var history = personal.Where(a => a.ParticipationId == participation.Id)
+                .Select(a => new ProgramStaffMonitorHistory("Bireysel", StaffName(a.StaffId),
+                    a.From, a.Until, StaffName(a.AssignedBy), a.AssignedAt))
                 .Concat(studentUnits.Where(a => a.ParticipationId == participation.Id)
-                    .SelectMany(a => VisibleRanges(a.From, a.Until, a.UnitId).Select(range =>
-                        new ProgramStaffMonitorHistory(
+                    .Select(a => new ProgramStaffMonitorHistory(
                         a.Kind == "Actual" ? "Fiilî birim" : "İlk sorumluluk birimi",
                         units.TryGetValue(a.UnitId, out var historyUnit) ? historyUnit.Name : "Geçmiş birim",
-                        range.From, range.Until, StaffName(a.AssignedBy), a.AssignedAt))))
+                        a.From, a.Until, StaffName(a.AssignedBy), a.AssignedAt)))
                 .Concat(unitStaff.Where(a => unitHistory.Any(u => u.UnitId == a.UnitId &&
-                        Overlaps(u.From, u.Until, a.From, a.Until)) &&
-                        (access.Role != ProgramRoles.ResponsibleStaff || a.StaffId == access.ActorId))
-                    .SelectMany(a => VisibleRanges(a.From, a.Until, a.UnitId).Select(range =>
-                        new ProgramStaffMonitorHistory(
+                        Overlaps(u.From, u.Until, a.From, a.Until)))
+                    .Select(a => new ProgramStaffMonitorHistory(
                         units.TryGetValue(a.UnitId, out var historyUnit) ?
                             $"Birim: {historyUnit.Name}" : "Geçmiş birim",
-                        StaffName(a.StaffId), range.From, range.Until,
-                        StaffName(a.AssignedBy), a.AssignedAt))))
+                        StaffName(a.StaffId), a.From, a.Until,
+                        StaffName(a.AssignedBy), a.AssignedAt)))
                 .OrderByDescending(a => a.From).ThenByDescending(a => a.AssignedAt).ToArray();
             rows.Add(new ProgramStaffMonitorRow
             {
@@ -219,10 +156,6 @@ public sealed class ProgramStaffMonitorController(
             });
         }
 
-        // The general scope may include other staff in a shared unit. Individual
-        // assignments take precedence, so a staff member sees only effective work.
-        if (access.Role == ProgramRoles.ResponsibleStaff)
-            rows = rows.Where(r => r.CandidateStaffIds.Contains(access.ActorId)).ToList();
         var visibleUnits = rows.Where(r => r.UnitId.HasValue).Select(r => r.UnitId!.Value)
             .Distinct().Where(units.ContainsKey).OrderBy(id => units[id].Name)
             .Select(id => new ProgramStaffMonitorUnit(id, units[id].Name)).ToArray();

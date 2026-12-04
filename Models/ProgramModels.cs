@@ -318,7 +318,7 @@ public static class ProgramWorkspace
             ["overview"] = ("Genel bakış", "Döneminizi görün, bekleyen işlemlerinize tek yerden ulaşın."),
             ["profile"] = ("Profilim", "Öğrenci bilgilerinizi görüntüleyin ve ders bilgisi formuna ulaşın."),
             ["registration"] = ("Öğrenci kaydı", "Profil, belge ve katılım başlangıcını ayrı ayrı takip edin."),
-            ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarıyla çalışma takvimini hazırlayın ve değerlendirin."),
+            ["plan"] = ("Aylık çalışma planı", "Ders ve sınav beyanlarınıza göre çalışma günlerinizi seçin."),
             ["calendar"] = ("Takvimim", "Onaylı çalışma günlerinizi, ders ve sınav beyanlarınızı tek takvimde görün."),
             ["assignment"] = ("Önceki danışman atamaları", "Eski dönemlerdeki danışman atamalarını salt okunur olarak inceleyin."),
             ["unit-assignment"] = ("Birim ataması", "Öğrencileri çalışma birimlerine tarihli olarak atayın."),
@@ -328,15 +328,16 @@ public static class ProgramWorkspace
             ["reports"] = ("Dönem raporları", "Planlanan çalışma, gerçekleşen devam ve izin durumlarını birlikte inceleyin."),
             ["management"] = ("Program yönetimi", "Katalogları, kullanıcıları ve program parametrelerini yönetin.")
         };
-    public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (view != "profile" || role == "STUDENT") && (role switch
+    public static bool Allows(string role, string view) => Screens.ContainsKey(view) && (role switch
     {
-        "SUPER" => true,
-        "SECRETARY" => view is not ("assignment" or "unit-assignment" or "calendar"),
-        "UNIT_RESPONSIBLE" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
-        "RESPONSIBLE_STAFF" => view is "leave" or "overview" or "calendar" or "plan" or "attendance" or "tasks" or "reports",
+        "SUPER" => view is not ("profile" or "plan"),
+        "SECRETARY" => view is not ("profile" or "plan" or "assignment" or "unit-assignment" or "calendar"),
+        "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" => view is "leave" or "overview" or "calendar" or "attendance" or "tasks" or "reports",
         "STUDENT" => view is "profile" or "overview" or "registration" or "calendar" or "plan" or "leave" or "attendance" or "tasks" or "reports",
         _ => false
     });
+    public static bool CanViewStaffMonitor(string role) => role is
+        ProgramRoles.TechnicalAdmin or ProgramRoles.Secretary or ProgramRoles.Student;
     public static bool CanAssignTask(string role) => role is "SUPER" or "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";
     public static string HomeTitle(string role, string title) => role switch
     {

@@ -1,4 +1,5 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
+@using IskurOtomasyonu.Models
 @using IskurOtomasyonu.Services
 @{var manager=Model.Role=="SECRETARY";var canHandleAttendance=Model.Role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF";var selectedView=Model.SelectedView;}
 <div class="program-record-list" data-student-record-list>
@@ -13,8 +14,10 @@ var entitlement=ProgramLeaveRules.Entitlement(p);var warning="";var leaves=Model
 @if(manager){<p class="mt-3">Çalışma birimi: <strong>@p.Unit</strong> · <a asp-controller="UnitHierarchy" asp-action="Index">Tarihli birim atamasını düzenle</a></p>
 <details><summary>Katılım dönemi ve idari karar</summary><form asp-action="EndPeriod" method="post"><input name="id" type="hidden" value="@p.Id"/><label>Bitiş<input type="date" name="end" required/></label><label>Yetkili karar gerekçesi<input name="decision" required maxlength="2000"/></label><button class="btn btn-outline-danger">Dönemi bitir</button></form><form asp-action="NewPeriod" method="post"><input name="id" type="hidden" value="@p.Id"/><label>Yeni dönem başlangıcı<input type="date" name="start" required/></label><label>Katılım türü<select name="isReserve" class="form-select"><option value="false">Asil</option><option value="true">Yedek</option></select></label><button class="btn btn-outline-primary">Yeni dönem aç</button></form></details>}
 
-}</div><div class="program-panel" data-program-panel="plan" hidden="@(selectedView!="plan")">
-@if(!Model.Plans.Any(x=>x.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-calendar3" aria-hidden="true"></i><h3>Bu ay için plan henüz oluşturulmadı</h3><p>@(Model.Role=="STUDENT"||manager?"Uygun günleri takvimden seçerek çalışma planını oluşturabilirsiniz.":"Öğrencinin veya fakülte yetkilisinin oluşturduğu çalışma planı burada görüntülenir.")</p></div>}
+}</div>
+@if (ProgramWorkspace.Allows(Model.Role, "plan")) {
+<div class="program-panel" data-program-panel="plan" hidden="@(selectedView!="plan")">
+@if(!Model.Plans.Any(x=>x.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-calendar3" aria-hidden="true"></i><h3>Bu ay için plan henüz oluşturulmadı</h3><p>Uygun günleri takvimden seçerek çalışma planınızı oluşturabilirsiniz.</p></div>}
 @foreach(var plan in Model.Plans.Where(x=>x.ParticipationId==p.Id)){
 var changeRequest=Model.PlanChangeRequests.FirstOrDefault(r=>r.PlanId==plan.Id);
 var reviewNote=Model.PlanReviewNotes.Where(r=>r.PlanId==plan.Id).OrderByDescending(r=>r.Version).FirstOrDefault();
@@ -30,18 +33,17 @@ var reviewNote=Model.PlanReviewNotes.Where(r=>r.PlanId==plan.Id).OrderByDescendi
     var proposal=System.Text.Json.JsonSerializer.Deserialize<IskurOtomasyonu.Models.ProgramPlanChangeSnapshot>(changeRequest.SnapshotJson);
     <section class="alert alert-info" aria-label="Bekleyen plan düzeltmesi"><h4 class="h6">Düzeltme talebi bekliyor</h4><p>Onaylı plan yürürlükte kalır. Talep: @changeRequest.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · Gerekçe: @changeRequest.Reason</p>
     @if(proposal!=null){<ul>@foreach(var requested in proposal.Days.OrderBy(d=>d.Date)){<li>@requested.Date.ToString("dd.MM.yyyy") · @requested.StartTime.ToString("HH:mm")–@requested.EndTime.ToString("HH:mm") · @requested.Slot</li>}</ul>}
-    @if(Model.Role=="STUDENT"){<form asp-action="WithdrawPlanChange" method="post"><input type="hidden" name="id" value="@changeRequest.Id"/><button class="btn btn-outline-secondary">Talebi geri çek</button></form>}
-    @if(manager){<form asp-action="ApprovePlan" method="post"><input name="id" type="hidden" value="@plan.Id"/><label>Karar notu<input name="note" maxlength="2000" class="form-control"/></label><button name="approve" value="true" class="btn btn-success">Düzeltmeyi onayla</button><button name="approve" value="false" class="btn btn-outline-danger">Düzeltmeyi reddet</button></form>}
+    <form asp-action="WithdrawPlanChange" method="post"><input type="hidden" name="id" value="@changeRequest.Id"/><button class="btn btn-outline-secondary">Talebi geri çek</button></form>
     </section>
 }
-@if(manager&&plan.State=="Bekliyor"){<form asp-action="ApprovePlan" method="post"><input name="id" type="hidden" value="@plan.Id"/><input name="note" maxlength="2000" aria-label="Değerlendirme notu"/><button name="approve" value="true" class="btn btn-success">Onayla</button><button name="approve" value="false" class="btn btn-danger">Reddet</button></form>}
-@if(manager&&plan.State=="Bekliyor"){<form asp-action="RequestPlanEdit" method="post" class="mt-2"><input name="id" type="hidden" value="@plan.Id"/><label class="w-100">Öğrenciye düzenleme gerekçesi<textarea name="note" required maxlength="2000" rows="2" class="form-control"></textarea></label><button class="btn btn-outline-warning">Düzenleme iste</button></form>}
 }
-@if(p.Student.Active&&p.End==null&&(Model.Role=="STUDENT"||manager)
+@if(p.Student.Active&&p.End==null
     && !Model.PlanChangeRequests.Any(request=>Model.Plans.Any(plan=>plan.Id==request.PlanId&&plan.ParticipationId==p.Id))){
 @await Html.PartialAsync("Workspace/_PlanEditor", new IskurOtomasyonu.Models.PlanEditorViewModel(Model, p))
 }
-</div><div class="program-panel" data-program-panel="leave" hidden="@(selectedView!="leave")">@await Html.PartialAsync("Workspace/_LeavePanel", new IskurOtomasyonu.Models.PlanEditorViewModel(Model,p))</div><div class="program-panel" data-program-panel="attendance" hidden="@(selectedView!="attendance")"><details open class="program-history"><summary>Devam geçmişi</summary>@if(!Model.Attendance.Any(a=>a.PlannedDay.Plan.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><h3>Henüz devam kaydınız yok</h3><p>Onaylı çalışma gününüzde QR koduyla devamınızı doğrulayabilirsiniz.</p></div>}
+</div>
+}
+<div class="program-panel" data-program-panel="leave" hidden="@(selectedView!="leave")">@await Html.PartialAsync("Workspace/_LeavePanel", new IskurOtomasyonu.Models.PlanEditorViewModel(Model,p))</div><div class="program-panel" data-program-panel="attendance" hidden="@(selectedView!="attendance")"><details open class="program-history"><summary>Devam geçmişi</summary>@if(!Model.Attendance.Any(a=>a.PlannedDay.Plan.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><h3>Henüz devam kaydınız yok</h3><p>Onaylı çalışma gününüzde QR koduyla devamınızı doğrulayabilirsiniz.</p></div>}
 @foreach(var a in Model.Attendance.Where(a=>a.PlannedDay.Plan.ParticipationId==p.Id).OrderByDescending(a=>a.PlannedDay.Date)) {<article class="border-bottom py-2"><p><strong>@a.PlannedDay.Date · @(a.State=="Open"?"QR çıkışı bekleniyor":a.State=="Evidence"?"QR kanıtı alındı, karar bekleniyor":a.Hours>0?"Var":"Yok")</strong> · @a.Hours saat</p><p>@if(a.WindowId!=null){<span>Giriş: @a.At.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm:ss") · </span>}@if(a.CheckoutAt!=null){<span>Çıkış: @a.CheckoutAt.Value.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm:ss") · </span>}@a.Reason @(a.State=="Legacy"?"(Önceki devam sistemi kaydı)":"")</p></article>}
 @if(canHandleAttendance&&p.Student.Active&&p.End==null){<details open class="mt-3"><summary>Günlük devam kararı</summary><p>QR veya imza kanıtını değerlendirip gerçekleşen süreyi girin. Karar ve önceki durum işlem geçmişine kaydedilir.</p>
 @foreach(var planned in Model.Plans.Where(plan=>plan.ParticipationId==p.Id&&plan.State=="Onaylandı").SelectMany(plan=>plan.Days).Where(d=>d.Date<=IskurOtomasyonu.Services.AttendanceService.Today).OrderByDescending(d=>d.Date)){
