@@ -170,83 +170,90 @@
     </section>
     }
 
-    @if (Model.Participations.Count > 0 && unitManager && canEditCurrentPeriod &&
-        Model.Units.Any(u => u.Active && u.ParentUnitId != null)) {
-    <section class="product-panel p-3 mb-3" aria-labelledby="bulk-title">
-        <h2 id="bulk-title">Çoklu birim ataması</h2>
-        <p>Öğrencileri seçip hedef birim ile başlangıç tarihini belirleyin. Önizleme yetki, katılım ve kapasiteyi kontrol eder; onayda tüm kayıtlar birlikte kaydedilir.</p>
-        <form asp-action="PreviewBulk" method="post">
-            @Html.AntiForgeryToken()<input type="hidden" name="period" value="@Model.Period" />
-            <div class="table-responsive staff-select-table-wrap"><table class="table product-table staff-select-table"><thead><tr><th>Seç</th><th>Öğrenci</th><th>Bölüm</th><th>Mevcut birim</th><th>Durum</th></tr></thead><tbody>
-                @foreach (var student in Model.Participations) {
-                    var eligible = student.Student.Active && student.Start <= Model.Today &&
-                        (student.End == null || student.End >= Model.Today);
-                    var actual = Model.StudentAssignments.Where(a => a.ParticipationId == student.Id &&
-                        a.Kind == "Actual" && a.From <= Model.Today &&
-                        (a.Until == null || a.Until >= Model.Today)).OrderByDescending(a => a.From).FirstOrDefault();
-                    var currentName = actual == null ? student.Unit : UnitName(actual.UnitId);
-                    <tr><td data-label="Seç"><input type="checkbox" name="participationIds" value="@student.Id" disabled="@(!eligible)" aria-label="@student.Student.Name seç" /></td><td data-label="Öğrenci"><button type="button" class="student-name-link" data-student-detail-id="@student.Id" data-student-detail-date="@today" aria-label="@student.Student.Name öğrenci bilgisini aç">@student.Student.Name</button> · @student.Student.StudentNo</td><td data-label="Bölüm">@student.Student.Department</td><td data-label="Mevcut birim">@currentName</td><td data-label="Durum">@(eligible ? "Aktif" : "Pasif")</td></tr>
-                }
-            </tbody></table></div>
-            <div class="d-flex flex-wrap gap-3 align-items-end">
-                <label>Hedef birim<select name="unitId" class="form-select" required><option value="">Seçiniz</option>
-                    @foreach (var unit in Model.Units.Where(u => u.Active && u.ParentUnitId != null)) {
-                        <option value="@unit.Id">@unit.Name @(unit.Capacity.HasValue ? $"· kapasite {unit.Capacity}" : "")</option>
-                    }
-                </select></label>
-                <label>Başlangıç<input name="from" type="date" value="@today" class="form-control" required /></label>
-                <button class="btn btn-primary">Seçimi önizle</button>
-            </div>
-        </form>
-    </section>
-    }
-
     @if (unitManager) {
-    <section class="product-panel p-3" aria-labelledby="students-title">
-        <h2 id="students-title">Aktif öğrenciler ve fiilî birim</h2>
-        <p>Akademik bölüm eşlemesi ilk sorumluluk içindir; fiilî çalışma yeri ayrıca atanır.</p>
-        @if (Model.Participations.Count == 0) { <p class="product-help">Bu dönemde kapsamınızda aktif öğrenci bulunmuyor.</p> }
-        @foreach (var participant in Model.Participations) {
-            var assignments = Model.StudentAssignments.Where(a => a.ParticipationId == participant.Id).OrderByDescending(a => a.From).ToList();
-            var actual = assignments.FirstOrDefault(a => a.Kind == "Actual" && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
-            var initial = assignments.FirstOrDefault(a => a.Kind == "Initial" && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
-            var personal = Model.PersonalAssignments.FirstOrDefault(a => a.ParticipationId == participant.Id && a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
-            var actualUnitId = actual?.UnitId ?? participant.UnitId;
-            var placementUnitId = actualUnitId ?? initial?.UnitId;
-            var currentUnit = Model.Units.FirstOrDefault(u => u.Id == placementUnitId);
-            var managedParentId = currentUnit?.ParentUnitId ?? currentUnit?.Id;
-            var selectableUnits = Model.Units.Where(u => u.Active && u.ParentUnitId.HasValue &&
-                u.ParentUnitId == managedParentId && u.Id != actualUnitId).ToList();
-            var availableStaff = personnel.Where(staff => staff.Id != personal?.StaffId &&
-                Model.StaffAssignments.Any(a => a.UnitId == actualUnitId && a.StaffId == staff.Id &&
-                    a.Role == ProgramRoles.ResponsibleStaff && a.From <= Model.Today &&
-                    (a.Until == null || a.Until >= Model.Today))).ToList();
-            var canAssign = canEditCurrentPeriod && participant.Student.Active && participant.Start <= Model.Today &&
-                (participant.End == null || participant.End >= Model.Today);
-            <article class="card p-3 mb-2">
-                <h3><button type="button" class="student-name-link" data-student-detail-id="@participant.Id" data-student-detail-date="@today" aria-label="@participant.Student.Name öğrenci bilgisini aç">@participant.Student.Name</button> <small class="text-muted">@participant.Student.StudentNo</small></h3>
-                <p class="mb-1">@participant.Student.Department · İlk sorumlu: @(initial == null ? "Atanmadı" : UnitName(initial.UnitId)) · Fiilî yer: @(actual == null ? participant.Unit : UnitName(actual.UnitId))</p>
-                <p class="product-help">Sorumlu Personel: @(personal == null ? "Birim atamasına göre" : StaffName(personal.StaffId))</p>
-                <div class="row g-2">
-                    @if (canAssign && selectableUnits.Count > 0) {
-                    <form asp-action="AssignStudent" method="post" class="col-md-7 d-flex gap-2 align-items-end flex-wrap">
-                        @Html.AntiForgeryToken()<input type="hidden" name="participationId" value="@participant.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                        <label class="form-label">Fiilî birim<select name="unitId" class="form-select" required><option value="">Seçiniz</option>@foreach (var unit in selectableUnits) { <option value="@unit.Id">@unit.Name</option> }</select></label>
-                        <label class="form-label">Başlangıç<input type="date" name="from" value="@today" class="form-control" required /></label>
-                        <button class="btn btn-outline-primary">Birim ata</button>
-                    </form>
+        var targetUnits = Model.Units.Where(unit => unit.Active && unit.ParentUnitId != null).ToList();
+        var canEditStudents = canEditCurrentPeriod && targetUnits.Count > 0 && Model.Participations.Count > 0;
+        <section class="product-panel p-3" aria-labelledby="bulk-title">
+            <h2 id="bulk-title">@(canEditStudents ? "Çoklu birim ataması" : "Öğrenciler")</h2>
+            @if (Model.Participations.Count == 0) {
+                <p class="product-help">Seçili filtrelerde öğrenci bulunmuyor.</p>
+            } else {
+                <ul class="list-group list-group-flush unit-student-list my-3" aria-label="Öğrenciler">
+                    @foreach (var participant in Model.Participations) {
+                        var assignments = Model.StudentAssignments.Where(a => a.ParticipationId == participant.Id)
+                            .OrderByDescending(a => a.From).ToList();
+                        var actual = assignments.FirstOrDefault(a => a.Kind == "Actual" &&
+                            a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
+                        var initial = assignments.FirstOrDefault(a => a.Kind == "Initial" &&
+                            a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
+                        var personal = Model.PersonalAssignments.FirstOrDefault(a => a.ParticipationId == participant.Id &&
+                            a.From <= Model.Today && (a.Until == null || a.Until >= Model.Today));
+                        var actualUnitId = actual?.UnitId ?? participant.UnitId;
+                        var active = participant.Student.Active && participant.Start <= Model.Today &&
+                            (participant.End == null || participant.End >= Model.Today);
+                        var availableStaff = personnel.Where(staff => staff.Id != personal?.StaffId &&
+                            Model.StaffAssignments.Any(a => a.UnitId == actualUnitId && a.StaffId == staff.Id &&
+                                a.Role == ProgramRoles.ResponsibleStaff && a.From <= Model.Today &&
+                                (a.Until == null || a.Until >= Model.Today))).ToList();
+                        <li class="list-group-item d-flex gap-3 align-items-start px-0">
+                            @if (canEditStudents) {
+                                <input type="checkbox" name="participationIds" value="@participant.Id"
+                                       class="form-check-input" form="unit-bulk-assignment" disabled="@(!active)"
+                                       aria-label="@participant.Student.Name seç" />
+                            }
+                            <details class="unit-student-details flex-grow-1">
+                                <summary class="student-name-link">@participant.Student.Name</summary>
+                                <div class="ps-3 pt-2">
+                                    <p class="small mb-1">@participant.Student.StudentNo · @participant.Student.Department · @(active ? "Aktif" : "Pasif")</p>
+                                    <p class="small mb-1">İlk birim: @(initial is null ? "Atanmadı" : UnitName(initial.UnitId)) · Fiilî birim: @(actual is null ? participant.Unit : UnitName(actual.UnitId))</p>
+                                    <p class="small mb-2">Sorumlu personel: @(personal is null ? "Birim atamasına göre" : StaffName(personal.StaffId))</p>
+                                    @if (canEditStudents && active && availableStaff.Count > 0) {
+                                        <form asp-action="AssignStudentStaff" method="post" class="d-flex flex-wrap gap-2 align-items-end mb-2">
+                                            <input type="hidden" name="participationId" value="@participant.Id" />
+                                            <input type="hidden" name="period" value="@Model.Period" />
+                                            <input type="hidden" name="from" value="@today" />
+                                            <label>Bireysel sorumlu
+                                                <select name="staffId" class="form-select" required>
+                                                    <option value="">Seçiniz</option>
+                                                    @foreach (var staff in availableStaff) {
+                                                        <option value="@staff.Id">@staff.Name</option>
+                                                    }
+                                                </select>
+                                            </label>
+                                            <button type="submit" class="btn btn-outline-primary">@(personal is null ? "Ata" : "Değiştir")</button>
+                                        </form>
+                                    }
+                                    @if (assignments.Count > 0) {
+                                        <details>
+                                            <summary>Atama geçmişi</summary>
+                                            <ul class="small mb-1">
+                                                @foreach (var assignment in assignments) {
+                                                    <li>@(assignment.Kind == "Initial" ? "İlk birim" : "Fiilî birim") · @UnitName(assignment.UnitId) · @assignment.From.ToString("dd.MM.yyyy") – @(assignment.Until?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</li>
+                                                }
+                                            </ul>
+                                        </details>
+                                    }
+                                </div>
+                            </details>
+                        </li>
                     }
-                    @if (canAssign && availableStaff.Count > 0) {
-                    <form asp-action="AssignStudentStaff" method="post" class="col-md-5 d-flex gap-2 align-items-end flex-wrap">
-                        @Html.AntiForgeryToken()<input type="hidden" name="participationId" value="@participant.Id" /><input type="hidden" name="period" value="@Model.Period" />
-                        <label class="form-label">Bireysel sorumlu<select name="staffId" class="form-select" required><option value="">Seçiniz</option>@foreach (var staff in availableStaff) { <option value="@staff.Id">@staff.Name</option> }</select></label>
-                        <input type="hidden" name="from" value="@today" /><button class="btn btn-outline-primary">@(personal is null ? "Ata" : "Değiştir")</button>
-                    </form>
-                    }
-                </div>
-                @if (assignments.Count > 0) { <details class="mt-2"><summary>Tarihli atama geçmişi</summary><ul>@foreach (var assignment in assignments) { <li>@(assignment.Kind == "Initial" ? "İlk sorumluluk" : "Fiilî birim") · @UnitName(assignment.UnitId) · @assignment.From.ToString("dd.MM.yyyy") – @(assignment.Until?.ToString("dd.MM.yyyy") ?? "Devam ediyor")</li> }</ul></details> }
-            </article>
-        }
-    </section>
+                </ul>
+            }
+            @if (canEditStudents) {
+                <form id="unit-bulk-assignment" asp-action="PreviewBulk" method="post" class="d-flex flex-wrap gap-3 align-items-end">
+                    <input type="hidden" name="period" value="@Model.Period" />
+                    <label>Hedef birim
+                        <select name="unitId" class="form-select" required>
+                            <option value="">Seçiniz</option>
+                            @foreach (var unit in targetUnits) {
+                                <option value="@unit.Id">@unit.Name @(unit.Capacity.HasValue ? $"· kapasite {unit.Capacity}" : "")</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Başlangıç<input name="from" type="date" value="@today" class="form-control" required /></label>
+                    <button type="submit" class="btn btn-primary">Seçimi önizle</button>
+                </form>
+            }
+        </section>
     }
 </div>

@@ -11,7 +11,7 @@ public sealed class ProgramSignatureMonthService(
         CancellationToken cancellationToken = default)
     {
         if (access.Faculty != ProgramRoles.ProgramFaculty || access.Role is not
-            (ProgramRoles.Secretary or ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff))
+            (ProgramRoles.Secretary or ProgramRoles.UnitResponsible))
             throw new SignatureEvidenceFailure(403, "İmzalı devam föyü yetkiniz yok.");
 
         if (year is < 2000 or > 2100 || month is < 1 or > 12)
@@ -23,9 +23,8 @@ public sealed class ProgramSignatureMonthService(
         var last = days[^1];
         var today = ProgramRules.Today(clock.GetUtcNow());
         var isSecretary = access.Role == ProgramRoles.Secretary;
-        var isUnitResponsible = access.Role == ProgramRoles.UnitResponsible;
         var actorAssignments = isSecretary ? [] : await db.UnitStaffAssignments.AsNoTracking()
-            .Where(a => a.StaffId == access.ActorId && a.Role == access.Role &&
+            .Where(a => a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&
                 a.From <= last && (a.Until == null || a.Until >= first && a.Until >= a.From))
             .ToListAsync(cancellationToken);
         var ownUnits = actorAssignments.Select(a => a.UnitId).Distinct().ToArray();
@@ -34,7 +33,7 @@ public sealed class ProgramSignatureMonthService(
             u.Faculty == ProgramRoles.ProgramFaculty && u.OutsideFaculty &&
             u.AttendanceMethod == "Signature");
         if (!isSecretary)
-            unitQuery = unitQuery.Where(u => ownUnits.Contains(u.Id) || isUnitResponsible &&
+            unitQuery = unitQuery.Where(u => ownUnits.Contains(u.Id) ||
                 u.ParentUnitId.HasValue && ownUnits.Contains(u.ParentUnitId.Value));
 
         var units = await unitQuery.OrderBy(u => u.Name).ThenBy(u => u.Id)
@@ -45,7 +44,7 @@ public sealed class ProgramSignatureMonthService(
 
         var selectedId = selected.Id;
         var coverage = actorAssignments.Where(a => a.UnitId == selectedId ||
-            isUnitResponsible && a.UnitId == selected.ParentUnitId).ToArray();
+            a.UnitId == selected.ParentUnitId).ToArray();
         var visibleDays = isSecretary ? days : days.Where(date => coverage.Any(a =>
             a.From <= date && (a.Until is null || a.Until >= date))).ToArray();
 
@@ -94,7 +93,7 @@ public sealed class ProgramSignatureMonthService(
         return new ProgramSignatureMonthPage
         {
             Year = year, Month = month, Role = access.Role, Units = units, SelectedUnit = selected,
-            Rows = rows, HasWholeMonthAuthority = (isSecretary || isUnitResponsible) && visibleDays.Length == days.Length,
+            Rows = rows, HasWholeMonthAuthority = visibleDays.Length == days.Length,
             ResponsibleName = responsibleNames
         };
     }

@@ -85,6 +85,13 @@ internal static class ProgramUnitStaffAssignmentApiTests
             Department = "Test", Email = "staff-assignment-student@example.invalid",
             Phone = "05000000000", Iban = "TR000000000000000000000000" };
         db.Students.Add(student);
+        var participation = new Participation { Student = student, UnitId = child.Id,
+            Unit = child.Name, Start = today };
+        db.Participations.Add(participation);
+        db.StudentUnitAssignments.Add(new ProgramStudentUnitAssignment
+        {
+            ParticipationId = participation.Id, UnitId = child.Id, Kind = "Actual", From = today
+        });
         var studentAccount = new SqlStudentEntity { Id = Guid.NewGuid(),
             StudentNo = student.StudentNo, TcNo = student.TcNo,
             StudentEmail = student.Email, Faculty = student.Faculty };
@@ -334,6 +341,37 @@ internal static class ProgramUnitStaffAssignmentApiTests
               page.Contains($"name=\"currentAssignmentId\" value=\"{currentChildStaff.Id}\"") &&
               !page.Contains("/UnitHierarchy/AssignUnitStaff") && !page.Contains("name=\"until\""),
             "Alt birim kartı mevcut personel için yalnızca tarih alanı olmayan değiştirme formunu açar");
+        var decodedPage = WebUtility.HtmlDecode(page);
+        Check(decodedPage.Contains($"<summary class=\"student-name-link\">{student.Name}</summary>") &&
+              page.Contains("<details class=\"unit-student-details flex-grow-1\">") &&
+              !decodedPage.Contains("Aktif öğrenciler ve fiilî birim") &&
+              !page.Contains("action=\"/UnitHierarchy/AssignStudent\""),
+            "Öğrenci adı tek bir kapalı ayrıntı açar ve tekli birim atama formu görünmez");
+        var personalFormPosition = page.IndexOf("action=\"/UnitHierarchy/AssignStudentStaff\"", StringComparison.Ordinal);
+        Check(page.Contains($"name=\"participationIds\" value=\"{participation.Id}\"") &&
+              page.Contains("form=\"unit-bulk-assignment\"") &&
+              personalFormPosition > 0 &&
+              personalFormPosition < page.IndexOf("<form id=\"unit-bulk-assignment\"", StringComparison.Ordinal),
+            "Seçim kutusu toplu forma bağlıdır ve bireysel sorumlu formu ayrıntıda kalır");
+        FormUrlEncodedContent BulkForm() => new(new Dictionary<string, string>
+        {
+            ["participationIds"] = participation.Id.ToString(), ["unitId"] = httpChild.Id.ToString(),
+            ["period"] = "2026-2027", ["from"] = today.ToString("yyyy-MM-dd"),
+            ["__RequestVerificationToken"] = token
+        });
+        using var previewContent = BulkForm();
+        using var bulkPreview = await managerClient.PostAsync("/UnitHierarchy/PreviewBulk", previewContent);
+        var previewPage = await bulkPreview.Content.ReadAsStringAsync();
+        Check(bulkPreview.StatusCode == HttpStatusCode.OK &&
+              previewPage.Contains("action=\"/UnitHierarchy/AssignBulk\"") &&
+              WebUtility.HtmlDecode(previewPage).Contains(student.Name),
+            "Öğrencinin aynı gün toplu nakli seçimin ardından onaya gönderilir");
+        using var assignContent = BulkForm();
+        using var bulkAssign = await managerClient.PostAsync("/UnitHierarchy/AssignBulk", assignContent);
+        Check(bulkAssign.StatusCode == HttpStatusCode.OK &&
+              await db.Participations.AsNoTracking().AnyAsync(p => p.Id == participation.Id && p.UnitId == httpChild.Id) &&
+              await db.StudentUnitAssignments.CountAsync(a => a.ParticipationId == participation.Id && a.From == today) == 1,
+            "Aynı gün toplu nakil tek güncel atama bırakır");
         FormUrlEncodedContent ChildForm(string? csrf)
         {
             var values = new Dictionary<string, string>

@@ -7,7 +7,18 @@
     var document = Model.Document;
     var culture = CultureInfo.GetCultureInfo("tr-TR");
     var titleMonth = new DateTime(sheet.Year, sheet.Month, 1).ToString("MMMM yyyy", culture);
-    var canOpenDaily = sheet.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff;
+    var canOpenDaily = sheet.Role == ProgramRoles.UnitResponsible;
+    var matrix = ProgramSignatureMatrix.Create(sheet);
+    const int studentsPerPrintedTable = ProgramSignatureMatrix.StudentsPerPrintGroup;
+    var previewTables = new List<(ProgramSignatureMatrixStudent[] Students, string CssClass, int PrintGroup)>
+    {
+        (matrix.Students.ToArray(), matrix.Students.Count > studentsPerPrintedTable ? "signature-screen-only" : "", 0)
+    };
+    if (matrix.Students.Count > studentsPerPrintedTable)
+    {
+        previewTables.AddRange(matrix.Students.Chunk(studentsPerPrintedTable)
+            .Select((students, index) => (students, "signature-print-only", index + 1)));
+    }
     var showDocument = unit is not null && sheet.HasWholeMonthAuthority;
     var stateLabel = document?.State switch
     {
@@ -104,6 +115,10 @@
                 @if (Model.CanGeneratePdf)
                 {
                     <div class="signature-actions signature-screen-only">
+                        <a asp-action="Word" asp-route-year="@sheet.Year" asp-route-month="@sheet.Month" asp-route-unitId="@unit.Id"
+                           class="btn btn-primary">
+                            <i class="bi bi-file-earmark-word" aria-hidden="true"></i> DOCX olarak indir
+                        </a>
                         <a asp-action="Pdf" asp-route-year="@sheet.Year" asp-route-month="@sheet.Month" asp-route-unitId="@unit.Id"
                            class="btn btn-outline-primary">
                             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF indir
@@ -114,56 +129,74 @@
                     </div>
                 }
             </header>
-            @if (sheet.Rows.Count == 0)
+            @if (matrix.Students.Count == 0)
             {
                 <p class="signature-empty-note">Bu ay için föye eklenecek onaylı çalışma günü bulunamadı.</p>
             }
             else
             {
-                <div class="table-responsive signature-preview-table" role="region" aria-labelledby="monthly-signature-title" tabindex="0">
-                    <table class="table" aria-labelledby="monthly-signature-title">
-                        <colgroup>
-                            <col class="signature-student-column" />
-                            <col class="signature-number-column" />
-                            <col class="signature-unit-column" />
-                            <col class="signature-date-column" />
-                            <col class="signature-hours-column" />
-                            <col class="signature-status-column" />
-                            <col class="signature-mark-column" />
-                        </colgroup>
-                        <thead>
-                            <tr>
-                                <th scope="col">Öğrenci adı soyadı</th>
-                                <th scope="col">Öğrenci no</th>
-                                <th scope="col">Birim</th>
-                                <th scope="col">Tarih</th>
-                                <th scope="col">Planlanan çalışma</th>
-                                <th scope="col">Devam durumu</th>
-                                <th scope="col">Öğrenci imzası</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var row in sheet.Rows)
-                            {
+                @foreach (var table in previewTables)
+                {
+                    <div class="table-responsive signature-preview-table @table.CssClass"
+                         data-print-group="@(table.PrintGroup > 0 ? table.PrintGroup : (int?)null)"
+                         role="region" aria-labelledby="monthly-signature-title" tabindex="0">
+                        @if (table.PrintGroup > 0)
+                        {
+                            <p class="signature-print-group-label">@unit.Name · @titleMonth · Grup @table.PrintGroup</p>
+                        }
+                        <table class="table signature-matrix" aria-labelledby="monthly-signature-title">
+                            <thead>
                                 <tr>
-                                    <td class="signature-student-name">@row.StudentName</td>
-                                    <td class="signature-nowrap">@row.StudentNo</td>
-                                    <td>@row.UnitName</td>
-                                    <td class="signature-nowrap"><time datetime="@row.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@row.Date.ToString("dd.MM.yyyy", culture)</time></td>
-                                    <td>
-                                        @if (row.StartTime.HasValue && row.EndTime.HasValue)
-                                        {
-                                            <span class="signature-nowrap">@row.StartTime.Value.ToString("HH:mm", culture)–@row.EndTime.Value.ToString("HH:mm", culture)</span>
-                                        }
-                                        <span class="signature-hours">@row.Hours.ToString("0.##", culture) saat</span>
-                                    </td>
-                                    <td>@row.Status</td>
-                                    <td><span class="signature-line" aria-hidden="true"></span></td>
+                                    <th scope="col" class="signature-date-column">Tarih</th>
+                                    @foreach (var student in table.Students)
+                                    {
+                                        <th scope="col" class="signature-student-column">@student.Name</th>
+                                    }
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach (var date in matrix.Dates)
+                                {
+                                    <tr>
+                                        <th scope="row" class="signature-date-column">
+                                            <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@ProgramSignatureMatrix.DateLabel(date)</time>
+                                        </th>
+                                        @foreach (var student in table.Students)
+                                        {
+                                            var entry = matrix.Find(date, student.StudentNo);
+                                            if (entry is null)
+                                            {
+                                                <td class="signature-matrix-closed">
+                                                    <span aria-hidden="true">—</span><span class="visually-hidden">Onaylı çalışma günü yok</span>
+                                                </td>
+                                            }
+                                            else
+                                            {
+                                                <td class="signature-matrix-cell">
+                                                    <div class="signature-cell-meta">
+                                                        <span>
+                                                            @if (entry.StartTime is { } start && entry.EndTime is { } end)
+                                                            {
+                                                                <text>@start.ToString("HH:mm", culture)–@end.ToString("HH:mm", culture)</text>
+                                                            }
+                                                            else
+                                                            {
+                                                                <text>@entry.Hours.ToString("0.##", culture) saat</text>
+                                                            }
+                                                        </span>
+                                                        <span>@entry.Status</span>
+                                                    </div>
+                                                    <div class="signature-mark" aria-hidden="true"></div>
+                                                </td>
+                                            }
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <p class="signature-matrix-legend signature-screen-only"><span aria-hidden="true">—</span> Onaylı çalışma günü yok</p>
                 <div class="signature-approval">
                     <h3>Birim sorumlusu onayı</h3>
                     <div class="signature-approval-fields">

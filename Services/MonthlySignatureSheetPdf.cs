@@ -11,13 +11,11 @@ public static class MonthlySignatureSheetPdf
 {
     private const double Margin = 34;
     private const double RowPadding = 6;
-    private const double TableHeadingHeight = 26;
     private const double RowLineHeight = 13;
+    private const double DateWidth = 120;
+    private const double SignatureHeight = 44;
     private const string FontFamily = "Noto Sans";
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-    private static readonly string[] Headers =
-        ["Öğrenci", "Öğrenci no", "Birim", "Tarih", "Planlanan çalışma", "Devam durumu", "Öğrenci imzası"];
-    private static readonly double[] ColumnShares = [.20, .10, .16, .10, .14, .13, .17];
     private static readonly XFont Title;
     private static readonly XFont Heading;
     private static readonly XFont Body;
@@ -42,7 +40,6 @@ public static class MonthlySignatureSheetPdf
 
         var size = PageSizeConverter.ToSize(PageSize.A4);
         var width = size.Height - 2 * Margin;
-        var columns = ColumnShares.Select(share => width * share).ToArray();
         using var measure = XGraphics.CreateMeasureContext(new XSize(size.Height, size.Width),
             XGraphicsUnit.Point, XPageDirection.Downwards);
         var period = new DateOnly(sheet.Year, sheet.Month, 1).ToString("MMMM yyyy", Turkish);
@@ -50,26 +47,41 @@ public static class MonthlySignatureSheetPdf
         var manager = string.IsNullOrWhiteSpace(sheet.ResponsibleName)
             ? [] : Wrap(measure, sheet.ResponsibleName, Body, width - 20);
 
-        var rows = sheet.Rows.Select(row =>
-        {
-            var times = row.StartTime is { } start && row.EndTime is { } end
-                ? $"{start:HH:mm} - {end:HH:mm}\n{row.Hours.ToString("0.##", Turkish)} saat"
-                : $"{row.Hours.ToString("0.##", Turkish)} saat";
-            string[] values = [row.StudentName, row.StudentNo, row.UnitName,
-                row.Date.ToString("dd.MM.yyyy", Turkish), times, row.Status, ""];
-            var cells = values.Select((value, index) => Wrap(measure, value, Body,
-                columns[index] - 2 * RowPadding)).ToArray();
-            return new PrintRow(cells, Math.Max(34, 2 * RowPadding + cells.Max(c => c.Length) * RowLineHeight));
-        }).ToArray();
-
         var tableTop = 102 + unitTitle.Length * RowLineHeight;
-        var approvalHeight = 72 + manager.Length * RowLineHeight;
-        var pageBodyHeight = size.Width - Margin - approvalHeight - tableTop - TableHeadingHeight - 28;
-        var pages = Paginate(rows, pageBodyHeight);
+        var approvalHeight = 87 + manager.Length * RowLineHeight;
+        var matrix = ProgramSignatureMatrix.Create(sheet);
+        var studentGroups = matrix.Students.Chunk(ProgramSignatureMatrix.StudentsPerPrintGroup).DefaultIfEmpty([]);
+        var pages = new List<PrintPage>();
+        foreach (var students in studentGroups)
+        {
+            var dateWidth = students.Length > 0 ? DateWidth : width;
+            double[] widths = [dateWidth, .. students.Select(_ => (width - dateWidth) / students.Length)];
+            var headers = new[] { "Tarih ve gün" }.Concat(students.Select(student => student.Name))
+                .Select((value, index) => new PrintCell(Wrap(measure, value, Heading, widths[index] - 2 * RowPadding), false))
+                .ToArray();
+            var heading = new PrintRow(headers, Math.Max(28, 2 * RowPadding + headers.Max(c => c.Lines.Length) * RowLineHeight));
+            var rows = students.Length == 0 ? [] : matrix.Dates.Select(date =>
+            {
+                var cells = new List<PrintCell> { new(Wrap(measure, ProgramSignatureMatrix.DateLabel(date), Body,
+                    widths[0] - 2 * RowPadding), false) };
+                for (var i = 0; i < students.Length; i++)
+                {
+                    var row = matrix.Find(date, students[i].StudentNo);
+                    cells.Add(row is null ? new(["-"], true) : new(Wrap(measure,
+                        ProgramSignatureMatrix.CellCaption(row), Caption, widths[i + 1] - 2 * RowPadding), false));
+                }
+                var signingSpace = cells.Skip(1).All(cell => cell.NoWork) ? 0 : SignatureHeight;
+                var height = signingSpace + 2 * RowPadding + cells.Max(c => c.Lines.Length) * RowLineHeight;
+                return new PrintRow(cells.ToArray(), height);
+            }).ToArray();
+            var pageBodyHeight = size.Width - Margin - approvalHeight - tableTop - heading.Height - 28;
+            pages.AddRange(Paginate(rows, pageBodyHeight).Select(body => new PrintPage(widths, heading, body)));
+        }
         var ink = new XSolidBrush(XColor.FromArgb(26, 39, 65));
         var muted = new XSolidBrush(XColor.FromArgb(79, 94, 115));
         var line = new XPen(XColor.FromArgb(166, 179, 195), .45);
         var headerFill = new XSolidBrush(XColor.FromArgb(233, 238, 246));
+        var noWorkFill = new XSolidBrush(XColor.FromArgb(247, 248, 250));
 
         for (var pageIndex = 0; pageIndex < pages.Count; pageIndex++)
         {
@@ -83,40 +95,29 @@ public static class MonthlySignatureSheetPdf
             for (var i = 0; i < unitTitle.Length; i++)
                 Text(graphics, unitTitle[i], Heading, ink, Margin, Margin + 63 + i * RowLineHeight);
 
-            var x = Margin;
-            for (var col = 0; col < columns.Length; col++)
+            var content = pages[pageIndex];
+            DrawRow(content.Heading, tableTop, true);
+            var y = tableTop + content.Heading.Height;
+            foreach (var row in content.Rows)
             {
-                graphics.DrawRectangle(line, headerFill, x, tableTop, columns[col], TableHeadingHeight);
-                Text(graphics, Headers[col], Heading, ink, x + RowPadding, tableTop + 6);
-                x += columns[col];
-            }
-            var y = tableTop + TableHeadingHeight;
-            foreach (var row in pages[pageIndex])
-            {
-                x = Margin;
-                for (var col = 0; col < columns.Length; col++)
-                {
-                    graphics.DrawRectangle(line, x, y, columns[col], row.Height);
-                    for (var i = 0; i < row.Cells[col].Length; i++)
-                        Text(graphics, row.Cells[col][i], Body, ink, x + RowPadding, y + RowPadding + i * RowLineHeight);
-                    x += columns[col];
-                }
+                DrawRow(row, y, false);
                 y += row.Height;
             }
-            if (rows.Length == 0)
+            if (content.Rows.Count == 0)
             {
                 graphics.DrawRectangle(line, Margin, y, width, 34);
                 Text(graphics, "Bu ay için uygun onaylı çalışma günü bulunmuyor.", Body, muted, Margin + RowPadding, y + RowPadding);
                 y += 34;
             }
 
-            y += 19;
+            Text(graphics, "-  Planlı çalışma yok", Caption, muted, Margin, y + 3);
+            y += 20;
             graphics.DrawRectangle(line, Margin, y, width, approvalHeight);
             Text(graphics, "Birim Sorumlusu Onayı", Heading, ink, Margin + 10, y + 7);
             for (var i = 0; i < manager.Length; i++)
                 Text(graphics, manager[i], Body, ink, Margin + 10, y + 24 + i * RowLineHeight);
 
-            var signatureY = y + 34 + manager.Length * RowLineHeight;
+            var signatureY = y + 46 + manager.Length * RowLineHeight;
             Text(graphics, "Ad soyad:", Caption, muted, Margin + 10, signatureY);
             graphics.DrawLine(line, Margin + 56, signatureY + 15, Margin + width * .39, signatureY + 15);
             Text(graphics, "Tarih:", Caption, muted, Margin + width * .43, signatureY);
@@ -126,6 +127,22 @@ public static class MonthlySignatureSheetPdf
 
             graphics.DrawString($"Sayfa {pageIndex + 1} / {pages.Count}", Caption, muted,
                 new XRect(Margin, size.Width - Margin + 8, width, 15), XStringFormats.TopRight);
+
+            void DrawRow(PrintRow row, double top, bool header)
+            {
+                var x = Margin;
+                for (var col = 0; col < row.Cells.Length; col++)
+                {
+                    var cell = row.Cells[col];
+                    var fill = header || col == 0 ? headerFill : cell.NoWork ? noWorkFill : XBrushes.White;
+                    var font = header ? Heading : col == 0 ? Body : Caption;
+                    var brush = cell.NoWork ? muted : ink;
+                    graphics.DrawRectangle(line, fill, x, top, content.Widths[col], row.Height);
+                    for (var i = 0; i < cell.Lines.Length; i++)
+                        Text(graphics, cell.Lines[i], font, brush, x + RowPadding, top + RowPadding + i * RowLineHeight);
+                    x += content.Widths[col];
+                }
+            }
         }
 
         using var stream = new MemoryStream();
@@ -187,7 +204,9 @@ public static class MonthlySignatureSheetPdf
         return result.ToArray();
     }
 
-    private sealed record PrintRow(string[][] Cells, double Height);
+    private sealed record PrintCell(string[] Lines, bool NoWork);
+    private sealed record PrintRow(PrintCell[] Cells, double Height);
+    private sealed record PrintPage(double[] Widths, PrintRow Heading, List<PrintRow> Rows);
 
     private sealed class SheetFontResolver : IFontResolver
     {

@@ -21,10 +21,10 @@ public sealed class ProgramSignatureController(
         DateOnly? date = null)
     {
         if (await RequirePageSessionAsync() is { } denial) return denial;
-        if (access.Role is not (ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff or ProgramRoles.Secretary))
+        if (access.Role is not (ProgramRoles.UnitResponsible or ProgramRoles.Secretary))
             return StatusCode(403);
         if (ModelState.IsValid && date.HasValue && year is null && month is null &&
-            access.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff)
+            access.Role == ProgramRoles.UnitResponsible)
             return RedirectToAction(nameof(Daily), new { date, unitId });
 
         var today = Today;
@@ -48,7 +48,7 @@ public sealed class ProgramSignatureController(
     public async Task<IActionResult> Daily(DateOnly? date = null, Guid? unitId = null)
     {
         if (await RequirePageSessionAsync() is { } denial) return denial;
-        if (access.Role is not (ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff))
+        if (access.Role != ProgramRoles.UnitResponsible)
             return StatusCode(403);
         var selectedDate = date ?? Today;
         if (!ModelState.IsValid || selectedDate.Year is < 2000 or > 2100)
@@ -57,7 +57,15 @@ public sealed class ProgramSignatureController(
     }
 
     [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> Pdf(int year, int month, Guid unitId)
+    public Task<IActionResult> Pdf(int year, int month, Guid unitId) =>
+        ExportMonthAsync(year, month, unitId, MonthlySignatureSheetPdf.Build, "application/pdf", "pdf");
+
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> Word(int year, int month, Guid unitId) =>
+        ExportMonthAsync(year, month, unitId, MonthlySignatureSheetDocx.Create, SignatureSheetDocument.ContentType, "docx");
+
+    private async Task<IActionResult> ExportMonthAsync(int year, int month, Guid unitId,
+        Func<ProgramSignatureMonthPage, byte[]> export, string contentType, string extension)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
         if (access.Role is not (ProgramRoles.UnitResponsible or ProgramRoles.Secretary)) return StatusCode(403);
@@ -66,7 +74,7 @@ public sealed class ProgramSignatureController(
         var sheet = await Sheets.LoadAsync(year, month, unitId, HttpContext.RequestAborted);
         if (!sheet.HasWholeMonthAuthority || sheet.SelectedUnit?.Id != unitId) return StatusCode(403);
         if (sheet.Rows.Count == 0) return NotFound("Bu ay için föye alınacak onaylı çalışma günü bulunmuyor.");
-        return File(MonthlySignatureSheetPdf.Build(sheet), "application/pdf", $"devam-foyu-{unitId:N}-{year:D4}-{month:D2}.pdf");
+        return File(export(sheet), contentType, $"devam-foyu-{unitId:N}-{year:D4}-{month:D2}.{extension}");
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(11 * 1024 * 1024)]
@@ -136,6 +144,7 @@ public sealed class ProgramSignatureController(
         TimeOnly signedTime, string? note = null)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
+        if (access.Role != ProgramRoles.UnitResponsible) return StatusCode(403);
         try
         {
             var recorded = await Evidence.RecordAsync(dayId, unitId, kind, signedTime,

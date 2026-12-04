@@ -216,6 +216,30 @@
   justify-self: start;
 }
 
+.unit-hierarchy-page .unit-student-list .list-group-item {
+  padding: 5px 0 !important;
+}
+
+.unit-hierarchy-page .unit-student-list .form-check-input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin-top: 13px;
+}
+
+.unit-hierarchy-page .unit-student-details {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.unit-hierarchy-page .unit-student-details > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-size: .88rem !important;
+  overflow-wrap: anywhere;
+}
+
 /* Dense administrative forms remain usable without horizontal page scrolling. */
 @media (max-width: 767px) {
   .unit-hierarchy-page {
@@ -270,37 +294,7 @@
     min-width: 0;
   }
 
-  .unit-hierarchy-page section[aria-labelledby="students-title"] > article.card {
-    border: 1px solid #dce4ee;
-    border-left: 3px solid #d7ac37;
-    box-shadow: 0 3px 12px #102b4a0a;
-  }
-
-  .unit-hierarchy-page section[aria-labelledby="students-title"] > article.card h3 {
-    font-size: 1.05rem;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-  }
-
-  .unit-hierarchy-page section[aria-labelledby="students-title"] > article.card h3 small {
-    display: block;
-    margin-top: 3px;
-    font-size: .75rem;
-  }
-
-  .unit-hierarchy-page section[aria-labelledby="students-title"] > article.card .row > form {
-    display: grid !important;
-    grid-template-columns: 1fr;
-    width: 100%;
-    gap: 9px !important;
-  }
-
-  .unit-hierarchy-page section[aria-labelledby="students-title"] > article.card .row > form + form {
-    padding-top: 12px;
-    border-top: 1px solid #e5eaf1;
-  }
-
-  .unit-hierarchy-page section[aria-labelledby="bulk-title"] form > .d-flex {
+  .unit-hierarchy-page #unit-bulk-assignment {
     display: grid !important;
     grid-template-columns: 1fr;
     gap: 10px !important;

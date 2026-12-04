@@ -120,6 +120,10 @@ internal static class SignatureFlowTests
         Check(await managerController.Daily(date, child.Id) is ViewResult { Model: ProgramSignaturePage managerPage } &&
             managerPage.SelectedUnitId == child.Id && managerPage.Rows.Count == 1,
             "Birim Sorumlusu oturumuyla imzalı devam sayfası açılır");
+        Check(await workerController.Index(date.Year, date.Month, child.Id) is StatusCodeResult { StatusCode: 403 } &&
+              await workerController.Daily(date, child.Id) is StatusCodeResult { StatusCode: 403 } &&
+              await workerController.Record(day.Id, child.Id, "Entry", new(8, 30)) is StatusCodeResult { StatusCode: 403 },
+            "Birim personeli aylık ve günlük imzalı devam sayfalarına veya MVC imza kaydına erişemez");
         Check(await managerController.Index(unitId: child.Id, date: date) is RedirectToActionResult
             { ActionName: "Daily", RouteValues: { } legacyValues } &&
             Equals(legacyValues["date"], date) && Equals(legacyValues["unitId"], child.Id),
@@ -151,22 +155,22 @@ internal static class SignatureFlowTests
         Check(await workerController.Print(child.Id, date) is StatusCodeResult { StatusCode: 403 },
             "Sorumlu Personel Word föyü indiremez");
         Check(await managerController.Print(child.Id, futureDay.Date) is FileContentResult &&
-            await workerController.Record(futureDay.Id, child.Id, "Entry", new(8, 30)) is BadRequestObjectResult,
+            await managerController.Record(futureDay.Id, child.Id, "Entry", new(8, 30)) is BadRequestObjectResult,
             "Onaylı gelecek günün föyü önceden basılır; imzası gün gelmeden yazılamaz");
         Check(await Controller(foreignManager.Id).Print(child.Id, date) is StatusCodeResult { StatusCode: 403 },
             "Başka birim sorumlusu föyü indiremez");
-        Check(await workerController.Record(otherDay.Id, otherChild.Id, "Entry", new(8, 30)) is StatusCodeResult { StatusCode: 403 },
+        Check(await managerController.Record(otherDay.Id, otherChild.Id, "Entry", new(8, 30)) is StatusCodeResult { StatusCode: 403 },
             "Başka birimin öğrencisine imza yazılamaz");
-        Check(await workerController.Record(day.Id, child.Id, "Exit", new(17, 0)) is ConflictObjectResult,
+        Check(await managerController.Record(day.Id, child.Id, "Exit", new(17, 0)) is ConflictObjectResult,
             "Çıkış için önce giriş imzası gerekir");
-        Check(await workerController.Record(day.Id, child.Id, "Entry", new(8, 30)) is RedirectToActionResult,
-            "Sorumlu Personel fiziksel giriş imzasını doğrular");
-        Check(await workerController.Record(day.Id, child.Id, "Entry", new(8, 30)) is ConflictObjectResult,
+        Check(await managerController.Record(day.Id, child.Id, "Entry", new(8, 30)) is RedirectToActionResult,
+            "Birim Sorumlusu fiziksel giriş imzasını doğrular");
+        Check(await managerController.Record(day.Id, child.Id, "Entry", new(8, 30)) is ConflictObjectResult,
             "Aynı gün giriş imzası tekrar yazılamaz");
-        Check(await workerController.Record(day.Id, child.Id, "Exit", new(8, 0)) is BadRequestObjectResult,
+        Check(await managerController.Record(day.Id, child.Id, "Exit", new(8, 0)) is BadRequestObjectResult,
             "Çıkış saati girişten önce olamaz");
-        Check(await workerController.Record(day.Id, child.Id, "Exit", new(17, 0)) is RedirectToActionResult,
-            "Sorumlu Personel çıkış imzasını doğrular");
+        Check(await managerController.Record(day.Id, child.Id, "Exit", new(17, 0)) is RedirectToActionResult,
+            "Birim Sorumlusu çıkış imzasını doğrular");
         Check(await db.Set<ProgramSignatureEvent>().CountAsync() == 2 &&
             !await db.Attendance.AnyAsync(),
             "İki imza kanıtı kaydolur; nihai devam kendiliğinden oluşmaz");
@@ -183,6 +187,31 @@ internal static class SignatureFlowTests
         var pdf = await managerController.Pdf(date.Year, date.Month, child.Id) as FileContentResult;
         Check(pdf is { ContentType: "application/pdf" } && pdf.FileContents.AsSpan().StartsWith("%PDF-"u8),
             "Aylık imza föyü PDF olarak üretilir");
+        var wordFile = await managerController.Word(date.Year, date.Month, child.Id) as FileContentResult;
+        Check(wordFile is { ContentType: SignatureSheetDocument.ContentType } &&
+              wordFile.FileDownloadName?.EndsWith(".docx", StringComparison.Ordinal) == true &&
+              await workerController.Word(date.Year, date.Month, child.Id) is StatusCodeResult { StatusCode: 403 } &&
+              await Controller(foreignManager.Id).Word(date.Year, date.Month, child.Id) is StatusCodeResult { StatusCode: 403 },
+            "Aylık DOCX yalnız yetkili birim kapsamından indirilebilir");
+        using (var word = WordprocessingDocument.Open(new MemoryStream(wordFile!.FileContents), false))
+        {
+            var wordBody = word.MainDocumentPart?.Document?.Body ??
+                throw new InvalidOperationException("DOCX belge gövdesi bulunamadı.");
+            var firstTable = wordBody.Elements<DocumentFormat.OpenXml.Wordprocessing.Table>().First();
+            var header = firstTable.Elements<DocumentFormat.OpenXml.Wordprocessing.TableRow>().First();
+            Check(header.InnerText.Contains(student.Name) && !wordBody.InnerText.Contains(otherStudent.Name) &&
+                  wordBody.InnerText.Contains("22.11.26 Pazar"),
+                "DOCX öğrenci adlarını sütunda, tarihleri satırda taşır ve kayıtlı hafta sonu çalışmasını korur");
+        }
+        var january = ProgramSignatureMatrix.Create(new ProgramSignatureMonthPage
+        {
+            Year = 2027, Month = 1,
+            Rows = [((ProgramSignatureMonthViewModel)monthView!.Model!).Sheet.Rows[0] with { Date = new(2027, 1, 4) }]
+        });
+        Check(january.Dates.Take(2).Select(ProgramSignatureMatrix.DateLabel)
+                .SequenceEqual(["01.01.27 Cuma", "04.01.27 Pazartesi"]) &&
+              january.Find(new(2027, 1, 1), student.StudentNo) is null,
+            "Ocak matrisi boş hafta içi gününü gösterir ve plansız hafta sonunu atlar");
         var blob = pdf!.FileContents;
         IFormFile Attachment(byte[] content) => new FormFile(new MemoryStream(content), 0, content.Length,
             "file", "imzali-foy.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };

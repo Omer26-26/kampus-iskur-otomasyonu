@@ -195,7 +195,7 @@ internal static class SignatureEvidenceApiTests
             "REST föyü açık tarih gerektirir");
         Check(await workerControllers.api.Record(mainDay.Id,
                 Event(unit.Id, "Wrong", new(8, 30))) is ObjectResult { StatusCode: 400 } &&
-              await workerControllers.mvc.Record(mainDay.Id, unit.Id,
+              await managerControllers.mvc.Record(mainDay.Id, unit.Id,
                   "Wrong", new(8, 30)) is BadRequestObjectResult,
             "MVC ve REST geçersiz imza türünü reddeder");
         Check(await workerControllers.api.Record(futureDay.Id,
@@ -218,7 +218,7 @@ internal static class SignatureEvidenceApiTests
         Check(await workerControllers.api.Record(mainDay.Id,
                 Event(unit.Id, "Exit", new(17, 0))) is ObjectResult { StatusCode: 409 },
             "Giriş olmadan çıkış imzası kaydedilemez");
-        Check(await workerControllers.mvc.Record(mainDay.Id, unit.Id,
+        Check(await managerControllers.mvc.Record(mainDay.Id, unit.Id,
                 "Entry", new(8, 30), "  Fiziksel föy incelendi  ") is RedirectToActionResult,
             "MVC giriş imzasını ortak servis üzerinden kaydeder");
         Check(await workerControllers.api.Record(mainDay.Id,
@@ -235,7 +235,8 @@ internal static class SignatureEvidenceApiTests
               !await db.Attendance.AnyAsync(a => a.PlannedDayId == mainDay.Id),
             "REST ikinci imza sonrası kanıtı tamamlar, nihai devam oluşturmaz");
         Check(await db.Audits.CountAsync(a => a.Action.StartsWith("Fiziksel")) == 2 &&
-              await db.SignatureEvents.AllAsync(e => e.RecordedBy == worker.Id),
+              await db.SignatureEvents.AnyAsync(e => e.Kind == "Entry" && e.RecordedBy == manager.Id) &&
+              await db.SignatureEvents.AnyAsync(e => e.Kind == "Exit" && e.RecordedBy == worker.Id),
             "İki imza olayı aktörlü audit ile kaydolur");
         Check(typeof(ProgramSignatureEvidenceApiController)
                 .GetMethod(nameof(ProgramSignatureEvidenceApiController.Record))!
