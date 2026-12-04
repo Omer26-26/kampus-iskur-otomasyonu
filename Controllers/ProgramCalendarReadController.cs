@@ -96,10 +96,10 @@ public sealed class ProgramCalendarReadController(
             .Select(a => a.PlannedDayId).ToListAsync()).ToHashSet();
 
         var policy = await db.Policies.AsNoTracking().FirstOrDefaultAsync() ?? new ProgramPolicy();
-        var now = clock.GetUtcNow();
         var editor = access.Role is ProgramRoles.Student or ProgramRoles.Secretary;
-        var monthError = ProgramRules.ValidatePlanMonthAccess(yil, ay, policy, now,
-            access.Role == ProgramRoles.Secretary);
+        var monthError = ProgramRules.ValidatePlanMonthAccess(yil, ay, policy, today,
+            manager: access.Role == ProgramRoles.Secretary,
+            requestedEdit: access.Role == ProgramRoles.Student && plan?.State == "Düzenleme İstendi");
         var locked = await db.MonthlyCloses.AsNoTracking().AnyAsync(c =>
             c.Faculty == ProgramRoles.ProgramFaculty && c.Year == yil && c.Month == ay &&
             c.State == "Locked");

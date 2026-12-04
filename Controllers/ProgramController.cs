@@ -158,6 +158,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(programEnd!=null)q=q.Where(p=>p.End!=null&&p.End<=programEnd);
         if(workDate!=null)q=q.Where(p=>db.Days.Any(d=>d.Plan.ParticipationId==p.Id&&d.Date==workDate));
         if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
+        var unitPendingPlans = datedStaff && !recordPanel
+            ? await LoadUnitPendingPlansAsync(q, year.HasValue || month.HasValue ? monthStart : null, accessByDate)
+            : [];
         var people = await q.AsNoTracking().ToListAsync();
         if(datedStaff)
         {
@@ -222,6 +225,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         ViewBag.TodayQrWindows=qrWindows.Where(w=>w.Start>=qrDayStart&&w.Start<qrDayEnd)
             .OrderBy(w=>w.Start).ToList();
         var result = new ProgramDashboard { QrToday=today, WorkUnits = units, SelectedView=ProgramWorkspace.Normalize(Request.Query["view"].ToString()), Role = access.Role, StaffTitle = access.Title, Year = y, Month = m, Students = people, Plans = plans, PlanReviewNotes = planReviewNotes, AcademicEvents = academicEvents,
+            UnitPendingPlans = unitPendingPlans,
             PlanChangeRequests = datedStaff?[]:(await db.PlanChangeRequests.AsNoTracking().Where(r=>ids.Contains(r.Plan.ParticipationId)&&r.Plan.Year==y&&r.Plan.Month==m&&r.State=="Bekliyor").ToListAsync()).OrderByDescending(r=>r.SubmittedAt).ToList(),
             Trainings = await db.Trainings.AsNoTracking().Where(t=>t.Faculty==ProgramFaculty&&t.Date.Year==y&&t.Date.Month==m).OrderBy(t=>t.Date).ToListAsync(),
             CourseDeclarations = datedStaff?[]:await db.CourseDeclarations.AsNoTracking().Where(d=>ids.Contains(d.ParticipationId)&&d.WithdrawnAt==null).ToListAsync(),
@@ -253,6 +257,40 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         return View(result);
     }
 
+    private async Task<List<UnitPendingPlan>> LoadUnitPendingPlansAsync(IQueryable<Participation> participants,
+        DateOnly? period, IReadOnlyDictionary<DateOnly, HashSet<Guid>> accessByDate)
+    {
+        var ids = participants.Where(p => p.Student.Active).Select(p => p.Id);
+        var query = db.Plans.AsNoTracking().Where(p => ids.Contains(p.ParticipationId) &&
+            (p.State == "Bekliyor" || p.State == "Onaylandı" &&
+                db.PlanChangeRequests.Any(r => r.PlanId == p.Id && r.State == "Bekliyor")));
+        if (period is { } month)
+            query = query.Where(p => p.Year == month.Year && p.Month == month.Month);
+
+        var cancellation = HttpContext.RequestAborted;
+        var pending = await query.OrderBy(p => p.Year).ThenBy(p => p.Month).ThenBy(p => p.Participation.Student.Name)
+            .Select(p => new UnitPendingPlan(p.Id, p.ParticipationId, p.Participation.Student.Name,
+                p.Participation.Student.StudentNo, p.Year, p.Month, p.State == "Onaylandı",
+                p.Days.OrderBy(d => d.Date).Select(d => new UnitPendingPlanDay(d.Date, d.StartTime, d.EndTime, d.Slot)).ToList()))
+            .ToListAsync(cancellation);
+
+        var participantsByDate = pending.SelectMany(p => p.Days.Select(d => (d.Date, p.ParticipationId)))
+            .ToLookup(day => day.Date, day => day.ParticipationId);
+        var planAccessByDate = new Dictionary<DateOnly, HashSet<Guid>>(accessByDate);
+        foreach (var date in participantsByDate.Where(date => !planAccessByDate.ContainsKey(date.Key)))
+        {
+            var candidates = date.Distinct().ToArray();
+            planAccessByDate[date.Key] = (await access.Scope(db.Participations, date.Key)
+                .Where(p => candidates.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellation)).ToHashSet();
+        }
+
+        return pending.Select(p => p with
+            {
+                Days = p.Days.Where(day => planAccessByDate[day.Date].Contains(p.ParticipationId)).ToList()
+            })
+            .Where(p => p.Days.Count > 0).ToList();
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> StartParticipation(Guid studentId,DateOnly start,bool isReserve=false)
     {
@@ -271,7 +309,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     public IActionResult Register(string tcNo, string studentNo, string name, string faculty, string department, string email, string phone, string iban, DateOnly start, bool isReserve=false)
     {
         return access.Role == "SECRETARY"
-            ? StatusCode(410, "Tekil öğrenci kaydı kapatıldı. Excel öğrenci kayıtları ekranından toplu içe aktarma yapınız.")
+            ? StatusCode(410, "Kayıt eklemek için Öğrenci Kayıtları ekranını kullanınız.")
             : StatusCode(403);
     }
 

@@ -272,7 +272,7 @@ var person = new ProgramStudent { TcNo="10000000146", StudentNo="233301001", Nam
 var p=new Participation { Student=person, Start=new(2026,10,1) };
 var policy=new ProgramPolicy();
 var selected=new[]{1,5,12,19,26}.Select(n=>new PlanSelection(new(2026,10,n),"Tam",false)).ToList();
-string? Validate(List<PlanSelection> days, bool manager=false, bool declaration=true, string? note=null, List<ProgramHoliday>? holidays=null, ProgramPolicy? config=null)=>ProgramRules.ValidatePlan(p,2026,10,days,holidays??[],config??policy,now,manager,declaration,note);
+string? Validate(List<PlanSelection> days, bool manager=false, bool declaration=true, string? note=null, List<ProgramHoliday>? holidays=null, ProgramPolicy? config=null)=>ProgramRules.ValidatePlan(p,2026,10,days,holidays??[],config??policy,now.AddMonths(-1),manager,declaration,note);
 Check(Validate(selected)==null,"Her hafta en az bir gün içeren plan");
 Check(Validate([])!=null,"Boş plan reddi");
 Check(Validate(selected.Concat([new(new(2026,10,20),"Tam",false),new(new(2026,10,21),"Tam",false),new(new(2026,10,22),"Tam",false)]).ToList())!=null,"Haftada dört gün reddi");

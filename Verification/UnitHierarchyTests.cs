@@ -13,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 internal static class UnitHierarchyTests
 {
@@ -320,6 +321,95 @@ internal static class UnitHierarchyTests
             currentDashboard.AcademicEvents.Select(e => e.Date).SequenceEqual([today]) &&
             currentDashboard.Attendance.Select(a => a.PlannedDay.Date).SequenceEqual([today]),
             "Aynı ay birim değişiminde eski ve yeni personel yalnız kendi tarihli plan, ders ve devamını görür");
+
+        var testStudent = Student("Sentetik plan öğrencisi", ProgramRoles.ProgramFaculty);
+        testStudent.StudentNo = "990101905";
+        var pendingParticipation = new Participation
+        {
+            Student = testStudent, Start = today.AddMonths(-1), UnitId = newChild.Id, Unit = newChild.Name
+        };
+        var nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        var firstWorkDate = nextMonth.AddDays(6);
+        var movedWorkDate = firstWorkDate.AddDays(1);
+        db.Participations.Add(pendingParticipation);
+        db.StudentUnitAssignments.AddRange(
+            new ProgramStudentUnitAssignment { ParticipationId = pendingParticipation.Id,
+                UnitId = newChild.Id, Kind = "Actual", From = pendingParticipation.Start,
+                Until = movedWorkDate.AddDays(-1) },
+            new ProgramStudentUnitAssignment { ParticipationId = pendingParticipation.Id,
+                UnitId = childB.Id, Kind = "Actual", From = movedWorkDate });
+        var pendingPlan = new MonthlyPlan
+        {
+            ParticipationId = pendingParticipation.Id, Year = nextMonth.Year, Month = nextMonth.Month,
+            State = "Bekliyor",
+            Days =
+            [
+                new PlannedDay { Date = firstWorkDate, Slot = "Tam", Hours = 7.5m,
+                    StartTime = new(8, 30), EndTime = new(17, 0) },
+                new PlannedDay { Date = movedWorkDate, Slot = "Tam", Hours = 7.5m,
+                    StartTime = new(8, 30), EndTime = new(17, 0) }
+            ]
+        };
+        var rejectedPlan = new MonthlyPlan
+        {
+            ParticipationId = participationB.Id, Year = nextMonth.Year, Month = nextMonth.Month,
+            State = "Reddedildi", Days = [new PlannedDay { Date = firstWorkDate, Hours = 7.5m }]
+        };
+        var unsentDraft = new ProgramPlanDraft
+        {
+            ParticipationId = participationC.Id, Year = nextMonth.Year, Month = nextMonth.Month,
+            ChangedBy = studentC.Id,
+            SnapshotJson = JsonSerializer.Serialize(new ProgramPlanDraftSnapshot(
+                [new ProgramPlanDraftDay(firstWorkDate, "Tam", new(8, 30), new(17, 0))], [], true, ""))
+        };
+        var correctionDate = today.AddDays(1);
+        var pendingCorrection = new ProgramPlanChangeRequest
+        {
+            PlanId = newPlan.Id, BaseVersion = newPlan.Version, SubmittedBy = studentB.Id,
+            SnapshotJson = JsonSerializer.Serialize(new ProgramPlanChangeSnapshot(
+                [new ProgramPlanChangeDay(correctionDate, "Tam", false, 7.5m, new(8, 30), new(17, 0))], [], ""))
+        };
+        db.Plans.AddRange(pendingPlan, rejectedPlan);
+        db.PlanDrafts.Add(unsentDraft);
+        db.PlanChangeRequests.Add(pendingCorrection);
+        await db.SaveChangesAsync();
+
+        async Task<ProgramDashboard> Overview(ProgramController controller, int? year = null, int? month = null)
+        {
+            var result = (ViewResult)await controller.Index(year, month,
+                null, null, null, null, null, null, null, null, null);
+            return (ProgramDashboard)result.Model!;
+        }
+        var workerReports = ReportController(workerAccess, workerA.Id);
+        var upperQueue = (await Overview(currentReports)).UnitPendingPlans;
+        var workerQueue = (await Overview(workerReports)).UnitPendingPlans;
+        Check(upperQueue.Any(row => row.PlanId == pendingPlan.Id &&
+                row.StudentNo == testStudent.StudentNo && !row.IsChangeRequest &&
+                row.Days.Select(d => d.Date).SequenceEqual([firstWorkDate])) &&
+            workerQueue.Single().PlanId == pendingPlan.Id &&
+            workerQueue.Single().Days.Select(d => d.Date).SequenceEqual([firstWorkDate]),
+            "Üst ve alt birim, sonraki ayın sentetik öğrenci planını yalnız yetkili olduğu tarihle görür");
+        var branchQueue = (await Overview(previousReports)).UnitPendingPlans;
+        var unassignedWorker = ReportController(await Access(workerB.Id), workerB.Id);
+        Check(branchQueue.Single().PlanId == pendingPlan.Id &&
+            branchQueue.Single().Days.Select(d => d.Date).SequenceEqual([movedWorkDate]) &&
+            (await Overview(unassignedWorker)).UnitPendingPlans.Count == 0,
+            "Başka birim önceki çalışma gününü göremez ve atamasız personel bekleyen plan okuyamaz");
+        Check(upperQueue.Count == 2 &&
+            upperQueue.Any(row => row.PlanId == newPlan.Id && row.IsChangeRequest &&
+                row.Days.Select(d => d.Date).SequenceEqual([today])),
+            "Bekleyen düzeltme yürürlükteki günle görünür; taslak, reddedilmiş ve düzeltmesiz planlar listelenmez");
+        Check((await Overview(currentReports, today.Year, today.Month)).UnitPendingPlans
+                .Select(row => row.PlanId).SequenceEqual([newPlan.Id]) &&
+            (await Overview(currentReports, nextMonth.Year, nextMonth.Month)).UnitPendingPlans
+                .Select(row => row.PlanId).SequenceEqual([pendingPlan.Id]),
+            "Yıl ve ay filtreleri bekleyen çalışma planlarına uygulanır");
+        Check(await currentReports.ApprovePlan(pendingPlan.Id, true, null) is StatusCodeResult { StatusCode: 403 } &&
+            await workerReports.ApprovePlan(pendingPlan.Id, true, null) is StatusCodeResult { StatusCode: 403 } &&
+            !ProgramWorkspace.Allows(ProgramRoles.UnitResponsible, "plan") &&
+            !ProgramWorkspace.Allows(ProgramRoles.ResponsibleStaff, "plan"),
+            "Bekleyen plan görünürlüğü birim rollerine plan düzenleme ya da karar yetkisi açmaz");
+
         var workerController = Controller(workerAccess, workerA.Id);
         Check(await workerController.CreateChildUnit(upperA.Id, "Yetkisiz", "X-2", "Adres", "2026-2027") is StatusCodeResult { StatusCode: 403 },
             "Sorumlu Personel birim açamaz");

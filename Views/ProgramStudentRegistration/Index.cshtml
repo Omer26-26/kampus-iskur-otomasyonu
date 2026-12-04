@@ -1,13 +1,13 @@
 @model IskurOtomasyonu.Models.StudentRegistrationIndexPage
-@{ ViewData["Title"] = "Excel öğrenci kayıtları"; }
+@using IskurOtomasyonu.Models
+@{ ViewData["Title"] = "Öğrenci kayıtları"; }
 <div class="container py-4">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-        <div><h1 class="h2 mb-1">Excel öğrenci kayıtları</h1><p class="text-muted mb-0">Fakülte sekreterliği için toplu kayıt hazırlığı.</p></div>
+        <div><h1 class="h2 mb-1">Öğrenci kayıtları</h1><p class="text-muted mb-0">Fakülte sekreterliği için kayıt hazırlığı.</p></div>
         <a asp-controller="Program" asp-action="Index" asp-route-view="registration" class="btn btn-outline-secondary">Program ekranına dön</a>
     </div>
     <div class="alert alert-info" role="note">
-        Excel dosyasında öğrenci numarası ve okul e-postası bulunmadığı için içe aktarılan yeni satırlar <strong>kimlik tamamlanacak</strong> durumunda tutulur.
-        Bu işlem öğrenci hesabı veya program katılımı açmaz. Mevcut T.C. eşleşmeleri ayrı gösterilir; ikinci kayıt oluşturulmaz.
+        Öğrenci numarası ve okul e-postası tamamlanana kadar kayıtlar hazırlık listesinde tutulur.
     </div>
     <section class="card card-body mb-4" aria-labelledby="excel-import-title">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 id="excel-import-title" class="h5 mb-0">Excel dosyası yükle</h2><a asp-action="Template" class="btn btn-outline-primary btn-sm"><i class="bi bi-download" aria-hidden="true"></i> Şablonu indir</a></div>
@@ -18,11 +18,16 @@
         <p class="small text-muted mt-3 mb-0">Gerekli sütunlar: Öğrenci Adı Soyadı, TC No, Bölüm, Telefon, Katılım Türü (Asil/Yedek), Program Başlangıç Tarihi, IBAN.</p>
     </section>
 
+    <section class="card card-body mb-4" aria-labelledby="manual-intake-title">
+        <h2 id="manual-intake-title" class="h5 mb-3">Manuel öğrenci ekle</h2>
+        <partial name="_ManualStudentRegistrationForm" model="new StudentRegistrationManualInput()" />
+    </section>
+
     <section class="card mb-4" aria-labelledby="imported-rows-title">
-        <div class="card-header bg-white"><h2 id="imported-rows-title" class="h5 mb-0">İçe aktarılan satırlar</h2></div>
+        <div class="card-header bg-white"><h2 id="imported-rows-title" class="h5 mb-0">Kayıt listesi</h2></div>
         <form asp-action="Index" method="get" class="card-body border-bottom row g-2 align-items-end">
             <div class="col-md-5"><label for="registration-search" class="form-label">Ad soyad veya T.C. ara</label><input id="registration-search" name="q" class="form-control" value="@Model.Query" maxlength="100" /></div>
-            <div class="col-md-3"><label for="registration-state" class="form-label">Durum</label><select id="registration-state" name="state" class="form-select"><option value="">Tümü</option><option value="Pending" selected="@(Model.State=="Pending")">Kimlik tamamlanacak</option><option value="ExistingStudent" selected="@(Model.State=="ExistingStudent")">Sistemde mevcut</option><option value="AlreadyPending" selected="@(Model.State=="AlreadyPending")">Önceden içe aktarıldı</option></select></div>
+            <div class="col-md-3"><label for="registration-state" class="form-label">Durum</label><select id="registration-state" name="state" class="form-select"><option value="">Tümü</option><option value="Pending" selected="@(Model.State=="Pending")">Kimlik tamamlanacak</option><option value="Inactive" selected="@(Model.State=="Inactive")">Pasif</option><option value="ExistingStudent" selected="@(Model.State=="ExistingStudent")">Sistemde mevcut</option><option value="AlreadyPending" selected="@(Model.State=="AlreadyPending")">Önceden kaydedildi</option></select></div>
             <div class="col-md-2"><label for="registration-year" class="form-label">Başlangıç yılı</label><input id="registration-year" name="year" type="number" min="2000" max="2100" class="form-control" value="@(Model.Year == 0 ? "" : Model.Year)" /></div>
             <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrele</button></div>
         </form>
@@ -31,7 +36,7 @@
             <tbody>
             @foreach (var row in Model.Rows)
             {
-                var stateLabel = row.State switch { "ExistingStudent" => "Sistemde mevcut", "AlreadyPending" => "Önceden içe aktarıldı", _ => "Kimlik tamamlanacak" };
+                var stateLabel = StudentRegistrationRowStatus.Label(row.State);
                 Guid? participationId = null;
                 if (row.StudentId is Guid linkedId && Model.ParticipationIds.TryGetValue(linkedId, out var foundId)) participationId = foundId;
                 <tr>
@@ -43,9 +48,9 @@
                         { <button type="button" class="student-name-link" data-student-detail-student-id="@selectedStudentId">@row.FullName</button> }
                         else { @row.FullName }
                     </td>
-                    <td>@row.TcNo</td><td>@row.Department</td><td>@row.Phone</td>
+                    <td>@row.TcNo</td><td>@row.Department</td><td>@(string.IsNullOrEmpty(row.Phone) ? "—" : row.Phone)</td>
                     <td>@(row.IsReserve ? "Yedek" : "Asil")</td><td>@row.Start.ToString("dd.MM.yyyy")</td>
-                    <td class="text-nowrap">@row.Iban</td><td>@stateLabel</td>
+                    <td class="text-nowrap">@(string.IsNullOrEmpty(row.Iban) ? "—" : row.Iban)</td><td>@stateLabel</td>
                 </tr>
             }
             @if (Model.Rows.Count == 0) { <tr><td colspan="9" class="text-muted py-4 text-center">Seçili filtrelerde kayıt bulunamadı.</td></tr> }
@@ -55,10 +60,10 @@
     </section>
 
     <section class="card" aria-labelledby="recent-imports-title">
-        <div class="card-header bg-white"><h2 id="recent-imports-title" class="h5 mb-0">Son yüklenen dosyalar</h2></div>
-        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Dosya</th><th>Satır</th><th>Yükleme zamanı</th><th></th></tr></thead><tbody>
+        <div class="card-header bg-white"><h2 id="recent-imports-title" class="h5 mb-0">Son kayıt işlemleri</h2></div>
+        <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Kaynak</th><th>Satır</th><th>Kayıt zamanı</th><th></th></tr></thead><tbody>
             @foreach(var batch in Model.Batches){<tr><td>@batch.SourceFileName</td><td>@batch.RowCount</td><td>@batch.UploadedAt.ToString("dd.MM.yyyy HH:mm") UTC</td><td><a asp-action="Detail" asp-route-id="@batch.Id">İncele</a></td></tr>}
-            @if(Model.Batches.Count == 0){<tr><td colspan="4" class="text-muted">Henüz dosya yüklenmedi.</td></tr>}
+            @if(Model.Batches.Count == 0){<tr><td colspan="4" class="text-muted">Henüz kayıt eklenmedi.</td></tr>}
         </tbody></table></div>
     </section>
 </div>

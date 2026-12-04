@@ -161,6 +161,38 @@ internal static class ExcelStudentRegistrationTests
         var changedPage = (await controller.Preview(changedFile) as ViewResult)?.Model as StudentRegistrationPreviewPage;
         Check(changedPage?.Lines.Single().Status.State == "AlreadyPending",
             "A changed workbook does not create a second pending row for the same T.C. and year");
+
+        StudentRegistrationManualInput Manual(string tc, string state = "Inactive") => new()
+        {
+            FullName = "Manuel Deneme Öğrencisi", Department = "Bilgisayar Mühendisliği",
+            TcNo = tc, Participation = "Yedek", Start = new(2026, 12, 1), State = state
+        };
+        Check(await controller.CreateManual(Manual("10000000382")) is RedirectToActionResult
+              { ControllerName: "Program", RouteValues: { } values } && Equals(values["view"], "registration"),
+            "Manual form saves and returns to the Student Records screen");
+        var manual = await db.StudentRegistrationRows.AsNoTracking().Include(row => row.Batch)
+            .SingleAsync(row => row.TcNo == "10000000382");
+        Check(manual.Batch.SourceFileName == StudentRegistrationBatch.ManualSource &&
+              manual.State == "Inactive" && manual.IsReserve && manual.Phone == "" && manual.Iban == "" &&
+              await db.Students.CountAsync() == 1 && await db.Participations.CountAsync() == 0,
+            "Manual registration keeps the selected type and status without inventing phone, IBAN or enrollment");
+        Check(await db.Audits.AnyAsync(row => row.Action == "Manuel öğrenci kaydı eklendi" &&
+                  row.Actor == secretary.Id.ToString() && !row.Detail.Contains(manual.TcNo)),
+            "Manual registration records its actor without copying the T.C. into the event detail");
+        var inactive = (await controller.Index(null, "Inactive") as ViewResult)?.Model as StudentRegistrationIndexPage;
+        Check(inactive?.Rows.Single().Id == manual.Id, "The inactive filter includes manually added rows");
+        Check(await controller.CreateManual(Manual(manual.TcNo, "Pending")) is ViewResult { StatusCode: 409 },
+            "Manual re-entry of the same T.C. and year is rejected");
+        using var manualCollisionStream = new MemoryStream(Workbook(headers, Row(manual.FullName, manual.TcNo)));
+        var manualCollisionFile = new FormFile(manualCollisionStream, 0, manualCollisionStream.Length, "file", "tekrar.xlsx")
+        { Headers = new HeaderDictionary() };
+        var collisionPage = (await controller.Preview(manualCollisionFile) as ViewResult)?.Model as StudentRegistrationPreviewPage;
+        Check(collisionPage?.Lines.Single().Status.State == "AlreadyPending",
+            "Excel and manual enrollment share duplicate protection");
+        controller.ModelState.Clear();
+        Check(await controller.CreateManual(Manual("10000000450", "ExistingStudent")) is ViewResult { StatusCode: 400 } &&
+              !await db.StudentRegistrationRows.AnyAsync(row => row.TcNo == "10000000450"),
+            "The manual form cannot claim the system-derived existing-student status");
         Console.WriteLine($"Excel registration: {count} checks passed.");
     }
 

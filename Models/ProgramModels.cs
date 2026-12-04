@@ -244,6 +244,9 @@ public record StaffOption(Guid Id,string Name,string Role,string Department,stri
 public record PlanSelection(DateOnly Date, string Slot, bool HasClass);
 public record PlanEditorViewModel(ProgramDashboard Dashboard, Participation Participation);
 public record AdjacentWorkDay(Guid ParticipationId, DateOnly Date);
+public sealed record UnitPendingPlanDay(DateOnly Date, TimeOnly? StartTime, TimeOnly? EndTime, string Slot);
+public sealed record UnitPendingPlan(Guid PlanId, Guid ParticipationId, string StudentName, string StudentNo,
+    int Year, int Month, bool IsChangeRequest, List<UnitPendingPlanDay> Days);
 public class ProgramDashboard
 {
     public string StaffTitle { get; set; } = "";
@@ -259,6 +262,7 @@ public class ProgramDashboard
     public string Role { get; set; } = "";
     public List<Participation> Students { get; set; } = [];
     public List<MonthlyPlan> Plans { get; set; } = [];
+    public List<UnitPendingPlan> UnitPendingPlans { get; set; } = [];
     public List<ProgramPlanReviewNote> PlanReviewNotes { get; set; } = [];
     public List<ProgramPlanChangeRequest> PlanChangeRequests { get; set; } = [];
     public List<AcademicEvent> AcademicEvents { get; set; } = [];

@@ -24,6 +24,15 @@ function setup(saved = null, seed = { username: '', label: '' }, readCredential)
             querySelector() { return null; }
         };
     }
+    function loginForm() {
+        const status = node();
+        return {
+            status,
+            submissions: 0,
+            querySelector(selector) { return selector === '[data-quick-login-status]' ? status : null; },
+            requestSubmit() { this.submissions++; }
+        };
+    }
     const list = node();
     const clear = node();
     const container = node();
@@ -34,17 +43,24 @@ function setup(saved = null, seed = { username: '', label: '' }, readCredential)
     })[selector] ?? null;
     const username = node();
     const password = node();
+    const staffForm = loginForm();
+    password.form = staffForm;
     password.value = 'must-not-survive';
     const studentUsername = node();
     const studentPassword = node();
+    const studentForm = loginForm();
+    studentPassword.form = studentForm;
     const studentButton = node();
     studentButton.dataset = { quickStudentNo: '990101905' };
+    const loginModal = node();
+    loginModal.dataset = {};
     const ids = {
         staffQuickLogin: container,
         adminLoginUsername: username,
         adminLoginPass: password,
         studentLoginEmail: studentUsername,
         studentLoginPass: studentPassword,
+        suLoginModal: loginModal,
         roleBtnStudent: node(), roleBtnAdmin: node(),
         paneStudentLogin: node(), paneAdminLogin: node()
     };
@@ -63,7 +79,8 @@ function setup(saved = null, seed = { username: '', label: '' }, readCredential)
     });
     vm.runInNewContext(source, { document, window, AbortController });
     ready.forEach(handler => handler());
-    return { storage, container, list, clear, username, password, studentUsername, studentPassword, studentButton };
+    return { storage, container, list, clear, username, password, staffForm,
+        studentUsername, studentPassword, studentButton, studentForm, loginModal };
 }
 
 const created = setup(null, {
@@ -78,6 +95,8 @@ created.list.children[0].handlers.click();
 assert.equal(created.username.value, 'birim.sorumlusu@selcuk.edu.tr');
 assert.equal(created.password.value, '');
 assert.equal(created.password.focused, true);
+assert.equal(created.staffForm.submissions, 0);
+assert.match(created.staffForm.status.textContent, /Parolanızı yazıp Oturum Aç/);
 
 const reopened = setup(created.storage.get('iskur.staffQuickLogin.v1'));
 assert.equal(reopened.list.children.length, 1);
@@ -87,7 +106,7 @@ assert.equal(reopened.storage.has('iskur.staffQuickLogin.v1'), false);
 
 const malformed = setup('[{"username":"attacker@example.com","label":"Other"}]');
 assert.equal(malformed.container.hidden, true);
-test('matching saved password fills the masked input without writing to storage', async () => {
+test('matching saved password submits the existing form without writing to storage', async () => {
     const account = { username: 'birim.sorumlusu@selcuk.edu.tr', label: 'Sorumlu' };
     const context = setup(null, account, async options => {
         assert.equal(options.password, true);
@@ -97,6 +116,8 @@ test('matching saved password fills the masked input without writing to storage'
     await context.list.children[0].handlers.click();
     assert.equal(context.password.type, 'password');
     assert.equal(context.password.value, 'fixture-secret');
+    assert.equal(context.staffForm.submissions, 1);
+    assert.equal(context.staffForm.status.textContent, '');
     assert.deepEqual(JSON.parse(context.storage.get('iskur.staffQuickLogin.v1')), [account]);
 });
 
@@ -105,6 +126,8 @@ test('a credential for a different account is ignored', async () => {
         ({ type: 'password', id: '233301066@selcuk.edu.tr', password: 'unrelated' }));
     await context.list.children[0].handlers.click();
     assert.equal(context.password.value, '');
+    assert.equal(context.staffForm.submissions, 0);
+    assert.match(context.staffForm.status.textContent, /Parolanızı yazıp Oturum Aç/);
 });
 
 test('a stale password prompt cannot fill another shortcut or overwrite typing', async () => {
@@ -123,12 +146,37 @@ test('a stale password prompt cannot fill another shortcut or overwrite typing',
     pending[1].resolve({ type: 'password', id: 'ikinci', password: 'saved' });
     await second;
     assert.equal(context.password.value, 'typed-manually');
+    assert.equal(context.staffForm.submissions, 0);
 });
 
-test('the student shortcut fills a saved password for its student number', async () => {
+test('the student shortcut submits its existing login form with a matching saved password', async () => {
     const context = setup(null, undefined, async () =>
         ({ type: 'password', id: '990101905', password: '012345' }));
     await context.studentButton.handlers.click();
     assert.equal(context.studentUsername.value, '990101905');
     assert.equal(context.studentPassword.value, '012345');
+    assert.equal(context.studentForm.submissions, 1);
+    assert.equal(context.staffForm.submissions, 0);
+});
+
+test('an already entered password for the same account can submit directly', async () => {
+    const context = setup(null, { username: 'birim.sorumlusu@selcuk.edu.tr', label: 'Sorumlu' });
+    context.username.value = 'birim.sorumlusu';
+    context.password.value = 'typed-manually';
+    await context.list.children[0].handlers.click();
+    assert.equal(context.password.value, 'typed-manually');
+    assert.equal(context.staffForm.submissions, 1);
+});
+
+test('closing the login modal cancels pending quick sign-in', async () => {
+    let resolveCredential, requestSignal;
+    const context = setup(null, { username: 'birim.sorumlusu@selcuk.edu.tr', label: 'Sorumlu' }, options =>
+        new Promise(resolve => { resolveCredential = resolve; requestSignal = options.signal; }));
+    const attempt = context.list.children[0].handlers.click();
+    context.loginModal.handlers['hide.bs.modal']();
+    assert.equal(requestSignal.aborted, true);
+    resolveCredential({ type: 'password', id: 'birim.sorumlusu', password: 'saved' });
+    await attempt;
+    assert.equal(context.password.value, '');
+    assert.equal(context.staffForm.submissions, 0);
 });

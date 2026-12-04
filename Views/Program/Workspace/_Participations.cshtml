@@ -16,14 +16,15 @@ var entitlement=ProgramLeaveRules.Entitlement(p);var warning="";var leaves=Model
 
 }</div>
 @if (ProgramWorkspace.Allows(Model.Role, "plan")) {
+var planMonthStarted = ProgramRules.PlanMonthHasStarted(Model.Year, Model.Month, Model.QrToday);
 <div class="program-panel" data-program-panel="plan" hidden="@(selectedView!="plan")">
-@if(!Model.Plans.Any(x=>x.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-calendar3" aria-hidden="true"></i><h3>Bu ay için plan henüz oluşturulmadı</h3><p>Uygun günleri takvimden seçerek çalışma planınızı oluşturabilirsiniz.</p></div>}
+@if(!Model.Plans.Any(x=>x.ParticipationId==p.Id)){<div class="panel-empty"><i class="bi bi-calendar3" aria-hidden="true"></i><h3>Bu ay için çalışma planı yok</h3></div>}
 @foreach(var plan in Model.Plans.Where(x=>x.ParticipationId==p.Id)){
 var changeRequest=Model.PlanChangeRequests.FirstOrDefault(r=>r.PlanId==plan.Id);
 var reviewNote=Model.PlanReviewNotes.Where(r=>r.PlanId==plan.Id).OrderByDescending(r=>r.Version).FirstOrDefault();
 <h3 class="h5 mt-3">Aylık plan: @plan.State</h3><p>Sürüm: @plan.Version · Değişiklik: @plan.ChangedAt.ToLocalTime() · Açıklama: @plan.Explanation · Planlanan saat: @plan.Days.Sum(d=>d.Hours)</p>
 @if(plan.State=="Düzenleme İstendi"){
-<section class="alert alert-warning" role="status" aria-label="Plan düzenleme gerekçesi"><h4 class="h6">Planı düzenleyip yeniden gönderin</h4><p>@reviewNote?.Reason</p><small>İstek: @reviewNote?.At.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm") · Önceki plan ve karar geçmişte korunur.</small></section>
+<section class="alert alert-warning" role="status" aria-label="Plan düzenleme gerekçesi"><h4 class="h6">@(planMonthStarted ? "Düzenleme süresi doldu" : "Planı düzenleyip yeniden gönderin")</h4><p>@reviewNote?.Reason</p><small>İstek: @reviewNote?.At.ToOffset(TimeSpan.FromHours(3)).ToString("dd.MM.yyyy HH:mm") · Önceki plan ve karar geçmişte korunur.</small></section>
 }
 @if(plan.State=="Onaylandı"){
 <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Onaylı plan çıktıları"><a asp-action="PrintDocument" asp-route-id="@p.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="plan" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">Çalışma planını yazdır</a><a asp-action="PrintDocument" asp-route-id="@p.Id" asp-route-year="@plan.Year" asp-route-month="@plan.Month" asp-route-kind="timesheet" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Puantajı yazdır</a></div>

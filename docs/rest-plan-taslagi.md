@@ -20,6 +20,8 @@ Bu kaynak yalnız Teknoloji Fakültesi programındaki öğrencinin kendi **aktif
 4. `POST /api/v1/planlar/{planId}/duzeltme-talepleri` onaylı plan için açık düzeltme talebi alternatifidir; gövdede `{ "taslakKimligi": "..." }` ve taslağın `If-Match` başlığı gerekir. Plan kimliği taslağın planıyla uyuşmadan hiçbir işlem yapılmaz.
 5. `POST /api/v1/planlar/{planId}/duzenleme-talepleri` yalnız fakülte sekreterinindir. `{ "not": "..." }` gerekçesi zorunludur; bekleyen ilk plan `Düzenleme İstendi` durumuna geçer, önceki günleri ve sürümü saklar, öğrenciye bildirim bırakır. Öğrenci yeni taslak gönderdiğinde aynı plan yeni sürümle tekrar `Bekliyor` olur.
 
+Öğrenci, çalışma ayı Türkiye saatiyle başlayana kadar taslağını güncelleyebilir ve planını gönderebilir. Bu süre düzenleme ve düzeltme talepleri için de geçerlidir. Süre dolduğunda önceki planlar okunabilir ve bekleyen kararlar fakülte sekreterinin incelemesinde kalır.
+
 Yazma uçları oturum çerezi ve `RequestVerificationToken` başlığı ister. Eksik `If-Match` `428`, sürüm uyuşmazlığı `412`, iş kuralı ihlali `400/409`, kapsam dışı katılım `404`, yetkisiz rol `403` döner. Hatalar `application/problem+json` biçimindedir. Yanıtlarda T.C. kimlik numarası veya IBAN bulunmaz.
 
 Mevcut MVC plan formu kaydetme anında planı doğrudan gönderir; REST taslak akışıyla aynı gönderim ve doğrulama servisini kullanır. Onay ve düzeltme kararı mevcut sekreter ekranından devam eder.

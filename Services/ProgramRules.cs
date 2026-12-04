@@ -47,21 +47,35 @@ public static class ProgramRules
         return null;
     }
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(3)).DateTime);
+
+    public static bool PlanMonthHasStarted(int year, int month, DateOnly today) =>
+        year < today.Year || (year == today.Year && month <= today.Month);
+
     public static string? ValidatePlanMonthAccess(int year, int month, ProgramPolicy policy,
-        DateTimeOffset now, bool manager)
+        DateTimeOffset now, bool manager, bool requestedEdit = false) =>
+        ValidatePlanMonthAccess(year, month, policy, Today(now), manager, requestedEdit);
+
+    public static string? ValidatePlanMonthAccess(int year, int month, ProgramPolicy policy,
+        DateOnly today, bool manager, bool requestedEdit = false)
     {
         if (year < 2000 || year > 2100 || month < 1 || month > 12) return "Geçersiz ay/yıl.";
-        var today = Today(now);
-        if (!manager && (year - today.Year) * 12 + month - today.Month > policy.MaxPlanningMonthsAhead)
+        if (manager) return null;
+        if (PlanMonthHasStarted(year, month, today))
+            return "Çalışma planı, seçilen ay başlamadan önce gönderilmelidir.";
+        if (requestedEdit) return null;
+        if ((year - today.Year) * 12 + month - today.Month > policy.MaxPlanningMonthsAhead)
             return "Bu dönem için plan oluşturma henüz açılmadı.";
-        if (!manager && (today.Day < policy.EditFromDay || today.Day > policy.EditUntilDay ||
-                         new DateOnly(year, month, 1) < new DateOnly(today.Year, today.Month, 1)))
+        if (today.Day < policy.EditFromDay || today.Day > policy.EditUntilDay)
             return "Plan düzenleme süresi kapalı.";
         return null;
     }
-    public static string? ValidatePlan(Participation p, int year, int month, IReadOnlyList<PlanSelection> days, IEnumerable<ProgramHoliday> holidays, ProgramPolicy policy, DateTimeOffset now, bool manager, bool declaration, string? explanation,IReadOnlyCollection<DateOnly>? exams=null, IReadOnlyDictionary<int, WeeklyClassDay>? schedule=null,IReadOnlyCollection<DateOnly>? fullyOccupiedClassDates=null)
+    public static string? ValidatePlan(Participation p, int year, int month,
+        IReadOnlyList<PlanSelection> days, IEnumerable<ProgramHoliday> holidays, ProgramPolicy policy,
+        DateTimeOffset now, bool manager, bool declaration, string? explanation,
+        IReadOnlyCollection<DateOnly>? exams = null, IReadOnlyDictionary<int, WeeklyClassDay>? schedule = null,
+        IReadOnlyCollection<DateOnly>? fullyOccupiedClassDates = null, bool requestedEdit = false)
     {
-        if (ValidatePlanMonthAccess(year, month, policy, now, manager) is string monthError)
+        if (ValidatePlanMonthAccess(year, month, policy, now, manager, requestedEdit) is string monthError)
             return monthError;
         if (!declaration) return "Ders ve sınav günleri beyanını onaylayınız.";
         if (days.Count == 0 || days.Select(d => d.Date).Distinct().Count() != days.Count) return "En az bir gün seçiniz; aynı gün tekrarlanamaz.";

@@ -1,5 +1,6 @@
 @model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Models
+@using IskurOtomasyonu.Services
 @using System.Text.Json
 @{
     var participants = Model.Students.Where(p => p.Student.Active).ToDictionary(p => p.Id);
@@ -57,7 +58,7 @@
                     <button name="approve" value="true" class="btn btn-outline-success">Onayla</button>
                     <button name="approve" value="false" class="btn btn-outline-danger">Reddet</button>
                 </form>
-                @if (changeRequest is null) {
+                @if (changeRequest is null && !ProgramRules.PlanMonthHasStarted(plan.Year, plan.Month, Model.QrToday)) {
                     <form asp-action="RequestPlanEdit" method="post">
                         <input name="id" type="hidden" value="@plan.Id" />
                         <label class="form-label w-100">Düzenleme gerekçesi<textarea name="note" required maxlength="2000" rows="2" class="form-control"></textarea></label>

@@ -1,0 +1,11 @@
+@model IskurOtomasyonu.Models.StudentRegistrationManualInput
+@{ ViewData["Title"] = "Manuel öğrenci kaydı"; }
+<div class="container py-4">
+    <section class="product-panel" aria-labelledby="manual-registration-title">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 id="manual-registration-title" class="h4 mb-0">Manuel öğrenci kaydı</h1>
+            <a asp-controller="Program" asp-action="Index" asp-route-view="registration" class="btn btn-outline-secondary">Öğrenci kayıtlarına dön</a>
+        </div>
+        <partial name="_ManualStudentRegistrationForm" model="Model" />
+    </section>
+</div>

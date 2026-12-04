@@ -107,8 +107,8 @@ public sealed class ProgramPlanSubmissionService(
             throw new ProgramPlanFailure(409, "Kapanmış ay için taslak değiştirilemez.");
         var policy = await Policy(cancellationToken);
         var monthError = ProgramRules.ValidatePlanMonthAccess(year, month, policy,
-            clock.GetUtcNow(), false);
-        if (monthError is not null && !RequestedEditWindow(plan, year, month))
+            clock.GetUtcNow(), manager: false, requestedEdit: plan?.State == "Düzenleme İstendi");
+        if (monthError is not null)
             throw new ProgramPlanFailure(409, monthError);
         if (plan?.State == "Düzenleme İstendi" && participation.End is not null)
             throw new ProgramPlanFailure(409, "Pasif katılımın taslağı düzenlenemez.");
@@ -207,6 +207,9 @@ public sealed class ProgramPlanSubmissionService(
             "Yalnız bekleyen ilk plan için düzenleme istenebilir.");
         if (!plan.Participation.Student.Active || plan.Participation.End is not null)
             throw new ProgramPlanFailure(409, "Pasif katılımın planı düzenlemeye gönderilemez.");
+        var now = clock.GetUtcNow();
+        if (ProgramRules.PlanMonthHasStarted(plan.Year, plan.Month, ProgramRules.Today(now)))
+            throw new ProgramPlanFailure(409, "Ay başladığı için öğrenciden yeni bir plan düzenlemesi istenemez.");
         if (await db.MonthlyCloses.AnyAsync(c => c.Faculty == ProgramFaculty &&
             c.Year == plan.Year && c.Month == plan.Month && c.State == "Locked", cancellationToken))
             throw new ProgramPlanFailure(409, "Kapanmış ayın planı değiştirilemez.");
@@ -219,7 +222,7 @@ public sealed class ProgramPlanSubmissionService(
         plan.Version++;
         plan.State = "Düzenleme İstendi";
         plan.ApprovedBy = null;
-        plan.ChangedAt = clock.GetUtcNow().UtcDateTime;
+        plan.ChangedAt = now.UtcDateTime;
         RecordRevision(plan, "RevisionRequested", note.Trim());
         var studentAccount = await accounts.AccountLinks.AsNoTracking()
             .Where(link => link.ProgramStudentId == plan.Participation.StudentId)
@@ -234,7 +237,7 @@ public sealed class ProgramPlanSubmissionService(
                 ParticipationId = plan.ParticipationId,
                 RelatedKind = "Plan", RelatedRecordId = plan.Id,
                 Subject = "Çalışma planında düzenleme istendi",
-                Body = note.Trim(), SentAt = clock.GetUtcNow()
+                Body = note.Trim(), SentAt = now
             });
         Audit("Plan düzenleme istendi", plan.Id, requestId,
             new { plan.Version, Reason = note.Trim() });
@@ -255,14 +258,11 @@ public sealed class ProgramPlanSubmissionService(
             throw new ProgramPlanFailure(403, "Aktif katılım kapsam dışında.");
         var now = clock.GetUtcNow();
         var policy = await Policy(cancellationToken);
+        var requestedEdit = access.Role == ProgramRoles.Student && plan?.State == "Düzenleme İstendi";
         var monthError = ProgramRules.ValidatePlanMonthAccess(year, month, policy,
-            now, access.Role == ProgramRoles.Secretary);
-        var requestedEditWindow = access.Role == ProgramRoles.Student &&
-            monthError is not null && RequestedEditWindow(plan, year, month);
-        if (monthError is not null && !requestedEditWindow)
+            now, access.Role == ProgramRoles.Secretary, requestedEdit);
+        if (monthError is not null)
             throw new ProgramPlanFailure(400, monthError);
-        if (requestedEditWindow && plan?.State != "Düzenleme İstendi")
-            throw new ProgramPlanFailure(409, "Düzenleme isteği değişti; planı yenileyiniz.");
         if (plan?.State == "Düzenleme İstendi" && access.Role != ProgramRoles.Student)
             throw new ProgramPlanFailure(403, "Düzenleme isteğine yalnız öğrenci yanıt verir.");
         var hasCatalog = await db.CourseDeclarations.AnyAsync(d =>
@@ -288,9 +288,9 @@ public sealed class ProgramPlanSubmissionService(
                 (c.MorningClass || c.AfternoonClass))).ToList();
         var holidays = await db.Holidays.AsNoTracking().ToListAsync(cancellationToken);
         var error = ProgramRules.ValidatePlan(p, year, month, selections,
-            holidays, policy, now, access.Role == ProgramRoles.Secretary || requestedEditWindow,
+            holidays, policy, now, access.Role == ProgramRoles.Secretary,
             candidate.Declaration, candidate.Explanation, candidate.Exams,
-            hasCatalog ? null : weekly, hasCatalog ? occupied : null);
+            hasCatalog ? null : weekly, hasCatalog ? occupied : null, requestedEdit);
         if (error is not null) throw new ProgramPlanFailure(400, error);
         if (hasCatalog)
         {
@@ -492,10 +492,6 @@ public sealed class ProgramPlanSubmissionService(
             candidate.Exams.Any(d => d.Year != year || d.Month != month))
             throw new ProgramPlanFailure(400, "Plan taslağı günleri veya açıklaması geçersiz.");
     }
-
-    private bool RequestedEditWindow(MonthlyPlan? plan, int year, int month) =>
-        plan?.State == "Düzenleme İstendi" &&
-        new DateOnly(year, month, 1) >= new DateOnly(Today.Year, Today.Month, 1);
 
     private static ProgramPlanDraftSnapshot Normalize(ProgramPlanDraftSnapshot candidate) =>
         new(candidate.Days.OrderBy(d => d.Date).ToArray(),

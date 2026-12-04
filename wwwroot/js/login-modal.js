@@ -1,4 +1,5 @@
 function switchLoginRole(role) {
+            quickPasswordRequest?.abort();
             var btnStudent = document.getElementById('roleBtnStudent');
             var btnAdmin = document.getElementById('roleBtnAdmin');
             var paneStudent = document.getElementById('paneStudentLogin');
@@ -67,11 +68,13 @@ function switchLoginRole(role) {
         }
 
         async function fillQuickLogin(role, login, usernameInput, passwordInput) {
-            quickPasswordRequest?.abort();
             switchLoginRole(role);
             var expectedLogin = normalizeQuickLogin(login, role);
             if (!expectedLogin || !usernameInput || !passwordInput) return;
 
+            var form = passwordInput.form;
+            var status = form?.querySelector('[data-quick-login-status]');
+            if (status) status.textContent = '';
             var sameAccount = normalizeQuickLogin(usernameInput.value, role) === expectedLogin;
             usernameInput.value = login;
             if (!sameAccount) passwordInput.value = '';
@@ -82,21 +85,32 @@ function switchLoginRole(role) {
             }
             passwordInput.focus();
 
-            var credentials = window.navigator?.credentials;
-            if (passwordInput.value || !window.isSecureContext ||
-                typeof window.PasswordCredential !== 'function' || !credentials?.get) return;
+            if (passwordInput.value) {
+                form?.requestSubmit();
+                return;
+            }
 
-            var request = new AbortController();
-            quickPasswordRequest = request;
-            try {
-                var credential = await credentials.get({ password: true, mediation: 'optional', signal: request.signal });
-                if (!request.signal.aborted && !passwordInput.value && credential?.type === 'password' &&
-                    normalizeQuickLogin(usernameInput.value, role) === expectedLogin &&
-                    normalizeQuickLogin(credential.id, role) === expectedLogin && typeof credential.password === 'string') {
+            var credentials = window.navigator?.credentials;
+            if (window.isSecureContext && typeof window.PasswordCredential === 'function' && credentials?.get) {
+                var request = new AbortController();
+                quickPasswordRequest = request;
+                var credential;
+                try {
+                    credential = await credentials.get({ password: true, mediation: 'optional', signal: request.signal });
+                } catch (_) { /* Manual entry remains available when the password manager is dismissed. */ }
+                finally { if (quickPasswordRequest === request) quickPasswordRequest = null; }
+
+                if (request.signal.aborted || passwordInput.value ||
+                    normalizeQuickLogin(usernameInput.value, role) !== expectedLogin) return;
+                if (credential?.type === 'password' && typeof credential.password === 'string' && credential.password &&
+                    normalizeQuickLogin(credential.id, role) === expectedLogin) {
                     passwordInput.value = credential.password;
+                    form?.requestSubmit();
+                    return;
                 }
-            } catch (_) { /* Manual entry remains available when the password manager is dismissed. */ }
-            finally { if (quickPasswordRequest === request) quickPasswordRequest = null; }
+            }
+
+            if (status) status.textContent = 'Bu hesap için kayıtlı parola alınamadı. Parolanızı yazıp Oturum Aç’a basın.';
         }
 
         function initializeStaffQuickLogin() {
@@ -135,7 +149,7 @@ function switchLoginRole(role) {
                     var button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'su-demo-account';
-                    button.setAttribute('aria-label', entry.label + ' hesabının giriş bilgilerini doldur');
+                    button.setAttribute('aria-label', entry.label + ' hesabıyla hızlı giriş yap');
                     var label = document.createElement('strong');
                     label.textContent = entry.label;
                     var username = document.createElement('span');
@@ -151,6 +165,7 @@ function switchLoginRole(role) {
                 });
             }
             container.querySelector('[data-staff-quick-clear]')?.addEventListener('click', function() {
+                quickPasswordRequest?.abort();
                 entries = [];
                 try { window.localStorage.removeItem(storageKey); } catch (_) { /* Nothing else to clear. */ }
                 render();
@@ -167,6 +182,7 @@ function switchLoginRole(role) {
                 });
             });
             var loginModal = document.getElementById('suLoginModal');
+            loginModal?.addEventListener('hide.bs.modal', function() { quickPasswordRequest?.abort(); });
             if (loginModal && loginModal.dataset.openStaff === 'true') {
                 switchLoginRole('admin');
                 bootstrap.Modal.getOrCreateInstance(loginModal).show();

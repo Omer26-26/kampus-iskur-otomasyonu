@@ -109,7 +109,6 @@ public static class StudentRegistrationImportService
         foreach (var (rowNumber, values) in sourceRows)
         {
             string Value(int i) => values[columns[i]].Trim();
-            var errors = new List<string>();
             var name = Value(0);
             var tc = NumericText(Value(1));
             var department = Value(2);
@@ -117,23 +116,42 @@ public static class StudentRegistrationImportService
             var type = Normalize(Value(4));
             var start = ParseDate(Value(5), date1904);
             var iban = TurkishIban.Normalize(Value(6));
-            if (name.Length is < 3 or > 200) errors.Add("Ad soyad 3–200 karakter olmalıdır.");
-            if (!ValidTcNo(tc))
-                errors.Add("T.C. kimlik numarası ve kontrol basamakları geçerli olmalıdır.");
-            else if (!duplicateTc.Add(tc)) errors.Add("T.C. kimlik numarası dosyada tekrar ediyor.");
-            if (department.Length is < 2 or > 150) errors.Add("Bölüm 2–150 karakter olmalıdır.");
+            var errors = ValidateFields(name, tc, department, type, start);
+            if (ValidTcNo(tc) && !duplicateTc.Add(tc)) errors.Add("T.C. kimlik numarası dosyada tekrar ediyor.");
             var phoneDigits = phone.Count(char.IsDigit);
             if (phone.Length is < 10 or > 30 || phoneDigits is < 10 or > 13 ||
                 phone.Any(c => !char.IsDigit(c) && c is not (' ' or '+' or '-' or '(' or ')')))
                 errors.Add("Telefon numarası biçimi geçersiz.");
-            if (type is not ("asil" or "asiladay" or "yedek"))
-                errors.Add("Katılım türü Asil veya Yedek olmalıdır.");
-            if (start is null || start.Value.Year is < 2000 or > 2100)
-                errors.Add("Başlangıç tarihi geçersiz; GG.AA.YYYY veya YYYY-AA-GG kullanınız.");
             if (!TurkishIban.IsValid(iban)) errors.Add("TR IBAN kontrol basamakları geçersiz.");
             result.Add(new(rowNumber, name, tc, department, phone, type == "yedek", start, iban, errors));
         }
         return new(Convert.ToHexString(SHA256.HashData(bytes)), result);
+    }
+
+    public static StudentRegistrationImportRow ManualRow(string? fullName, string? tcNo,
+        string? departmentName, string? participation, DateOnly? start)
+    {
+        var name = fullName?.Trim() ?? "";
+        var tc = tcNo?.Trim() ?? "";
+        var department = departmentName?.Trim() ?? "";
+        var type = Normalize(participation?.Trim() ?? "");
+        return new(1, name, tc, department, "", type == "yedek", start, "",
+            ValidateFields(name, tc, department, type, start));
+    }
+
+    private static List<string> ValidateFields(string name, string tc, string department, string type, DateOnly? start)
+    {
+        var errors = new List<string>();
+        if (name.Length is < 3 or > 200 || name.Any(char.IsControl))
+            errors.Add("Ad soyad 3–200 karakter olmalıdır.");
+        if (!ValidTcNo(tc)) errors.Add("T.C. kimlik numarası ve kontrol basamakları geçerli olmalıdır.");
+        if (department.Length is < 2 or > 150 || department.Any(char.IsControl))
+            errors.Add("Bölüm 2–150 karakter olmalıdır.");
+        if (type is not ("asil" or "asiladay" or "yedek"))
+            errors.Add("Katılım türü Asil veya Yedek olmalıdır.");
+        if (start is null || start.Value.Year is < 2000 or > 2100)
+            errors.Add("Başlangıç tarihi geçersiz; 2000–2100 arasında bir tarih seçiniz.");
+        return errors;
     }
 
     public static byte[] Template()

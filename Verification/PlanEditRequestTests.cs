@@ -33,7 +33,7 @@ internal static class PlanEditRequestTests
         await accounts.Database.ExecuteSqlRawAsync(
             "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
-        var clock = new FrozenClock(new DateTimeOffset(2026, 12, 2, 10, 0, 0,
+        var clock = new FrozenClock(new DateTimeOffset(2026, 11, 2, 10, 0, 0,
             TimeSpan.FromHours(3)));
         var student = new ProgramStudent { TcNo = "10000009301", StudentNo = "233301931",
             Name = "Sentetik plan öğrencisi", Faculty = ProgramRoles.ProgramFaculty,
@@ -55,10 +55,10 @@ internal static class PlanEditRequestTests
         var approved = new MonthlyPlan { Participation = participation, Year = 2027,
             Month = 1, State = "Onaylandı", Days =
             [new PlannedDay { Date = new(2027, 1, 4), Hours = 7.5m }] };
-        var pastRequest = new MonthlyPlan { Participation = participation, Year = 2026,
+        var currentMonthRequest = new MonthlyPlan { Participation = participation, Year = 2026,
             Month = 11, State = "Düzenleme İstendi", Version = 2,
             Days = [new PlannedDay { Date = new(2026, 11, 23), Hours = 7.5m }] };
-        db.Plans.AddRange(plan, approved, pastRequest);
+        db.Plans.AddRange(plan, approved, currentMonthRequest);
         db.Participations.Add(otherParticipation);
         db.Policies.Add(new ProgramPolicy { EditFromDay = 1, EditUntilDay = 1 });
         db.WeeklyClasses.AddRange(Enumerable.Range(1, 5).Select(weekday =>
@@ -116,9 +116,24 @@ internal static class PlanEditRequestTests
             "İstek bulunmayan başka plan düzenleme penceresi dışında açılmaz");
         Check(await own.Plan(participation.Id, 2026, 11,
                   [new DateOnly(2026, 11, 23)], ["Tam"], [false], true,
-                  "Geçmiş ay düzenlemesi", [], ["09:00"], ["17:00"])
-              is BadRequestObjectResult && pastRequest.Version == 2,
-            "Geçmiş ayın düzenleme isteği öğrenciye geriye dönük yazma hakkı vermez");
+                  "Başlamış ayı düzenleme", [], ["09:00"], ["17:00"])
+              is BadRequestObjectResult && currentMonthRequest.Version == 2,
+            "Başlamış ayın düzenleme isteği öğrenciye yazma hakkı vermez");
+
+        var originalTime = clock.Current;
+        var decemberFourth = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.FromHours(3));
+        clock.Current = decemberFourth;
+        Check(await own.Plan(participation.Id, 2026, 12,
+                  [new DateOnly(2026, 12, 1), .. original.Skip(1)],
+                  original.Select(_ => "Tam").ToArray(), original.Select(_ => false).ToArray(),
+                  true, "Aralık planı", [], original.Select(_ => "09:00").ToArray(),
+                  original.Select(_ => "17:00").ToArray())
+              is BadRequestObjectResult && plan.Version == 1,
+            "4 Aralıkta formdan ayın birinci gününe çalışma eklenemez");
+        Check(await admin.RequestPlanEdit(plan.Id, "Başlamış ay için düzenleme")
+              is ConflictObjectResult && plan.State == "Bekliyor",
+            "Ay başladıktan sonra bekleyen plan öğrenciye yeniden gönderilmez");
+        clock.Current = originalTime;
 
         Check(await own.RequestPlanEdit(plan.Id, "Öğrenci değerlendirme isteği") is
                 StatusCodeResult { StatusCode: 403 } &&
@@ -165,6 +180,11 @@ internal static class PlanEditRequestTests
               await Resubmit(foreign, participation.Id) is StatusCodeResult { StatusCode: 403 } &&
               plan.State == "Düzenleme İstendi",
             "Yalnız planın öğrencisi yeniden gönderim yapar");
+        clock.Current = decemberFourth;
+        Check(await Resubmit(own, participation.Id) is BadRequestObjectResult &&
+              plan.State == "Düzenleme İstendi" && plan.Version == 2,
+            "Ay başladıktan sonra daha önce düzenleme istenmiş plan yeniden gönderilemez");
+        clock.Current = originalTime;
         var evidence = new ProgramAttendance { PlannedDayId = plan.Days[0].Id,
             State = "Open", Hours = 0m, At = clock.GetUtcNow() };
         db.Attendance.Add(evidence);
@@ -192,17 +212,19 @@ internal static class PlanEditRequestTests
         Check(rendered?.PlanReviewNotes.Any(r => r.PlanId == plan.Id &&
               r.Reason == note && r.Version == 2) == true,
             "Öğrenci görünümü sekreterin tarihli gerekçesini yükler");
+        clock.Current = decemberFourth;
         Check(await admin.ApprovePlan(plan.Id, true, "Düzeltme uygun") is
                 RedirectToActionResult && plan.State == "Onaylandı" &&
               plan.Version == 4 &&
               await db.PlanRevisions.CountAsync(r => r.PlanId == plan.Id) == 4,
-            "Yeniden gönderilmiş ilk plan mevcut onay akışıyla sonuçlanır");
+            "Ay başlamadan gönderilmiş plan ay başladıktan sonra onaylanabilir");
 
         Console.WriteLine($"RESULT: {checks} plan edit request checks passed.");
     }
 
     private sealed class FrozenClock(DateTimeOffset now) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => now;
+        public DateTimeOffset Current { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Current;
     }
 }

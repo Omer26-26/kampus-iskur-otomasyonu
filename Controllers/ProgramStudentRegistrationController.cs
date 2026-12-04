@@ -1,4 +1,5 @@
 using System.Data;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using IskurOtomasyonu.Data;
@@ -42,7 +43,7 @@ public sealed class ProgramStudentRegistrationController(
     {
         if (q?.Length > 100 || year is < 0 or > 2100 || page is < 1 or > 10000) return BadRequest();
         q = q?.Trim() ?? "";
-        state = state is "Pending" or "ExistingStudent" or "AlreadyPending" ? state : "";
+        state = state is "Pending" or "Inactive" or "ExistingStudent" or "AlreadyPending" ? state : "";
         var query = db.StudentRegistrationRows.AsNoTracking().Include(row => row.Batch)
             .Where(row => row.Batch.Faculty == Faculty);
         if (q.Length > 0) query = query.Where(row => row.FullName.Contains(q) || row.TcNo.Contains(q));
@@ -61,6 +62,65 @@ public sealed class ProgramStudentRegistrationController(
     [HttpGet]
     public IActionResult Template() => File(StudentRegistrationImportService.Template(),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "ogrenci-kayit-sablonu.xlsx");
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateManual(StudentRegistrationManualInput input)
+    {
+        var row = StudentRegistrationImportService.ManualRow(input.FullName, input.TcNo,
+            input.Department, input.Participation, input.Start);
+        foreach (var error in row.Errors) ModelState.AddModelError(string.Empty, error);
+        if (input.State is not ("Pending" or "Inactive"))
+            ModelState.AddModelError(nameof(input.State), "Kimlik tamamlanacak veya Pasif durumunu seçiniz.");
+        if (!ModelState.IsValid) return ManualError(input, 400);
+
+        var cancellation = HttpContext.RequestAborted;
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
+        var status = (await Statuses([row])).Single();
+        if (status.State != "Pending")
+        {
+            ModelState.AddModelError(string.Empty, status.Message);
+            return ManualError(input, 409);
+        }
+
+        var batch = new StudentRegistrationBatch
+        {
+            Faculty = Faculty, SourceFileName = StudentRegistrationBatch.ManualSource,
+            UploadedBy = access.ActorId, UploadedAt = clock.GetUtcNow().UtcDateTime, RowCount = 1
+        };
+        batch.FileSha256 = Convert.ToHexString(SHA256.HashData(batch.Id.ToByteArray()));
+        batch.Rows.Add(new StudentRegistrationRow
+        {
+            SourceRow = row.SourceRow, FullName = row.FullName, TcNo = row.TcNo,
+            Department = row.Department, IsReserve = row.IsReserve, Start = row.Start!.Value,
+            State = input.State!, ActiveKey = Key(row)
+        });
+        db.StudentRegistrationBatches.Add(batch);
+        db.Audits.Add(new ProgramAudit
+        {
+            Faculty = Faculty, RequestId = HttpContext.TraceIdentifier, Actor = access.ActorId.ToString(),
+            At = batch.UploadedAt, Action = "Manuel öğrenci kaydı eklendi", Record = batch.Id.ToString(),
+            Detail = $"Durum={input.State}"
+        });
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+            await tx.CommitAsync(cancellation);
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(string.Empty, "Kayıt bu sırada başka bir işlemle değişti. Öğrenci kayıtlarını kontrol ediniz.");
+            return ManualError(input, 409);
+        }
+        TempData["ProgramMessage"] = "Manuel öğrenci kaydı eklendi.";
+        return RedirectToAction("Index", "Program", new { view = "registration" });
+    }
+
+    private ViewResult ManualError(StudentRegistrationManualInput input, int statusCode)
+    {
+        var result = View("Manual", input);
+        result.StatusCode = statusCode;
+        return result;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Detail(Guid id)
@@ -195,7 +255,7 @@ public sealed class ProgramStudentRegistrationController(
                         : "T.C. sistemde kayıtlı fakat ad soyad farklı; kopya oluşturulmayacak.");
             if (pendingKeys.Contains(Key(row)))
                 return new StudentRegistrationRowStatus("AlreadyPending", null,
-                    "Bu T.C. ve başlangıç yılı daha önce içe aktarıldı; yeni hazırlık kaydı açılmayacak.");
+                    "Bu T.C. ve başlangıç yılı için bir hazırlık kaydı zaten var.");
             return new StudentRegistrationRowStatus("Pending", null,
                 "Kimlik bilgileri tamamlanana kadar yalnız hazırlık listesinde tutulacak.");
         }).ToList();

@@ -1,0 +1,36 @@
+@model IskurOtomasyonu.Models.StudentRegistrationManualInput
+
+<form asp-controller="ProgramStudentRegistration" asp-action="CreateManual" method="post" class="row g-3">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-7">
+        <label asp-for="FullName" class="form-label">Ad soyad</label>
+        <input asp-for="FullName" class="form-control" minlength="3" maxlength="200" required />
+    </div>
+    <div class="col-md-5">
+        <label asp-for="TcNo" class="form-label">T.C. kimlik numarası</label>
+        <input asp-for="TcNo" class="form-control" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" autocomplete="off" required />
+    </div>
+    <div class="col-12">
+        <label asp-for="Department" class="form-label">Bölüm</label>
+        <input asp-for="Department" class="form-control" minlength="2" maxlength="150" required />
+    </div>
+    <div class="col-sm-4">
+        <label asp-for="Participation" class="form-label">Katılım</label>
+        <select asp-for="Participation" class="form-select" required>
+            <option value="Asil">Asil</option>
+            <option value="Yedek">Yedek</option>
+        </select>
+    </div>
+    <div class="col-sm-4">
+        <label asp-for="Start" class="form-label">Başlangıç</label>
+        <input asp-for="Start" asp-format="{0:yyyy-MM-dd}" type="date" min="2000-01-01" max="2100-12-31" class="form-control" required />
+    </div>
+    <div class="col-sm-4">
+        <label asp-for="State" class="form-label">Durum</label>
+        <select asp-for="State" class="form-select" required>
+            <option value="Pending">Kimlik tamamlanacak</option>
+            <option value="Inactive">Pasif</option>
+        </select>
+    </div>
+    <div class="col-12"><button type="submit" class="btn btn-primary">Öğrenci kaydını ekle</button></div>
+</form>

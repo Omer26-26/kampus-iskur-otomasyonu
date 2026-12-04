@@ -94,11 +94,12 @@
                                     <i class="fa-solid fa-right-to-bracket me-2"></i>
                                     <span>Oturum Aç</span>
                                 </button>
+                                <div class="su-form-help" role="status" data-quick-login-status></div>
 
                                 @if (demoLoginEnabled && AccountConventions.TryParseStudentNumber(quickStudentNo, out _))
                                 {
                                     <button type="button" class="btn btn-outline-primary w-100 mb-3" data-quick-student-no="@quickStudentNo">@quickStudentNo ile hızlı giriş</button>
-                                    <p class="small text-muted mb-3">Tarayıcıda bu hesap için kayıtlı parola varsa giriş alanları doldurulur.</p>
+                                    <p class="small text-muted mb-3">Tarayıcıda bu hesap için kayıtlı parola varsa oturum açılır.</p>
                                 }
 
                                 <!-- Alt Bilgi Linkleri (Fotoğraf 1 Birebir) -->
@@ -170,12 +171,13 @@
                                     <i class="fa-solid fa-right-to-bracket me-2"></i>
                                     <span>Oturum Aç</span>
                                 </button>
+                                <div class="su-form-help" role="status" data-quick-login-status></div>
 
                                 <details class="su-demo-accounts" id="staffQuickLogin" hidden
                                          data-new-staff-username="@newStaffQuickUsername"
                                          data-new-staff-label="@newStaffQuickLabel">
                                     <summary>Hızlı personel girişi</summary>
-                                    <p>Hesabı seçin. Tarayıcıda bu hesap için kayıtlı parola varsa giriş alanları doldurulur.</p>
+                                    <p>Hesabı seçin. Tarayıcıda bu hesap için kayıtlı parola varsa oturum açılır.</p>
                                     <div class="su-demo-account-list" data-staff-quick-list></div>
                                     <button type="button" class="btn btn-link btn-sm p-0 mt-2" data-staff-quick-clear>Bu tarayıcıdaki listeyi temizle</button>
                                 </details>

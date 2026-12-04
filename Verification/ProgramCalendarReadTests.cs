@@ -165,6 +165,19 @@ internal static class ProgramCalendarReadTests
               !json.Contains("Iban", StringComparison.OrdinalIgnoreCase),
             "Takvim sözleşmesi T.C. ve IBAN taşımaz");
 
+        var decemberFourth = new FrozenClock(new DateTimeOffset(2026, 12, 4, 10, 0, 0,
+            TimeSpan.FromHours(3)));
+        var startedMonthApi = new ProgramCalendarReadController(db, studentAccess, decemberFourth)
+        { ControllerContext = studentApi.ControllerContext };
+        var startedMonth = (await startedMonthApi.Month(own.Id, 2026, 12) as OkObjectResult)?.Value
+            as ProgramApiCalendarMonth;
+        Check(startedMonth is not null && startedMonth.Gunler.All(d => !d.Secilebilir &&
+              d.SecilebilirDilimler.Count == 0) &&
+              startedMonth.Gunler.Single(d => d.Tarih.Day == 9).NedenKodu == "PLAN_DONEMI_KAPALI" &&
+              startedMonth.Gunler.Single(d => d.Tarih.Day == 15).PlanGunu?.PlanGunuKimligi ==
+                  approved.Days.Single(d => d.Date.Day == 15).Id,
+            "4 Aralıkta ayın kalan günleri de seçime kapanır ve onaylı plan okunur");
+
         student.Active = false;
         await db.SaveChangesAsync();
         var passive = (await studentApi.Month(own.Id, 2026, 12) as OkObjectResult)?.Value
@@ -219,6 +232,17 @@ internal static class ProgramCalendarReadTests
               ProgramRules.ValidatePlanMonthAccess(2027, 2, new ProgramPolicy(),
                   clock.GetUtcNow(), false) == "Bu dönem için plan oluşturma henüz açılmadı.",
             "Ayrıştırılan aylık erişim kuralı mevcut plan penceresini korur");
+        var istanbulMidnight = new DateTimeOffset(2026, 11, 30, 21, 0, 0, TimeSpan.Zero);
+        var defaultPolicy = new ProgramPolicy();
+        Check(ProgramRules.ValidatePlanMonthAccess(2026, 12, defaultPolicy,
+                  istanbulMidnight.AddTicks(-1), manager: false) is null &&
+              ProgramRules.ValidatePlanMonthAccess(2026, 12, defaultPolicy,
+                  istanbulMidnight, manager: false) is not null &&
+              ProgramRules.ValidatePlanMonthAccess(2026, 11, defaultPolicy,
+                  decemberFourth.GetUtcNow(), manager: false) is not null &&
+              ProgramRules.ValidatePlanMonthAccess(2027, 1, defaultPolicy,
+                  decemberFourth.GetUtcNow(), manager: false) is null,
+            "Türkiye saatiyle ay başlangıcı son andır; yıl geçişinde gelecek ay seçilebilir");
 
         // Route/filter check through the real ASP.NET Core pipeline.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions

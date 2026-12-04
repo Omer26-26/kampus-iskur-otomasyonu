@@ -38,7 +38,7 @@ internal static class ProgramPlanDraftApiTests
         await accounts.Database.EnsureCreatedAsync();
         await accounts.Database.ExecuteSqlRawAsync(
             "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
-        var clock = new FrozenClock(new DateTimeOffset(2026, 12, 2, 10, 0, 0,
+        var clock = new FrozenClock(new DateTimeOffset(2026, 11, 2, 10, 0, 0,
             TimeSpan.FromHours(3)));
         var student = new ProgramStudent { Name = "Sentetik taslak öğrencisi",
             StudentNo = "233301971", TcNo = "10000009711",
@@ -127,6 +127,17 @@ internal static class ProgramPlanDraftApiTests
         Check(await ownApi.Save(own.Id, 2026, 12, Input(dates), default)
             is OkObjectResult && await db.PlanDrafts.SingleAsync() is { Revision: 2 },
             "Aynı taslak PUT işlemi idempotenttir");
+        var originalTime = clock.Current;
+        clock.Current = new DateTimeOffset(2026, 11, 30, 21, 0, 0, TimeSpan.Zero);
+        Check(await ownApi.Submit(ready.DraftId!.Value, default) is ObjectResult { StatusCode: 400 },
+            "Türkiye'de ayın ilk anında REST taslak gönderimi kapanır");
+        clock.Current = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.FromHours(3));
+        Check(await ownApi.Save(own.Id, 2026, 12, Input(new DateOnly(2026, 12, 1)), default)
+                is ObjectResult { StatusCode: 409 } &&
+            await ownApi.Submit(ready.DraftId.Value, default) is ObjectResult { StatusCode: 400 } &&
+            await db.PlanDrafts.SingleAsync() is { Revision: 2 } && await db.Plans.CountAsync() == 0,
+            "4 Aralıkta Aralık taslağı güncellenemez veya gönderilemez, eski taslak korunur");
+        clock.Current = originalTime;
         async Task<ProgramPlanFailure?> InvalidSubmission(params DateOnly[] invalidDates)
         {
             try
@@ -375,5 +386,8 @@ internal static class ProgramPlanDraftApiTests
     }
 
     private sealed class FrozenClock(DateTimeOffset now) : TimeProvider
-    { public override DateTimeOffset GetUtcNow() => now; }
+    {
+        public DateTimeOffset Current { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Current;
+    }
 }

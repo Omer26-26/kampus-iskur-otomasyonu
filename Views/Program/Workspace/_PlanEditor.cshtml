@@ -1,4 +1,5 @@
 @model IskurOtomasyonu.Models.PlanEditorViewModel
+@using IskurOtomasyonu.Services
 @{
     var dashboard = Model.Dashboard;
     var participation = Model.Participation;
@@ -9,7 +10,26 @@
     var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
     var first = new DateOnly(dashboard.Year, dashboard.Month, 1);
     var offset = ((int)first.DayOfWeek + 6) % 7;
+    var today = dashboard.QrToday;
+    var monthError = ProgramRules.ValidatePlanMonthAccess(dashboard.Year, dashboard.Month,
+        dashboard.Policy, today, manager: false, requestedEdit: saved?.State == "Düzenleme İstendi");
 }
+@if (monthError is not null)
+{
+    var nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+    <div class="alert alert-info mt-3" role="status">
+        <p class="mb-0">@monthError</p>
+        @if (ProgramRules.PlanMonthHasStarted(dashboard.Year, dashboard.Month, today) &&
+            ProgramRules.ValidatePlanMonthAccess(nextMonth.Year, nextMonth.Month, dashboard.Policy, today, manager: false) is null &&
+            participation.Start < nextMonth.AddMonths(1) &&
+            (participation.PlannedEnd is null || participation.PlannedEnd >= nextMonth))
+        {
+            <a asp-controller="Program" asp-action="Index" asp-route-view="plan" asp-route-year="@nextMonth.Year" asp-route-month="@nextMonth.Month" class="alert-link">@nextMonth.ToString("MMMM yyyy", culture) planını aç</a>
+        }
+    </div>
+}
+else
+{
 <details open class="plan-editor-shell mt-3">
     <summary>@(saved?.State == "Düzenleme İstendi" ? "Planı düzenle ve yeniden gönder" : "Aylık çalışma planı oluştur / düzelt")</summary>
     @if (!scheduleReady)
@@ -85,3 +105,4 @@
         </dialog>
     </form>
 </details>
+}

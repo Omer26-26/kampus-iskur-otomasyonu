@@ -5,15 +5,22 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var selected=Model.SelectedView;
-    var screen=ProgramWorkspace.Screens[selected];
-    if(selected=="overview") screen=(ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle),ProgramWorkspace.ScopeDescription(Model.Role));
-    if(selected=="calendar" && Model.Role!="STUDENT") screen=("Birim takvimi","Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri.");
-    if(selected=="registration" && Model.Role=="SECRETARY") screen=("Excel öğrenci kayıtları","Öğrenci kayıtlarını Excel dosyasından içe aktarın ve durumlarını izleyin.");
+    (string Title, string Description) ScreenFor(string view) => view switch {
+        "overview" => (ProgramWorkspace.HomeTitle(Model.Role, Model.StaffTitle), ProgramWorkspace.ScopeDescription(Model.Role)),
+        "calendar" when Model.Role != ProgramRoles.Student => ("Birim takvimi", "Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri."),
+        "registration" when Model.Role == ProgramRoles.Secretary => ("Öğrenci kayıtları", "Manuel kayıt ekleyin veya Excel ile toplu yükleyin."),
+        _ => ProgramWorkspace.Screens[view]
+    };
+    var screen = ScreenFor(selected);
     ViewData["Title"]=screen.Title;
     var roleName=Model.Role switch {"STUDENT"=>"Öğrenci","RESPONSIBLE_STAFF"=>"Sorumlu personel","UNIT_RESPONSIBLE"=>"Birim sorumlusu","SECRETARY"=>"Fakülte sekreteri",_=>"Sistem yöneticisi"};
     var recordViews = new[] { "registration", "plan", "leave", "attendance", "tasks" }
         .Where(view => ProgramWorkspace.Allows(Model.Role, view)).ToArray();
-    var descriptions=System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.Where(x=>ProgramWorkspace.Allows(Model.Role,x.Key)).ToDictionary(x=>x.Key,x=>new{Title=x.Key=="overview"?ProgramWorkspace.HomeTitle(Model.Role,Model.StaffTitle):x.Key=="calendar"&&Model.Role!="STUDENT"?"Birim takvimi":x.Key=="registration"&&Model.Role=="SECRETARY"?"Excel öğrenci kayıtları":x.Value.Title,Description=x.Key=="overview"?ProgramWorkspace.ScopeDescription(Model.Role):x.Key=="calendar"&&Model.Role!="STUDENT"?"Yetki alanınızdaki öğrencilerin çalışma, izin, devam ve görev tarihleri.":x.Key=="registration"&&Model.Role=="SECRETARY"?"Öğrenci kayıtlarını Excel dosyasından içe aktarın ve durumlarını izleyin.":x.Value.Description}));
+    var descriptions = System.Text.Json.JsonSerializer.Serialize(ProgramWorkspace.Screens.Keys
+        .Where(view => ProgramWorkspace.Allows(Model.Role, view)).ToDictionary(view => view, view => {
+            var item = ScreenFor(view);
+            return new { item.Title, item.Description };
+        }));
 }
 <div class="container py-4 su-program program-product" data-user-role="@Model.Role" data-initial-view="@selected" data-workspace-screens="@descriptions">
     <header class="program-heading">
@@ -27,6 +34,9 @@
         <partial name="Workspace/_Overview" model="Model"/>
         @if (Model.Role == ProgramRoles.Secretary) {
             <partial name="Workspace/_PlanReviewQueue" model="Model" />
+        }
+        else if (Model.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff) {
+            <partial name="Workspace/_UnitPendingPlans" model="Model.UnitPendingPlans" />
         }
         <partial name="Workspace/_RoleHome" model="Model"/>
     </section>

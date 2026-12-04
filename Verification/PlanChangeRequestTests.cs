@@ -26,7 +26,7 @@ internal static class PlanChangeRequestTests
         await accounts.Database.ExecuteSqlRawAsync(
             "CREATE TABLE OgrenciHesapBaglantilari (HesapId TEXT PRIMARY KEY, ProgramOgrenciId TEXT NOT NULL, UyeId TEXT NOT NULL)");
 
-        var clock = new FrozenClock(new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.FromHours(3)));
+        var clock = new FrozenClock(new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.FromHours(3)));
         var student = new ProgramStudent
         {
             TcNo = "10000004001", StudentNo = "233301401", Name = "Plan Değişiklik Öğrencisi",

@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace IskurOtomasyonu.Models;
 
-// Excel is an intake source, not an identity provider. A row here never grants
-// a student account or starts a program participation.
+// Intake rows store registration information until student identity is complete.
 public sealed class StudentRegistrationBatch
 {
+    public const string ManualSource = "Manuel kayıt";
     public Guid Id { get; set; } = Guid.NewGuid();
     [Required, MaxLength(200)] public string Faculty { get; set; } = "";
     [Required, MaxLength(255)] public string SourceFileName { get; set; } = "";
@@ -29,14 +29,33 @@ public sealed class StudentRegistrationRow
     public bool IsReserve { get; set; }
     public DateOnly Start { get; set; }
     [Required, MaxLength(26)] public string Iban { get; set; } = "";
-    // Pending, ExistingStudent, AlreadyPending. Only Pending has ActiveKey.
+    // Pending and Inactive hold the key of a unique intake record.
     [Required, MaxLength(30)] public string State { get; set; } = "Pending";
     [MaxLength(50)] public string? ActiveKey { get; set; }
     public Guid? StudentId { get; set; }
     public ProgramStudent? Student { get; set; }
 }
 
-public sealed record StudentRegistrationRowStatus(string State, Guid? StudentId, string Message);
+public sealed record StudentRegistrationRowStatus(string State, Guid? StudentId, string Message)
+{
+    public static string Label(string state) => state switch
+    {
+        "ExistingStudent" => "Sistemde mevcut",
+        "AlreadyPending" => "Önceden kaydedildi",
+        "Inactive" => "Pasif",
+        _ => "Kimlik tamamlanacak"
+    };
+}
+
+public sealed class StudentRegistrationManualInput
+{
+    public string? FullName { get; set; }
+    public string? TcNo { get; set; }
+    public string? Department { get; set; }
+    public string? Participation { get; set; } = "Asil";
+    public DateOnly? Start { get; set; }
+    public string? State { get; set; } = "Pending";
+}
 
 public sealed record StudentRegistrationPreviewLine(
     IskurOtomasyonu.Services.StudentRegistrationImportRow Source,

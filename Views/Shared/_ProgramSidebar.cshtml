@@ -30,11 +30,13 @@
     @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("profile","Profilim","person-circle"),("registration","Öğrenci kaydı","person-vcard"),("calendar","Takvimim","calendar-week"),("plan","Çalışma planı","calendar3"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
         if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
         var values=new Dictionary<string,string?>(routes){["view"]=item.Item1};
+        var active = dashboard && current == item.Item1 || item.Item1 == "registration" && controller == "ProgramStudentRegistration";
         var searchFeatures=item.Item1 switch {
             "overview" when role == ProgramRoles.Secretary => "Dönem özeti|Bekleyen işlemler|Bekleyen plan kararları~plan onayı,düzeltme iste|Son hareketler",
+            "overview" when role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff => "Dönem özeti|Bekleyen işlemler|Bekleyen çalışma planları~plan bekliyor,plan durumu|Son hareketler",
             "overview" => "Dönem özeti|Bekleyen işlemler|Son hareketler",
             "profile" => "Öğrenci bilgilerim|Ders bilgilerim|İletişim bilgilerim",
-            "registration" when role=="SECRETARY" => "Excel ile öğrenci kaydı~excel yükle,öğrenci içe aktar|Kayıt durumları",
+            "registration" when role=="SECRETARY" => "Manuel öğrenci ekle|Excel ile öğrenci kaydı~öğrenci yükle,öğrenci içe aktar|Kayıt durumları",
             "registration" when student => "Öğrenci profili|Kayıt ve belgeler~evrak,başvuru belgeleri|Katılım durumu",
             "registration" => "Öğrenci kayıtları|Katılım başlangıcı",
             "calendar" => "Aylık takvim|Haftalık takvim|Ders tarihleri|Sınav tarihleri|Onaylı çalışma günleri",
@@ -48,7 +50,7 @@
             "reports" => "Dönem raporu|Çalışma ve izin özeti|Planlanan ve gerçekleşen saatler",
             _ => ""
         };
-        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" data-search-features="@searchFeatures" class="@(dashboard&&current==item.Item1?"active":null)" aria-current="@(dashboard&&current==item.Item1?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @(item.Item1=="calendar" && !student ? "Birim takvimi" : item.Item1=="registration" && role=="SECRETARY" ? "Excel öğrenci kayıtları" : item.Item2)</a>
+        <a asp-controller="Program" asp-action="Index" asp-all-route-data="values" data-workspace-view="@item.Item1" data-search-features="@searchFeatures" class="@(active?"active":null)" aria-current="@(active?"page":null)"><i class="bi bi-@item.Item3" aria-hidden="true"></i> @(item.Item1=="calendar" && !student ? "Birim takvimi" : item.Item1=="registration" && role=="SECRETARY" ? "Öğrenci kayıtları" : item.Item2)</a>
     }
     @if(role is "SECRETARY" or "UNIT_RESPONSIBLE"){
         <a asp-controller="UnitHierarchy" asp-action="Index" data-search-features="@(role=="SECRETARY"?(canProvisionAccounts?"Personel hesabı oluştur|Üst birim aç|Üst birim sorumlusunu değiştir":"Üst birim aç|Üst birim sorumlusunu değiştir"):"Alt birim aç|Alt birime öğrenci ata|Alt birim personelini değiştir")" class="@(controller=="UnitHierarchy"?"active":null)"><i class="bi bi-diagram-3" aria-hidden="true"></i> Birim ve sorumlu yönetimi</a>
