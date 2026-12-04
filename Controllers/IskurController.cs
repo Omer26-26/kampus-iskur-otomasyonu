@@ -54,7 +54,7 @@ namespace IskurOtomasyonu.Controllers
             ViewBag.Faculties = FacultyConstants.Faculties;
             ViewBag.Redirect = redirect;
             ViewBag.OpenStudentLogin = true;
-            ViewBag.StudentLoginEmail = model.LoginModel?.Email?.Trim().Split('@')[0];
+            ViewBag.StudentLoginEmail = model.LoginModel?.Email?.Trim();
 
             var email = model.LoginModel?.Email?.Trim();
             var password = model.LoginModel?.Password?.Trim();
@@ -62,7 +62,7 @@ namespace IskurOtomasyonu.Controllers
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 model.ActiveTab = "login";
-                ViewBag.LoginError = "Lütfen öğrenci numaranızı ve şifrenizi giriniz.";
+                ViewBag.LoginError = "Lütfen öğrenci numaranızı veya e-posta adresinizi ve şifrenizi giriniz.";
                 return View("~/Views/Home/Index.cshtml", model);
             }
 
@@ -70,7 +70,7 @@ namespace IskurOtomasyonu.Controllers
             if (student == null || HostedDemoAccountCatalog.IsHostedStudent(student.Id))
             {
                 model.ActiveTab = "login";
-                ViewBag.LoginError = "Öğrenci numarası veya şifre hatalı! Bilgilerinizi kontrol edip tekrar deneyiniz.";
+                ViewBag.LoginError = "Giriş bilgileri hatalı. Bilgilerinizi kontrol edip tekrar deneyiniz.";
                 return View("~/Views/Home/Index.cshtml", model);
             }
 

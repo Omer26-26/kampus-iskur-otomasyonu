@@ -58,6 +58,47 @@ function switchLoginRole(role) {
             }
         }
 
+        var quickPasswordRequest;
+
+        function normalizeQuickLogin(login, role) {
+            var normalized = typeof login === 'string' ? login.trim().toLowerCase() : '';
+            var staffAlias = role === 'admin' && normalized.match(/^([a-z0-9._+-]*[a-z][a-z0-9._+-]*)@selcuk\.edu\.tr$/);
+            return staffAlias ? staffAlias[1] : normalized;
+        }
+
+        async function fillQuickLogin(role, login, usernameInput, passwordInput) {
+            quickPasswordRequest?.abort();
+            switchLoginRole(role);
+            var expectedLogin = normalizeQuickLogin(login, role);
+            if (!expectedLogin || !usernameInput || !passwordInput) return;
+
+            var sameAccount = normalizeQuickLogin(usernameInput.value, role) === expectedLogin;
+            usernameInput.value = login;
+            if (!sameAccount) passwordInput.value = '';
+            if (passwordInput.type === 'text') {
+                var revealButton = passwordInput.parentElement?.querySelector('.su-addon-action');
+                if (revealButton) togglePassVisibility(passwordInput.id, revealButton);
+                else passwordInput.type = 'password';
+            }
+            passwordInput.focus();
+
+            var credentials = window.navigator?.credentials;
+            if (passwordInput.value || !window.isSecureContext ||
+                typeof window.PasswordCredential !== 'function' || !credentials?.get) return;
+
+            var request = new AbortController();
+            quickPasswordRequest = request;
+            try {
+                var credential = await credentials.get({ password: true, mediation: 'optional', signal: request.signal });
+                if (!request.signal.aborted && !passwordInput.value && credential?.type === 'password' &&
+                    normalizeQuickLogin(usernameInput.value, role) === expectedLogin &&
+                    normalizeQuickLogin(credential.id, role) === expectedLogin && typeof credential.password === 'string') {
+                    passwordInput.value = credential.password;
+                }
+            } catch (_) { /* Manual entry remains available when the password manager is dismissed. */ }
+            finally { if (quickPasswordRequest === request) quickPasswordRequest = null; }
+        }
+
         function initializeStaffQuickLogin() {
             var container = document.getElementById('staffQuickLogin');
             if (!container) return;
@@ -76,7 +117,7 @@ function switchLoginRole(role) {
                 return entry && typeof entry.username === 'string' &&
                     /^(?:[a-z0-9]+(?:[._+-][a-z0-9]+)*@selcuk\.edu\.tr|[0-9]{9})$/.test(entry.username) &&
                     typeof entry.label === 'string' && entry.label.length <= 200;
-            }).slice(0, 8);
+            }).slice(0, 8).map(function(entry) { return { username: entry.username, label: entry.label }; });
 
             var newUsername = container.dataset.newStaffUsername || '';
             var newLabel = container.dataset.newStaffLabel || '';
@@ -94,7 +135,7 @@ function switchLoginRole(role) {
                     var button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'su-demo-account';
-                    button.setAttribute('aria-label', entry.label + ' hesabının kullanıcı adını doldur');
+                    button.setAttribute('aria-label', entry.label + ' hesabının giriş bilgilerini doldur');
                     var label = document.createElement('strong');
                     label.textContent = entry.label;
                     var username = document.createElement('span');
@@ -104,10 +145,7 @@ function switchLoginRole(role) {
                     icon.setAttribute('aria-hidden', 'true');
                     button.append(label, username, icon);
                     button.addEventListener('click', function() {
-                        switchLoginRole('admin');
-                        usernameInput.value = entry.username;
-                        passwordInput.value = '';
-                        passwordInput.focus();
+                        return fillQuickLogin('admin', entry.username, usernameInput, passwordInput);
                     });
                     list.append(button);
                 });
@@ -124,11 +162,8 @@ function switchLoginRole(role) {
             initializeStaffQuickLogin();
             document.querySelectorAll('[data-quick-student-no]').forEach(function(button) {
                 button.addEventListener('click', function() {
-                    switchLoginRole('student');
-                    var studentNo = document.getElementById('studentLoginEmail');
-                    var password = document.getElementById('studentLoginPass');
-                    if (studentNo) studentNo.value = button.dataset.quickStudentNo || '';
-                    if (password) password.focus();
+                    return fillQuickLogin('student', button.dataset.quickStudentNo,
+                        document.getElementById('studentLoginEmail'), document.getElementById('studentLoginPass'));
                 });
             });
             var loginModal = document.getElementById('suLoginModal');

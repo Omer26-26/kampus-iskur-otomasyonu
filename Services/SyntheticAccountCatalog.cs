@@ -36,11 +36,10 @@ public static class SyntheticAccountCatalog
         Guid.Parse("7babe1d6-6e51-426e-b0b9-4e0bacbd2b9c")
     ];
 
-    // The earlier hosted preview students still exist in some databases.
-    // Their account IDs may have been retired while their program records remain.
+    // Includes retired preview identities and individually provisioned test students.
     public static readonly string[] AllSyntheticStudentNumbers =
     [
-        "990101901", "990101902", "990101903", "990101904"
+        "990101901", "990101902", "990101903", "990101904", "990101905"
     ];
 
     public static SyntheticAccount? Find(string? key) =>

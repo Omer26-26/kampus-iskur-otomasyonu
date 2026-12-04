@@ -68,11 +68,10 @@
                                 }
 
                                 <div class="su-field-group mb-3">
-                                    <label for="studentLoginEmail" class="su-field-label">Öğrenci numarası</label>
+                                    <label for="studentLoginEmail" class="su-field-label">Öğrenci numarası veya e-posta</label>
                                     <div class="su-input-with-addon">
                                         <div class="su-addon-icon"><i class="fa-solid fa-user"></i></div>
-                                        <input type="text" name="LoginModel.Email" id="studentLoginEmail" value="@ViewBag.StudentLoginEmail" class="su-input-field" inputmode="numeric" maxlength="9" pattern="[0-9]{4}(01|11)[0-9]{3}" autocomplete="username" required />
-                                        <span class="su-domain-badge su-domain-badge--blue">@@ogr.selcuk.edu.tr</span>
+                                        <input type="text" name="LoginModel.Email" id="studentLoginEmail" value="@ViewBag.StudentLoginEmail" class="su-input-field" inputmode="email" maxlength="150" autocomplete="username" autocapitalize="none" spellcheck="false" required />
                                     </div>
                                 </div>
 
@@ -99,7 +98,7 @@
                                 @if (demoLoginEnabled && AccountConventions.TryParseStudentNumber(quickStudentNo, out _))
                                 {
                                     <button type="button" class="btn btn-outline-primary w-100 mb-3" data-quick-student-no="@quickStudentNo">@quickStudentNo ile hızlı giriş</button>
-                                    <p class="small text-muted mb-3">Öğrenci numarası doldurulur; giriş için parolanızı yazın.</p>
+                                    <p class="small text-muted mb-3">Tarayıcıda bu hesap için kayıtlı parola varsa giriş alanları doldurulur.</p>
                                 }
 
                                 <!-- Alt Bilgi Linkleri (Fotoğraf 1 Birebir) -->
@@ -176,7 +175,7 @@
                                          data-new-staff-username="@newStaffQuickUsername"
                                          data-new-staff-label="@newStaffQuickLabel">
                                     <summary>Hızlı personel girişi</summary>
-                                    <p>Bu tarayıcıda oluşturduğunuz hesabı seçin; kullanıcı adı doldurulur. Giriş için parolanızı yazın.</p>
+                                    <p>Hesabı seçin. Tarayıcıda bu hesap için kayıtlı parola varsa giriş alanları doldurulur.</p>
                                     <div class="su-demo-account-list" data-staff-quick-list></div>
                                     <button type="button" class="btn btn-link btn-sm p-0 mt-2" data-staff-quick-clear>Bu tarayıcıdaki listeyi temizle</button>
                                 </details>

@@ -210,9 +210,9 @@ namespace IskurOtomasyonu.Models
 
     public class StudentLoginViewModel
     {
-        [Required(ErrorMessage = "Öğrenci numarası zorunludur.")]
-        [RegularExpression(AccountConventions.StudentNumberPattern, ErrorMessage=AccountConventions.StudentNumberMessage)]
-        [Display(Name = "Öğrenci numarası")]
+        [Required(ErrorMessage = "Öğrenci numarası veya e-posta adresi zorunludur.")]
+        [StringLength(150)]
+        [Display(Name = "Öğrenci numarası veya e-posta")]
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Şifre zorunludur.")]
