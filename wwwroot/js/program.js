@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cleanUrl.searchParams.delete('token');
         history.replaceState(history.state, '', cleanUrl);
     }
-    root.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', async event => {
+    root.querySelectorAll('form[method=post]:not([data-native-submit])').forEach(form => form.addEventListener('submit', async event => {
         event.preventDefault();
         const submitter = event.submitter;
         // The plan's own submit handler creates aligned dates/slots/classes fields.
@@ -198,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Retain entered values on request failures and warn before leaving edited forms.
 document.addEventListener('DOMContentLoaded', () => {
     const dirtyForms = new Set();
-    document.querySelectorAll('.su-program form[method="post"]').forEach(form => {
+    document.querySelectorAll('.su-program form[method="post"]:not([data-native-submit])').forEach(form => {
         form.addEventListener('input', () => dirtyForms.add(form));
         form.addEventListener('change', () => dirtyForms.add(form));
         form.addEventListener('saved', () => dirtyForms.delete(form));

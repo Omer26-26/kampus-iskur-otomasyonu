@@ -192,7 +192,7 @@ public sealed class ProgramPlanSubmissionService(
     public async Task<(Guid PlanId, int Version)> RequestEditAsync(Guid planId,
         string? note, string requestId, CancellationToken cancellationToken = default)
     {
-        if (access.Role != ProgramRoles.Secretary)
+        if (access.Role is not (ProgramRoles.Secretary or ProgramRoles.UnitResponsible))
             throw new ProgramPlanFailure(403, "Plan düzenleme isteği yetkisi yok.");
         if (string.IsNullOrWhiteSpace(note) || note.Length > 2000)
             throw new ProgramPlanFailure(400, "Düzenleme isteği için 1–2000 karakterlik gerekçe giriniz.");
@@ -201,8 +201,14 @@ public sealed class ProgramPlanSubmissionService(
         var plan = await db.Plans.Include(p => p.Days).Include(p => p.Exclusions)
             .Include(p => p.Participation).ThenInclude(p => p.Student)
             .SingleOrDefaultAsync(p => p.Id == planId &&
-                Scoped.Select(s => s.Id).Contains(p.ParticipationId), cancellationToken);
+                p.Participation.Student.Faculty == ProgramFaculty, cancellationToken);
         if (plan is null) throw new ProgramPlanFailure(403, "Plan kapsam dışında.");
+        if (plan.Days.Count == 0) throw new ProgramPlanFailure(409, "Çalışma günü bulunmayan plan incelenemez.");
+        if (access.Role == ProgramRoles.UnitResponsible)
+            foreach (var date in plan.Days.Select(day => day.Date).Distinct())
+                if (!await access.Scope(db.Participations.AsNoTracking(), date)
+                    .AnyAsync(p => p.Id == plan.ParticipationId, cancellationToken))
+                    throw new ProgramPlanFailure(403, "Planın tüm günleri birim yetki alanınızda olmalıdır.");
         if (plan.State != "Bekliyor") throw new ProgramPlanFailure(409,
             "Yalnız bekleyen ilk plan için düzenleme istenebilir.");
         if (!plan.Participation.Student.Active || plan.Participation.End is not null)
@@ -232,7 +238,7 @@ public sealed class ProgramPlanSubmissionService(
             db.Messages.Add(new ProgramMessage
             {
                 Faculty = ProgramFaculty, SenderId = access.ActorId,
-                SenderRole = ProgramRoles.Secretary, RecipientId = recipient,
+                SenderRole = access.Role, RecipientId = recipient,
                 RecipientRole = ProgramRoles.Student,
                 ParticipationId = plan.ParticipationId,
                 RelatedKind = "Plan", RelatedRecordId = plan.Id,

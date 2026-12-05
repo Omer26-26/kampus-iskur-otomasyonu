@@ -17,10 +17,10 @@
 </div>
 <section class="product-panel mt-3">
         <div class="product-panel-heading"><h2>Son öğrenci kayıtları</h2><p>Excel ve manuel girişlerden son 20 kayıt.</p></div>
-        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ad soyad</th><th>T.C.</th><th>Bölüm</th><th>Katılım</th><th>Başlangıç</th><th>Durum</th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ad soyad</th><th>Öğrenci no</th><th>T.C.</th><th>Bölüm</th><th>Katılım</th><th>Başlangıç</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
             @foreach(var row in Model.Rows)
             {
-                var label = StudentRegistrationRowStatus.Label(row.State);
+                var label = row.Student is null ? StudentRegistrationRowStatus.Label(row.State) : row.Student.Active ? "Aktif" : "Pasif";
                 Guid? participationId = null;
                 if (row.StudentId is Guid linkedId && Model.ParticipationIds.TryGetValue(linkedId, out var foundId)) participationId = foundId;
                 <tr>
@@ -31,10 +31,17 @@
                         { <button type="button" class="student-name-link" data-student-detail-student-id="@selectedStudentId">@row.FullName</button> }
                         else { @row.FullName }
                     </td>
-                    <td>@row.TcNo</td><td>@row.Department</td><td>@(row.IsReserve ? "Yedek" : "Asil")</td>
+                    <td>@(row.Student?.StudentNo ?? "—")</td><td>@row.TcNo</td><td>@row.Department</td><td>@(row.IsReserve ? "Yedek" : "Asil")</td>
                     <td>@row.Start.ToString("dd.MM.yyyy")</td><td>@label</td>
+                    <td>@if(row.Batch.SourceFileName == StudentRegistrationBatch.ManualSource && row.Student is not null){
+                        <form asp-controller="ProgramStudentRegistration" asp-action="SetManualActive" method="post" data-native-submit="true">
+                            <input type="hidden" name="id" value="@row.Id" />
+                            @if(row.Student.Active){<button name="active" value="false" class="btn btn-outline-secondary btn-sm">Pasif yap</button>}
+                            else{<button name="active" value="true" class="btn btn-outline-success btn-sm">Aktif yap</button>}
+                        </form>
+                    }</td>
                 </tr>
             }
-            @if(Model.Rows.Count == 0){<tr><td colspan="6" class="text-muted">Henüz öğrenci kaydı yok.</td></tr>}
+            @if(Model.Rows.Count == 0){<tr><td colspan="8" class="text-muted">Henüz öğrenci kaydı yok.</td></tr>}
         </tbody></table></div>
 </section>

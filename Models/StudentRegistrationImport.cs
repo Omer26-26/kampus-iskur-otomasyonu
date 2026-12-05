@@ -42,6 +42,7 @@ public sealed record StudentRegistrationRowStatus(string State, Guid? StudentId,
     {
         "ExistingStudent" => "Sistemde mevcut",
         "AlreadyPending" => "Önceden kaydedildi",
+        "Active" => "Aktif",
         "Inactive" => "Pasif",
         _ => "Kimlik tamamlanacak"
     };
@@ -51,10 +52,10 @@ public sealed class StudentRegistrationManualInput
 {
     public string? FullName { get; set; }
     public string? TcNo { get; set; }
+    public string? StudentNo { get; set; }
     public string? Department { get; set; }
     public string? Participation { get; set; } = "Asil";
     public DateOnly? Start { get; set; }
-    public string? State { get; set; } = "Pending";
 }
 
 public sealed record StudentRegistrationPreviewLine(

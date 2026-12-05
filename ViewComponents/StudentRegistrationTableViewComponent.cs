@@ -13,7 +13,7 @@ public sealed class StudentRegistrationTableViewComponent(ProgramDbContext db, P
     {
         if (access.Role != ProgramRoles.Secretary || access.Faculty != ProgramRoles.ProgramFaculty)
             return Content("");
-        var rows = await db.StudentRegistrationRows.AsNoTracking().Include(row => row.Batch)
+        var rows = await db.StudentRegistrationRows.AsNoTracking().Include(row => row.Batch).Include(row => row.Student)
             .Where(row => row.Batch.Faculty == ProgramRoles.ProgramFaculty)
             .OrderByDescending(row => row.Batch.UploadedAt).ThenBy(row => row.SourceRow)
             .Take(20).ToListAsync(ViewContext.HttpContext.RequestAborted);

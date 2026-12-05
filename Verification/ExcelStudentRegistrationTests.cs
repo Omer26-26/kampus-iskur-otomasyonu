@@ -15,8 +15,10 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class ExcelStudentRegistrationTests
 {
@@ -60,6 +62,8 @@ internal static class ExcelStudentRegistrationTests
         await using var db = new ProgramDbContext(new DbContextOptionsBuilder<ProgramDbContext>()
             .UseSqlite(programConnection).Options);
         await db.Database.EnsureCreatedAsync();
+        foreach (var entityType in new[] { typeof(MemberViewModel), typeof(SqlStudentEntity), typeof(StudentAccountLink) })
+            await CreateExcludedTable(db, entityType);
         await using var accountConnection = new SqliteConnection("Data Source=:memory:");
         await accountConnection.OpenAsync();
         await using var accounts = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -101,7 +105,7 @@ internal static class ExcelStudentRegistrationTests
             session.SetString(LoginController.AdminSessionKey, "true");
             var context = new DefaultHttpContext { Session = session, RequestServices = services };
             return new ProgramStudentRegistrationController(db, new ProgramAccess(accounts, db),
-                cache, TimeProvider.System)
+                cache, TimeProvider.System, NullLogger<ProgramStudentRegistrationController>.Instance)
             {
                 ControllerContext = new ControllerContext
                 {
@@ -162,37 +166,53 @@ internal static class ExcelStudentRegistrationTests
         Check(changedPage?.Lines.Single().Status.State == "AlreadyPending",
             "A changed workbook does not create a second pending row for the same T.C. and year");
 
-        StudentRegistrationManualInput Manual(string tc, string state = "Inactive") => new()
+        StudentRegistrationManualInput Manual(string tc, string number = "263301123") => new()
         {
             FullName = "Manuel Deneme Öğrencisi", Department = "Bilgisayar Mühendisliği",
-            TcNo = tc, Participation = "Yedek", Start = new(2026, 12, 1), State = state
+            TcNo = tc, StudentNo = number, Participation = "Yedek", Start = new(2026, 12, 1)
         };
         Check(await controller.CreateManual(Manual("10000000382")) is RedirectToActionResult
               { ControllerName: "Program", RouteValues: { } values } && Equals(values["view"], "registration"),
             "Manual form saves and returns to the Student Records screen");
         var manual = await db.StudentRegistrationRows.AsNoTracking().Include(row => row.Batch)
             .SingleAsync(row => row.TcNo == "10000000382");
+        var created = await db.Students.SingleAsync(s => s.StudentNo == "263301123");
+        var login = await db.LoginStudents.SingleAsync(s => s.StudentNo == created.StudentNo);
+        var legacyMember = await db.LegacyMembers.SingleAsync(m => m.StudentNo == created.StudentNo);
+        var credential = controller.TempData["ManualStudentCredential"] as string;
+        var revealedPassword = credential?.Split("İlk giriş parolası: ").LastOrDefault();
         Check(manual.Batch.SourceFileName == StudentRegistrationBatch.ManualSource &&
-              manual.State == "Inactive" && manual.IsReserve && manual.Phone == "" && manual.Iban == "" &&
-              await db.Students.CountAsync() == 1 && await db.Participations.CountAsync() == 0,
-            "Manual registration keeps the selected type and status without inventing phone, IBAN or enrollment");
+              manual.State == "Inactive" && manual.IsReserve && manual.StudentId == created.Id &&
+              !created.Active && !legacyMember.IsActive && created.DepartmentId != null && await db.Participations.CountAsync() == 0 &&
+              await db.AccountLinks.AnyAsync(link => link.ProgramStudentId == created.Id && link.AccountId == login.Id) &&
+              revealedPassword is not null && StudentPassword.Verify(login.Password, revealedPassword),
+            "Manual registration creates a linked inactive student login and reveals its password once");
         Check(await db.Audits.AnyAsync(row => row.Action == "Manuel öğrenci kaydı eklendi" &&
                   row.Actor == secretary.Id.ToString() && !row.Detail.Contains(manual.TcNo)),
             "Manual registration records its actor without copying the T.C. into the event detail");
         var inactive = (await controller.Index(null, "Inactive") as ViewResult)?.Model as StudentRegistrationIndexPage;
         Check(inactive?.Rows.Single().Id == manual.Id, "The inactive filter includes manually added rows");
-        Check(await controller.CreateManual(Manual(manual.TcNo, "Pending")) is ViewResult { StatusCode: 409 },
+        Check(await controller.SetManualActive(manual.Id, true) is RedirectToActionResult &&
+              await db.Students.AnyAsync(s => s.Id == created.Id && s.Active) &&
+              await db.LegacyMembers.AnyAsync(m => m.Id == legacyMember.Id && m.IsActive) &&
+              await db.Participations.AnyAsync(p => p.StudentId == created.Id && p.IsReserve),
+            "Secretary activates the registered student and starts the selected participation");
+        Check(await controller.SetManualActive(manual.Id, false) is RedirectToActionResult &&
+              await db.Students.AnyAsync(s => s.Id == created.Id && !s.Active) &&
+              await db.LegacyMembers.AnyAsync(m => m.Id == legacyMember.Id && !m.IsActive),
+            "Secretary can mark the same student inactive from the registration list");
+        Check(await controller.CreateManual(Manual(manual.TcNo)) is ViewResult { StatusCode: 409 },
             "Manual re-entry of the same T.C. and year is rejected");
         using var manualCollisionStream = new MemoryStream(Workbook(headers, Row(manual.FullName, manual.TcNo)));
         var manualCollisionFile = new FormFile(manualCollisionStream, 0, manualCollisionStream.Length, "file", "tekrar.xlsx")
         { Headers = new HeaderDictionary() };
         var collisionPage = (await controller.Preview(manualCollisionFile) as ViewResult)?.Model as StudentRegistrationPreviewPage;
-        Check(collisionPage?.Lines.Single().Status.State == "AlreadyPending",
-            "Excel and manual enrollment share duplicate protection");
+        Check(collisionPage?.Lines.Single().Status.State == "ExistingStudent",
+            "Excel import recognizes a manually created student without creating a duplicate");
         controller.ModelState.Clear();
-        Check(await controller.CreateManual(Manual("10000000450", "ExistingStudent")) is ViewResult { StatusCode: 400 } &&
+        Check(await controller.CreateManual(Manual("10000000450", "invalid")) is ViewResult { StatusCode: 400 } &&
               !await db.StudentRegistrationRows.AnyAsync(row => row.TcNo == "10000000450"),
-            "The manual form cannot claim the system-derived existing-student status");
+            "Manual registration rejects an invalid student number with form errors");
         Console.WriteLine($"Excel registration: {count} checks passed.");
     }
 
@@ -200,6 +220,20 @@ internal static class ExcelStudentRegistrationTests
     {
         try { action(); return false; }
         catch (InvalidDataException) { return true; }
+    }
+
+    private static async Task CreateExcludedTable(ProgramDbContext db, Type entityType)
+    {
+        var entity = db.Model.FindEntityType(entityType)!;
+        var name = entity.GetTableName()!;
+        var store = StoreObjectIdentifier.Table(name, entity.GetSchema());
+        static string SqlType(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(bool) ? "INTEGER" : "TEXT";
+        var columns = entity.GetProperties().Select(property =>
+            $"\"{property.GetColumnName(store)}\" {SqlType(property.ClrType)} {(property.IsNullable ? "" : "NOT NULL")}");
+        var key = string.Join(", ", entity.FindPrimaryKey()!.Properties.Select(property =>
+            $"\"{property.GetColumnName(store)}\""));
+        var statement = $"CREATE TABLE \"{name}\" ({string.Join(", ", columns)}, PRIMARY KEY ({key}))";
+        await db.Database.ExecuteSqlRawAsync(statement);
     }
 
     private static byte[] Workbook(string[] headers, params string[][] rows)

@@ -383,32 +383,30 @@ internal static class UnitHierarchyTests
         var workerReports = ReportController(workerAccess, workerA.Id);
         var upperQueue = (await Overview(currentReports)).UnitPendingPlans;
         var workerQueue = (await Overview(workerReports)).UnitPendingPlans;
-        Check(upperQueue.Any(row => row.PlanId == pendingPlan.Id &&
-                row.StudentNo == testStudent.StudentNo && !row.IsChangeRequest &&
-                row.Days.Select(d => d.Date).SequenceEqual([firstWorkDate])) &&
-            workerQueue.Single().PlanId == pendingPlan.Id &&
-            workerQueue.Single().Days.Select(d => d.Date).SequenceEqual([firstWorkDate]),
-            "Üst ve alt birim, sonraki ayın sentetik öğrenci planını yalnız yetkili olduğu tarihle görür");
+        Check(!upperQueue.Any(row => row.PlanId == pendingPlan.Id) && workerQueue.Count == 0,
+            "İki birime bölünen plan karar kuyruğuna girmez; sorumlu personel karar kuyruğunu görmez");
         var branchQueue = (await Overview(previousReports)).UnitPendingPlans;
         var unassignedWorker = ReportController(await Access(workerB.Id), workerB.Id);
-        Check(branchQueue.Single().PlanId == pendingPlan.Id &&
-            branchQueue.Single().Days.Select(d => d.Date).SequenceEqual([movedWorkDate]) &&
+        Check(branchQueue.Count == 0 &&
             (await Overview(unassignedWorker)).UnitPendingPlans.Count == 0,
-            "Başka birim önceki çalışma gününü göremez ve atamasız personel bekleyen plan okuyamaz");
-        Check(upperQueue.Count == 2 &&
+            "Kısmi yetkili birim ve atamasız personel tam plan kararını göremez");
+        Check(upperQueue.Count == 1 &&
             upperQueue.Any(row => row.PlanId == newPlan.Id && row.IsChangeRequest &&
-                row.Days.Select(d => d.Date).SequenceEqual([today])),
-            "Bekleyen düzeltme yürürlükteki günle görünür; taslak, reddedilmiş ve düzeltmesiz planlar listelenmez");
+                row.Days.Select(d => d.Date).SequenceEqual([today]) &&
+                row.ProposedDays.Select(d => d.Date).SequenceEqual([correctionDate])),
+            "Birim sorumlusu tam yetkili olduğu düzeltme talebini mevcut ve önerilen günlerle görür");
         Check((await Overview(currentReports, today.Year, today.Month)).UnitPendingPlans
                 .Select(row => row.PlanId).SequenceEqual([newPlan.Id]) &&
-            (await Overview(currentReports, nextMonth.Year, nextMonth.Month)).UnitPendingPlans
-                .Select(row => row.PlanId).SequenceEqual([pendingPlan.Id]),
+            (await Overview(currentReports, nextMonth.Year, nextMonth.Month)).UnitPendingPlans.Count == 0,
             "Yıl ve ay filtreleri bekleyen çalışma planlarına uygulanır");
         Check(await currentReports.ApprovePlan(pendingPlan.Id, true, null) is StatusCodeResult { StatusCode: 403 } &&
             await workerReports.ApprovePlan(pendingPlan.Id, true, null) is StatusCodeResult { StatusCode: 403 } &&
             !ProgramWorkspace.Allows(ProgramRoles.UnitResponsible, "plan") &&
             !ProgramWorkspace.Allows(ProgramRoles.ResponsibleStaff, "plan"),
-            "Bekleyen plan görünürlüğü birim rollerine plan düzenleme ya da karar yetkisi açmaz");
+            "Birim sorumlusu yalnız tüm günleri kapsamında olan planı değerlendirir");
+        Check(await currentReports.ApprovePlan(newPlan.Id, false, "Birim takvimi uygun değil") is RedirectToActionResult &&
+            pendingCorrection.State == "Reddedildi",
+            "Birim sorumlusu yetkili olduğu düzeltme talebini karara bağlar");
 
         var workerController = Controller(workerAccess, workerA.Id);
         Check(await workerController.CreateChildUnit(upperA.Id, "Yetkisiz", "X-2", "Adres", "2026-2027") is StatusCodeResult { StatusCode: 403 },

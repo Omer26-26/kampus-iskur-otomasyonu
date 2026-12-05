@@ -1,4 +1,5 @@
 using IskurOtomasyonu.Models;
+using IskurOtomasyonu.Models.Sql;
 using Microsoft.EntityFrameworkCore;
 namespace IskurOtomasyonu.Data;
 public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbContext(options)
@@ -12,6 +13,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<EnrollmentOverride> EnrollmentOverrides => Set<EnrollmentOverride>();
     public DbSet<ProgramStudent> Students => Set<ProgramStudent>();
+    public DbSet<SqlStudentEntity> LoginStudents => Set<SqlStudentEntity>();
     public DbSet<WeeklyClassDay> WeeklyClasses => Set<WeeklyClassDay>();
     public DbSet<AttendanceCampus> Campuses => Set<AttendanceCampus>();
     public DbSet<FacultyCampus> FacultyCampuses => Set<FacultyCampus>();
@@ -63,6 +65,8 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     {
         foreach (var type in b.Model.GetEntityTypes()) type.SetTableName("Program" + type.ClrType.Name);
         b.Entity<StudentAccountLink>().ToTable("StudentAccountLink",t=>t.ExcludeFromMigrations()).HasKey(x=>x.AccountId);
+        b.Entity<SqlStudentEntity>().ToTable("Students",t=>t.ExcludeFromMigrations()).HasKey(x=>x.Id);
+        b.Entity<StudentAccountLink>().HasOne<SqlStudentEntity>().WithMany().HasForeignKey(x=>x.AccountId);
         b.Entity<MemberViewModel>().ToTable("LegacyMember",t=>t.ExcludeFromMigrations()).HasKey(x=>x.Id);
         b.Entity<StudentAccountLink>().HasOne<ProgramStudent>().WithMany().HasForeignKey(x=>x.ProgramStudentId);
         b.Entity<StudentAccountLink>().HasOne<MemberViewModel>().WithMany().HasForeignKey(x=>x.MemberId);

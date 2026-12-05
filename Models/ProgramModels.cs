@@ -246,7 +246,13 @@ public record PlanEditorViewModel(ProgramDashboard Dashboard, Participation Part
 public record AdjacentWorkDay(Guid ParticipationId, DateOnly Date);
 public sealed record UnitPendingPlanDay(DateOnly Date, TimeOnly? StartTime, TimeOnly? EndTime, string Slot);
 public sealed record UnitPendingPlan(Guid PlanId, Guid ParticipationId, string StudentName, string StudentNo,
-    int Year, int Month, bool IsChangeRequest, List<UnitPendingPlanDay> Days);
+    int Year, int Month, bool IsChangeRequest, List<UnitPendingPlanDay> Days)
+{
+    public string Explanation { get; init; } = "";
+    public string? ChangeReason { get; init; }
+    public List<UnitPendingPlanDay> ProposedDays { get; init; } = [];
+    public bool ProposalReadable { get; init; } = true;
+}
 public class ProgramDashboard
 {
     public string StaffTitle { get; set; } = "";

@@ -158,7 +158,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         if(programEnd!=null)q=q.Where(p=>p.End!=null&&p.End<=programEnd);
         if(workDate!=null)q=q.Where(p=>db.Days.Any(d=>d.Plan.ParticipationId==p.Id&&d.Date==workDate));
         if(!string.IsNullOrWhiteSpace(leaveState))q=q.Where(p=>db.Leaves.Any(l=>l.ParticipationId==p.Id&&l.State==leaveState));
-        var unitPendingPlans = datedStaff && !recordPanel
+        var unitPendingPlans = access.Role == ProgramRoles.UnitResponsible && !recordPanel
             ? await LoadUnitPendingPlansAsync(q, year.HasValue || month.HasValue ? monthStart : null, accessByDate)
             : [];
         var people = await q.AsNoTracking().ToListAsync();
@@ -271,10 +271,37 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var pending = await query.OrderBy(p => p.Year).ThenBy(p => p.Month).ThenBy(p => p.Participation.Student.Name)
             .Select(p => new UnitPendingPlan(p.Id, p.ParticipationId, p.Participation.Student.Name,
                 p.Participation.Student.StudentNo, p.Year, p.Month, p.State == "Onaylandı",
-                p.Days.OrderBy(d => d.Date).Select(d => new UnitPendingPlanDay(d.Date, d.StartTime, d.EndTime, d.Slot)).ToList()))
+                p.Days.OrderBy(d => d.Date).Select(d => new UnitPendingPlanDay(d.Date, d.StartTime, d.EndTime, d.Slot)).ToList())
+                { Explanation = p.Explanation })
             .ToListAsync(cancellation);
 
-        var participantsByDate = pending.SelectMany(p => p.Days.Select(d => (d.Date, p.ParticipationId)))
+        var idsByPlan = pending.Select(p => p.PlanId).ToArray();
+        var changes = await db.PlanChangeRequests.AsNoTracking()
+            .Where(r => idsByPlan.Contains(r.PlanId) && r.State == "Bekliyor")
+            .Select(r => new { r.PlanId, r.Reason, r.SnapshotJson })
+            .ToListAsync(cancellation);
+        var changesByPlan = changes.ToDictionary(r => r.PlanId);
+        var detailed = pending.Select(plan =>
+        {
+            if (!changesByPlan.TryGetValue(plan.PlanId, out var change)) return plan;
+            try
+            {
+                var proposal = JsonSerializer.Deserialize<ProgramPlanChangeSnapshot>(change.SnapshotJson);
+                return plan with
+                {
+                    ChangeReason = change.Reason,
+                    ProposedDays = proposal?.Days.Select(day => new UnitPendingPlanDay(
+                        day.Date, day.StartTime, day.EndTime, day.Slot)).ToList() ?? [],
+                    ProposalReadable = proposal is not null && proposal.Days.Count > 0
+                };
+            }
+            catch (JsonException)
+            {
+                return plan with { ChangeReason = change.Reason, ProposalReadable = false };
+            }
+        }).ToList();
+        var participantsByDate = detailed.SelectMany(p => p.Days.Select(d => (d.Date, p.ParticipationId))
+            .Concat(p.ProposedDays.Select(d => (d.Date, p.ParticipationId))))
             .ToLookup(day => day.Date, day => day.ParticipationId);
         var planAccessByDate = new Dictionary<DateOnly, HashSet<Guid>>(accessByDate);
         foreach (var date in participantsByDate.Where(date => !planAccessByDate.ContainsKey(date.Key)))
@@ -284,11 +311,9 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
                 .Where(p => candidates.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellation)).ToHashSet();
         }
 
-        return pending.Select(p => p with
-            {
-                Days = p.Days.Where(day => planAccessByDate[day.Date].Contains(p.ParticipationId)).ToList()
-            })
-            .Where(p => p.Days.Count > 0).ToList();
+        return detailed.Where(p => p.Days.Count > 0 &&
+            p.Days.Concat(p.ProposedDays).All(day =>
+                planAccessByDate[day.Date].Contains(p.ParticipationId))).ToList();
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -524,14 +549,31 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ApprovePlan(Guid id, bool approve, string? note)
     {
-        if (access.Role != "SECRETARY") return StatusCode(403);
+        if (access.Role is not (ProgramRoles.Secretary or ProgramRoles.UnitResponsible)) return StatusCode(403);
         if ((note?.Length ?? 0) > 2000) return BadRequest("Değerlendirme notu en fazla 2000 karakter olabilir.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var plan = await db.Plans.Include(p=>p.Participation).ThenInclude(p=>p.Student).Include(p=>p.Days).Include(p=>p.Exclusions).SingleOrDefaultAsync(p => p.Id == id && Scoped.Select(s => s.Id).Contains(p.ParticipationId));
+        var plan = await db.Plans.Include(p=>p.Participation).ThenInclude(p=>p.Student).Include(p=>p.Days).Include(p=>p.Exclusions)
+            .SingleOrDefaultAsync(p => p.Id == id && p.Participation.Student.Faculty == ProgramFaculty);
         if (plan == null) return StatusCode(403);
         if (!plan.Participation.Student.Active)
             return Conflict("Pasif katılımın planı değerlendirilemez.");
         var proposed=await db.PlanChangeRequests.SingleOrDefaultAsync(r=>r.PlanId==id&&r.State=="Bekliyor");
+        var reviewDates = plan.Days.Select(day => day.Date).ToList();
+        if (proposed is not null)
+        {
+            try
+            {
+                var snapshot = JsonSerializer.Deserialize<ProgramPlanChangeSnapshot>(proposed.SnapshotJson);
+                if (snapshot is null) return Conflict("Düzeltme talebinin günleri okunamıyor.");
+                reviewDates.AddRange(snapshot.Days.Select(day => day.Date));
+            }
+            catch (JsonException) { return Conflict("Düzeltme talebinin günleri okunamıyor."); }
+        }
+        if (reviewDates.Count == 0) return Conflict("Çalışma günü bulunmayan plan değerlendirilemez.");
+        if (access.Role == ProgramRoles.UnitResponsible)
+            foreach (var date in reviewDates.Distinct())
+                if (!await access.Scope(db.Participations.AsNoTracking(), date)
+                    .AnyAsync(p => p.Id == plan.ParticipationId)) return StatusCode(403);
         if(plan.State=="Onaylandı"&&proposed!=null)
         {
             if(proposed.BaseVersion!=plan.Version)

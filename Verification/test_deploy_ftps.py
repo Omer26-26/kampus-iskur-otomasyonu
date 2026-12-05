@@ -1,10 +1,15 @@
 """Only exact reviewed additive releases may use the startup migration markers."""
 
+import hashlib
+import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.deploy_ftps import (
     REVIEWED_REGISTRATION_BASE,
+    REVIEWED_ACCOUNT_MAPPING_BASE,
+    REVIEWED_ACCOUNT_MAPPING_SHA256,
     REVIEWED_SIGNED_ATTENDANCE_BASE,
     REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256,
     SIGNED_ATTENDANCE_MARKER,
@@ -26,6 +31,27 @@ REVIEWED_FILES = [
 
 
 class DeploymentSchemaGateTests(unittest.TestCase):
+    def test_existing_account_table_mapping_needs_no_migration(self):
+        self.assertEqual(
+            schema_fingerprint({"Data/ProgramDbContext.cs"}),
+            REVIEWED_ACCOUNT_MAPPING_SHA256,
+        )
+        self.assertIsNone(ensure_schema_ready(
+            ["Data/ProgramDbContext.cs", "Controllers/ProgramStudentRegistrationController.cs"],
+            False, base_revision=REVIEWED_ACCOUNT_MAPPING_BASE,
+        ))
+
+    def test_account_mapping_exception_rejects_other_schema_changes(self):
+        with self.assertRaisesRegex(RuntimeError, "No files were deployed"):
+            ensure_schema_ready(
+                ["Data/ProgramDbContext.cs", "Data/ProgramMigrations/Unexpected.cs"],
+                False, base_revision=REVIEWED_ACCOUNT_MAPPING_BASE,
+            )
+        with self.assertRaisesRegex(RuntimeError, "No files were deployed"):
+            ensure_schema_ready(
+                ["Data/ProgramDbContext.cs"], False, base_revision="0" * 40,
+            )
+
     def test_reviewed_registration_release_uses_one_time_marker(self):
         # Later releases change the shared schema files and cannot match the old fingerprint.
         with patch("scripts.deploy_ftps.reviewed_registration_schema_matches", return_value=True):
@@ -55,12 +81,23 @@ class DeploymentSchemaGateTests(unittest.TestCase):
             ensure_schema_ready(REVIEWED_FILES, False, True, "0" * 40)
 
     def test_signed_attendance_schema_matches_reviewed_fingerprint(self):
-        self.assertEqual(schema_fingerprint(SIGNED_ATTENDANCE_SCHEMA_FILES), REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256)
-        self.assertEqual(
-            ensure_schema_ready(list(SIGNED_ATTENDANCE_SCHEMA_FILES) + ["Views/ProgramSignature/Index.cshtml"],
-                                False, base_revision=REVIEWED_SIGNED_ATTENDANCE_BASE, managed_signed_attendance=True),
-            SIGNED_ATTENDANCE_MARKER,
-        )
+        # The reviewed release is historical; ProgramDbContext now has a later,
+        # separately reviewed account mapping.
+        digest = hashlib.sha256()
+        for path in sorted(SIGNED_ATTENDANCE_SCHEMA_FILES, key=str.lower):
+            source = subprocess.check_output([
+                "git", "-c", f"safe.directory={Path(__file__).resolve().parents[1]}",
+                "show", f"527a41c:{path}",
+            ])
+            digest.update(path.lower().encode("ascii"))
+            digest.update(source.replace(b"\r\n", b"\n"))
+        self.assertEqual(digest.hexdigest(), REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256)
+        with patch("scripts.deploy_ftps.schema_fingerprint", return_value=REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256):
+            self.assertEqual(
+                ensure_schema_ready(list(SIGNED_ATTENDANCE_SCHEMA_FILES) + ["Views/ProgramSignature/Index.cshtml"],
+                                    False, base_revision=REVIEWED_SIGNED_ATTENDANCE_BASE, managed_signed_attendance=True),
+                SIGNED_ATTENDANCE_MARKER,
+            )
 
     def test_signed_attendance_rejects_non_reviewed_changes(self):
         paths = sorted(SIGNED_ATTENDANCE_SCHEMA_FILES)

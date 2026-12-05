@@ -3,11 +3,11 @@
 @{ ViewData["Title"] = "Öğrenci kayıtları"; }
 <div class="container py-4">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-        <div><h1 class="h2 mb-1">Öğrenci kayıtları</h1><p class="text-muted mb-0">Fakülte sekreterliği için kayıt hazırlığı.</p></div>
+        <div><h1 class="h2 mb-1">Öğrenci kayıtları</h1><p class="text-muted mb-0">Fakülte sekreterliği için öğrenci ve katılım yönetimi.</p></div>
         <a asp-controller="Program" asp-action="Index" asp-route-view="registration" class="btn btn-outline-secondary">Program ekranına dön</a>
     </div>
     <div class="alert alert-info" role="note">
-        Öğrenci numarası ve okul e-postası tamamlanana kadar kayıtlar hazırlık listesinde tutulur.
+        Manuel eklenen öğrencilerin giriş hesabı oluşturulur; çalışma katılımı listeden aktif yapıldığında açılır. Excel satırları kimlik bilgileri tamamlanana kadar hazırlık listesinde tutulur.
     </div>
     <section class="card card-body mb-4" aria-labelledby="excel-import-title">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 id="excel-import-title" class="h5 mb-0">Excel dosyası yükle</h2><a asp-action="Template" class="btn btn-outline-primary btn-sm"><i class="bi bi-download" aria-hidden="true"></i> Şablonu indir</a></div>
@@ -26,17 +26,17 @@
     <section class="card mb-4" aria-labelledby="imported-rows-title">
         <div class="card-header bg-white"><h2 id="imported-rows-title" class="h5 mb-0">Kayıt listesi</h2></div>
         <form asp-action="Index" method="get" class="card-body border-bottom row g-2 align-items-end">
-            <div class="col-md-5"><label for="registration-search" class="form-label">Ad soyad veya T.C. ara</label><input id="registration-search" name="q" class="form-control" value="@Model.Query" maxlength="100" /></div>
-            <div class="col-md-3"><label for="registration-state" class="form-label">Durum</label><select id="registration-state" name="state" class="form-select"><option value="">Tümü</option><option value="Pending" selected="@(Model.State=="Pending")">Kimlik tamamlanacak</option><option value="Inactive" selected="@(Model.State=="Inactive")">Pasif</option><option value="ExistingStudent" selected="@(Model.State=="ExistingStudent")">Sistemde mevcut</option><option value="AlreadyPending" selected="@(Model.State=="AlreadyPending")">Önceden kaydedildi</option></select></div>
+            <div class="col-md-5"><label for="registration-search" class="form-label">Ad soyad, T.C. veya öğrenci no ara</label><input id="registration-search" name="q" class="form-control" value="@Model.Query" maxlength="100" /></div>
+            <div class="col-md-3"><label for="registration-state" class="form-label">Durum</label><select id="registration-state" name="state" class="form-select"><option value="">Tümü</option><option value="Pending" selected="@(Model.State=="Pending")">Kimlik tamamlanacak</option><option value="Active" selected="@(Model.State=="Active")">Aktif</option><option value="Inactive" selected="@(Model.State=="Inactive")">Pasif</option><option value="ExistingStudent" selected="@(Model.State=="ExistingStudent")">Sistemde mevcut</option><option value="AlreadyPending" selected="@(Model.State=="AlreadyPending")">Önceden kaydedildi</option></select></div>
             <div class="col-md-2"><label for="registration-year" class="form-label">Başlangıç yılı</label><input id="registration-year" name="year" type="number" min="2000" max="2100" class="form-control" value="@(Model.Year == 0 ? "" : Model.Year)" /></div>
             <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrele</button></div>
         </form>
         <div class="table-responsive"><table class="table table-striped table-hover align-middle mb-0">
-            <thead><tr><th>Kaynak</th><th>Ad soyad</th><th>T.C. no</th><th>Bölüm</th><th>Telefon</th><th>Katılım</th><th>Başlangıç</th><th>IBAN</th><th>Durum</th></tr></thead>
+            <thead><tr><th>Kaynak</th><th>Ad soyad</th><th>Öğrenci no</th><th>T.C. no</th><th>Bölüm</th><th>Telefon</th><th>Katılım</th><th>Başlangıç</th><th>IBAN</th><th>Durum</th><th>İşlem</th></tr></thead>
             <tbody>
             @foreach (var row in Model.Rows)
             {
-                var stateLabel = StudentRegistrationRowStatus.Label(row.State);
+                var stateLabel = row.Student is null ? StudentRegistrationRowStatus.Label(row.State) : row.Student.Active ? "Aktif" : "Pasif";
                 Guid? participationId = null;
                 if (row.StudentId is Guid linkedId && Model.ParticipationIds.TryGetValue(linkedId, out var foundId)) participationId = foundId;
                 <tr>
@@ -48,12 +48,19 @@
                         { <button type="button" class="student-name-link" data-student-detail-student-id="@selectedStudentId">@row.FullName</button> }
                         else { @row.FullName }
                     </td>
-                    <td>@row.TcNo</td><td>@row.Department</td><td>@(string.IsNullOrEmpty(row.Phone) ? "—" : row.Phone)</td>
+                    <td>@(row.Student?.StudentNo ?? "—")</td><td>@row.TcNo</td><td>@row.Department</td><td>@(string.IsNullOrEmpty(row.Phone) ? "—" : row.Phone)</td>
                     <td>@(row.IsReserve ? "Yedek" : "Asil")</td><td>@row.Start.ToString("dd.MM.yyyy")</td>
                     <td class="text-nowrap">@(string.IsNullOrEmpty(row.Iban) ? "—" : row.Iban)</td><td>@stateLabel</td>
+                    <td>@if(row.Batch.SourceFileName == StudentRegistrationBatch.ManualSource && row.Student is not null){
+                        <form asp-action="SetManualActive" method="post">
+                            <input type="hidden" name="id" value="@row.Id" />
+                            @if(row.Student.Active){<button name="active" value="false" class="btn btn-outline-secondary btn-sm">Pasif yap</button>}
+                            else{<button name="active" value="true" class="btn btn-outline-success btn-sm">Aktif yap</button>}
+                        </form>
+                    }</td>
                 </tr>
             }
-            @if (Model.Rows.Count == 0) { <tr><td colspan="9" class="text-muted py-4 text-center">Seçili filtrelerde kayıt bulunamadı.</td></tr> }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="11" class="text-muted py-4 text-center">Seçili filtrelerde kayıt bulunamadı.</td></tr> }
             </tbody>
         </table></div>
         <div class="card-footer d-flex justify-content-between align-items-center"><span>@Model.TotalRows satır</span><div class="d-flex gap-2">@if(Model.Page > 1){<a asp-action="Index" asp-route-q="@Model.Query" asp-route-state="@Model.State" asp-route-year="@Model.Year" asp-route-page="@(Model.Page-1)" class="btn btn-outline-secondary btn-sm">Önceki</a>}@if(Model.Page * 50 < Model.TotalRows){<a asp-action="Index" asp-route-q="@Model.Query" asp-route-state="@Model.State" asp-route-year="@Model.Year" asp-route-page="@(Model.Page+1)" class="btn btn-outline-secondary btn-sm">Sonraki</a>}</div></div>

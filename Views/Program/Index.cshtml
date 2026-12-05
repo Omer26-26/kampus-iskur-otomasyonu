@@ -28,15 +28,13 @@
         <div class="program-role">@roleName<strong>@(new DateTime(Model.Year,Model.Month,1).ToString("MMMM yyyy",System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))</strong></div>
     </header>
     @if(TempData["ProgramMessage"] is string message){<div class="alert alert-success" role="status">@message</div>}
+    @if(TempData["ManualStudentCredential"] is string credential){<div class="alert alert-success" role="status"><strong>Öğrenci hesabı oluşturuldu.</strong> <span>@credential</span><p class="mb-0">Bu ilk giriş parolasını şimdi güvenli biçimde kaydedin; tekrar gösterilmez.</p></div>}
     <partial name="Workspace/_Filters" model="Model"/>
     <section data-workspace-section="overview" hidden="@(selected!="overview")" aria-label="Dönem özeti">
         <partial name="Workspace/_Metrics" model="Model"/>
         <partial name="Workspace/_Overview" model="Model"/>
-        @if (Model.Role == ProgramRoles.Secretary) {
-            <partial name="Workspace/_PlanReviewQueue" model="Model" />
-        }
-        else if (Model.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff) {
-            <partial name="Workspace/_UnitPendingPlans" model="Model.UnitPendingPlans" />
+        @if (Model.Role == ProgramRoles.UnitResponsible) {
+            <partial name="Workspace/_UnitPendingPlans" model="Model" />
         }
         <partial name="Workspace/_RoleHome" model="Model"/>
     </section>

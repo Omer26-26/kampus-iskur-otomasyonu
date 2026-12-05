@@ -11,7 +11,7 @@
     <div class="table-responsive card"><table class="table table-striped align-middle mb-0"><thead><tr><th>@(manual ? "Satır" : "Excel satırı")</th><th>Ad soyad</th><th>T.C.</th><th>Bölüm</th><th>Telefon</th><th>Katılım</th><th>Başlangıç</th><th>IBAN</th><th>Durum</th></tr></thead><tbody>
         @foreach(var row in Model.Batch.Rows)
         {
-            var label = StudentRegistrationRowStatus.Label(row.State);
+            var label = row.Student is null ? StudentRegistrationRowStatus.Label(row.State) : row.Student.Active ? "Aktif" : "Pasif";
             Guid? participationId = null;
             if (row.StudentId is Guid linkedId && Model.ParticipationIds.TryGetValue(linkedId, out var foundId)) participationId = foundId;
             <tr>

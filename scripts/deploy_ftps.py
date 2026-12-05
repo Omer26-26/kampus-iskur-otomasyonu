@@ -54,6 +54,8 @@ SIGNED_ATTENDANCE_SCHEMA_FILES = {
 }
 REVIEWED_SIGNED_ATTENDANCE_BASE = "93b652542464ebc3033fdfa8b6a2f04cd4d90b46"
 REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256 = "9e144c0e36bf47577975b61cd6cf21636893b03870e0fc56a52f7f913e3299f5"
+REVIEWED_ACCOUNT_MAPPING_BASE = "98e9353a97f5ddd140642eec1478f077ebc7d72c"
+REVIEWED_ACCOUNT_MAPPING_SHA256 = "231b4d88282eab02d6673791cab379efe490927ffc674ab1088a6875be46ac8c"
 CERT_PATH = Path(__file__).with_name("mt-victoria-ftps.pem")
 CERT_SHA256 = "c8d9c5951908ea498b43c1a298ad06d1666a8b5c923f9d589c517a6c22256126"
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -269,6 +271,12 @@ def ensure_schema_ready(
             print("Reviewed signed attendance schema change will run through its "
                   "one-time marker at application startup.", flush=True)
             return SIGNED_ATTENDANCE_MARKER
+        if (base_revision == REVIEWED_ACCOUNT_MAPPING_BASE and
+                set(changed) == {"data/programdbcontext.cs"} and
+                schema_fingerprint({"Data/ProgramDbContext.cs"}) == REVIEWED_ACCOUNT_MAPPING_SHA256):
+            print("Reviewed account mapping uses existing SQL tables; "
+                  "no migration marker is required.", flush=True)
+            return None
         print("Database-related changes require manual live SQL review before publication:")
         for path in changed:
             print(f"  {path}")

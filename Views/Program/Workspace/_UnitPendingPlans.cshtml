@@ -1,4 +1,4 @@
-@model IReadOnlyList<IskurOtomasyonu.Models.UnitPendingPlan>
+@model IskurOtomasyonu.Models.ProgramDashboard
 @using IskurOtomasyonu.Services
 @{
     var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
@@ -6,12 +6,12 @@
 <section id="unit-pending-plans" class="product-panel" aria-labelledby="unit-pending-plans-heading">
     <div class="product-panel-heading">
         <h2 id="unit-pending-plans-heading">Bekleyen çalışma planları</h2>
-        <p>Yetki alanınızdaki öğrencilerin fakülte sekreterliği kararı bekleyen planları.</p>
+        <p>Yetki alanınızdaki öğrencilerin kararınızı bekleyen çalışma planları.</p>
     </div>
-    @if (Model.Count == 0) {
+    @if (Model.UnitPendingPlans.Count == 0) {
         <p class="product-help">Bekleyen çalışma planı bulunmuyor.</p>
     }
-    @foreach (var plan in Model) {
+    @foreach (var plan in Model.UnitPendingPlans) {
         var period = new DateOnly(plan.Year, plan.Month, 1).ToString("MMMM yyyy", culture);
         <details class="border-top py-2">
             <summary>
@@ -21,12 +21,34 @@
                 }
             </summary>
             <div class="mt-2">
+                @if(!plan.ProposalReadable){<p class="alert alert-warning">Düzeltme talebinin günleri okunamadı. Karar verilmeden önce kayıt incelenmeli.</p>}
+                @if(!string.IsNullOrWhiteSpace(plan.Explanation)){<p>Plan açıklaması: @plan.Explanation</p>}
+                @if(!string.IsNullOrWhiteSpace(plan.ChangeReason)){<p>Talep gerekçesi: @plan.ChangeReason</p>}
+                @if(plan.IsChangeRequest){
+                    <p>İstenen çalışma tarihleri</p>
+                    <ul class="mb-2">@foreach(var day in plan.ProposedDays.OrderBy(day => day.Date)){
+                        <li><time datetime="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy")</time> · @(day.StartTime is { } start && day.EndTime is { } end ? $"{start:HH:mm}–{end:HH:mm}" : day.Slot)</li>
+                    }</ul>
+                }
                 <p>@(plan.IsChangeRequest ? "Yürürlükteki çalışma tarihleri" : "Gönderilen çalışma tarihleri")</p>
                 <ul class="mb-2">
                     @foreach (var day in plan.Days) {
                         <li><time datetime="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy")</time> · @(day.StartTime is { } start && day.EndTime is { } end ? $"{start:HH:mm}–{end:HH:mm}" : day.Slot)</li>
                     }
                 </ul>
+                @if(plan.ProposalReadable){<form asp-controller="Program" asp-action="ApprovePlan" method="post" class="mb-2">
+                    <input name="id" type="hidden" value="@plan.PlanId" />
+                    <label class="form-label w-100">Karar notu<input name="note" maxlength="2000" class="form-control" /></label>
+                    <button name="approve" value="true" class="btn btn-outline-success">Onayla</button>
+                    <button name="approve" value="false" class="btn btn-outline-danger">Reddet</button>
+                </form>}
+                @if(!plan.IsChangeRequest && !ProgramRules.PlanMonthHasStarted(plan.Year, plan.Month, Model.QrToday)){
+                    <form asp-controller="Program" asp-action="RequestPlanEdit" method="post">
+                        <input name="id" type="hidden" value="@plan.PlanId" />
+                        <label class="form-label w-100">Düzenleme gerekçesi<textarea name="note" required maxlength="2000" rows="2" class="form-control"></textarea></label>
+                        <button type="submit" class="btn btn-outline-warning">Düzenleme iste</button>
+                    </form>
+                }
             </div>
         </details>
     }

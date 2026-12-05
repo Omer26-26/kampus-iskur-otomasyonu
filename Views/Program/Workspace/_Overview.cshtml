@@ -37,7 +37,7 @@
         }
         <ul class="product-list">
             @if (ProgramWorkspace.Allows(Model.Role, "plan")) {<li><div><strong>Aylık çalışma planım</strong><small>@visiblePlans.Count plan · Seçili ay</small></div><a asp-action="Index" asp-route-view="plan" asp-route-year="@Model.Year" asp-route-month="@Model.Month" data-workspace-view="plan" class="product-status @(pendingPlans>0?"is-pending":"")">@pendingPlans bekleyen →</a></li>}
-            @if (Model.Role is ProgramRoles.UnitResponsible or ProgramRoles.ResponsibleStaff) {
+            @if (Model.Role == ProgramRoles.UnitResponsible) {
                 <li><div><strong>Bekleyen çalışma planları</strong><small>Yetki alanınızdaki öğrenci planları</small></div><a href="#unit-pending-plans" class="product-status @(Model.UnitPendingPlans.Count > 0 ? "is-pending" : "")">@Model.UnitPendingPlans.Count bekleyen →</a></li>
             }
             @if(ProgramWorkspace.Allows(Model.Role,"leave")){<li><div><strong>İzin talepleri</strong><small>@visibleLeaves.Count talep · Görüntülenen gerçek katılımlar</small></div><a asp-action="Index" asp-route-view="leave" data-workspace-view="leave" class="product-status @(pendingLeaves>0?"is-pending":"")">@pendingLeaves bekleyen →</a></li>}
