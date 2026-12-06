@@ -106,6 +106,7 @@ await OneTimeProgramMigration.ApplyIfRequestedAsync(app);
 await OneTimePlacementCohortImport.ApplyIfRequestedAsync(app);
 await OneTimeRealSuperBootstrap.ApplyIfRequestedAsync(app);
 await OneTimeSyntheticAccountsBootstrap.ApplyIfRequestedAsync(app);
+await OneTimeDemoLibraryRetirement.ApplyIfRequestedAsync(app);
 app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.

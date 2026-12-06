@@ -50,6 +50,15 @@ public sealed record StudentRegistrationRowStatus(string State, Guid? StudentId,
 
 public sealed class StudentRegistrationManualInput
 {
+    public static IReadOnlyList<string> Departments { get; } =
+    [
+        "Bilgisayar Mühendisliği",
+        "Elektrik Elektronik Mühendisliği",
+        "Makine Mühendisliği",
+        "Mekatronik Mühendisliği",
+        "Malzeme ve Metalurji Mühendisliği"
+    ];
+
     public string? FullName { get; set; }
     public string? TcNo { get; set; }
     public string? StudentNo { get; set; }

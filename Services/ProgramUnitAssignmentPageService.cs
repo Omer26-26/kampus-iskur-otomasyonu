@@ -12,7 +12,6 @@ public sealed class ProgramUnitAssignmentPageService(
 {
     private const string Faculty = ProgramRoles.ProgramFaculty;
     private const string Actual = "Actual";
-    private static readonly Guid RetiredDemoUnitId = new("f1910000-0000-4000-8000-000000000002");
 
     public async Task<ProgramUnitAssignmentPage> ReadAsync(ProgramUnitAssignmentForm form,
         string? error, string? success, CancellationToken cancellation)
@@ -32,7 +31,7 @@ public sealed class ProgramUnitAssignmentPageService(
         var allUnits = await db.Units.AsNoTracking().Where(u => u.Faculty == Faculty)
             .OrderBy(u => u.Name).ToListAsync(cancellation);
         var names = allUnits.ToDictionary(unit => unit.Id, unit => unit.Name);
-        var targets = allUnits.Where(u => u.Active && u.Id != RetiredDemoUnitId &&
+        var targets = allUnits.Where(u => u.Active && u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId &&
             (u.ParentUnitId == null || u.OutsideFaculty)).ToList();
         var currentStaff = await db.UnitStaffAssignments.AsNoTracking().Where(a =>
             a.Unit.Faculty == Faculty && a.Period == period && a.From <= today &&
@@ -85,7 +84,7 @@ public sealed class ProgramUnitAssignmentPageService(
         var ids = form.SelectedIds ?? [];
         if (form.UnitId is not Guid unitId || unitId == Guid.Empty)
             throw new ProgramStudentUnitAssignmentFailure(400, "Bir çalışma birimi seçiniz.");
-        if (unitId == RetiredDemoUnitId)
+        if (unitId == HostedDemoAccountCatalog.StudentOneDemoUnitId)
             throw new ProgramStudentUnitAssignmentFailure(403, "Bu çalışma birimine atama yapılamaz.");
         if (ids.Length is 0 or > 200 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length)
             throw new ProgramStudentUnitAssignmentFailure(400, "1–200 benzersiz öğrenci seçiniz.");
@@ -199,7 +198,8 @@ public sealed class ProgramUnitAssignmentPageService(
 
     private IQueryable<Participation> ActiveParticipations(DateOnly today) =>
         access.Scope(db.Participations, today).Where(p =>
-            p.Student.Active && p.Start <= today && (p.End == null || p.End >= today));
+            p.Student.Active && p.Student.StudentNo != HostedDemoAccountCatalog.StudentOneNumber &&
+            p.Start <= today && (p.End == null || p.End >= today));
 
     private IQueryable<ProgramStudentUnitAssignment> CurrentAssignments(DateOnly today) =>
         db.StudentUnitAssignments.Where(a => a.Kind == Actual && a.From <= today &&

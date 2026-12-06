@@ -19,7 +19,8 @@ public sealed class ProgramStudentLookupController(ProgramDbContext db, ProgramA
         if (term.Length > 80) return BadRequest();
 
         var matches = await access.Scope(db.Participations.AsNoTracking())
-            .Where(p => p.Student.Name.Contains(term) || p.Student.StudentNo.Contains(term))
+            .Where(p => p.Student.StudentNo != HostedDemoAccountCatalog.StudentOneNumber &&
+                (p.Student.Name.Contains(term) || p.Student.StudentNo.Contains(term)))
             .OrderBy(p => p.Student.Name).ThenByDescending(p => p.Start)
             .Select(p => new { id = (Guid?)p.Id, studentId = p.StudentId, name = p.Student.Name,
                 studentNo = p.Student.StudentNo, department = p.Student.Department, unit = p.Unit })
@@ -28,6 +29,7 @@ public sealed class ProgramStudentLookupController(ProgramDbContext db, ProgramA
         {
             var unstarted = await db.Students.AsNoTracking()
                 .Where(s => s.Faculty == ProgramRoles.ProgramFaculty &&
+                    s.StudentNo != HostedDemoAccountCatalog.StudentOneNumber &&
                     (s.Name.Contains(term) || s.StudentNo.Contains(term)) &&
                     !db.Participations.Any(p => p.StudentId == s.Id))
                 .OrderBy(s => s.Name)

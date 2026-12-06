@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
+using IskurOtomasyonu.Models;
 
 namespace IskurOtomasyonu.Services;
 
@@ -116,8 +117,11 @@ public static class StudentRegistrationImportService
             var type = Normalize(Value(4));
             var start = ParseDate(Value(5), date1904);
             var iban = TurkishIban.Normalize(Value(6));
-            var errors = ValidateFields(name, tc, department, type, start);
-            if (ValidTcNo(tc) && !duplicateTc.Add(tc)) errors.Add("T.C. kimlik numarası dosyada tekrar ediyor.");
+            var errors = ValidateFields(name, type, start);
+            if (!ValidTcNo(tc)) errors.Add("T.C. kimlik numarası ve kontrol basamakları geçerli olmalıdır.");
+            else if (!duplicateTc.Add(tc)) errors.Add("T.C. kimlik numarası dosyada tekrar ediyor.");
+            if (department.Length is < 2 or > 150 || department.Any(char.IsControl))
+                errors.Add("Bölüm 2–150 karakter olmalıdır.");
             var phoneDigits = phone.Count(char.IsDigit);
             if (phone.Length is < 10 or > 30 || phoneDigits is < 10 or > 13 ||
                 phone.Any(c => !char.IsDigit(c) && c is not (' ' or '+' or '-' or '(' or ')')))
@@ -135,18 +139,19 @@ public static class StudentRegistrationImportService
         var tc = tcNo?.Trim() ?? "";
         var department = departmentName?.Trim() ?? "";
         var type = Normalize(participation?.Trim() ?? "");
-        return new(1, name, tc, department, "", type == "yedek", start, "",
-            ValidateFields(name, tc, department, type, start));
+        var errors = ValidateFields(name, type, start);
+        if (tc.Length != 11 || tc.Any(c => !char.IsAsciiDigit(c)))
+            errors.Add("T.C. kimlik numarası 11 rakamdan oluşmalıdır.");
+        if (!StudentRegistrationManualInput.Departments.Contains(department, StringComparer.Ordinal))
+            errors.Add("Listeden bir bölüm seçiniz.");
+        return new(1, name, tc, department, "", type == "yedek", start, "", errors);
     }
 
-    private static List<string> ValidateFields(string name, string tc, string department, string type, DateOnly? start)
+    private static List<string> ValidateFields(string name, string type, DateOnly? start)
     {
         var errors = new List<string>();
         if (name.Length is < 3 or > 200 || name.Any(char.IsControl))
             errors.Add("Ad soyad 3–200 karakter olmalıdır.");
-        if (!ValidTcNo(tc)) errors.Add("T.C. kimlik numarası ve kontrol basamakları geçerli olmalıdır.");
-        if (department.Length is < 2 or > 150 || department.Any(char.IsControl))
-            errors.Add("Bölüm 2–150 karakter olmalıdır.");
         if (type is not ("asil" or "asiladay" or "yedek"))
             errors.Add("Katılım türü Asil veya Yedek olmalıdır.");
         if (start is null || start.Value.Year is < 2000 or > 2100)

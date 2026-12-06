@@ -16,7 +16,13 @@
     </div>
     <div class="col-12">
         <label asp-for="Department" class="form-label">Bölüm</label>
-        <input asp-for="Department" class="form-control" minlength="2" maxlength="150" required />
+        <select asp-for="Department" class="form-select" required>
+            <option value="">Bölüm seçin</option>
+            @foreach (var department in IskurOtomasyonu.Models.StudentRegistrationManualInput.Departments)
+            {
+                <option value="@department">@department</option>
+            }
+        </select>
     </div>
     <div class="col-sm-4">
         <label asp-for="Participation" class="form-label">Katılım</label>

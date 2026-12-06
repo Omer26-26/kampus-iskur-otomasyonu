@@ -213,6 +213,31 @@ internal static class ExcelStudentRegistrationTests
         Check(await controller.CreateManual(Manual("10000000450", "invalid")) is ViewResult { StatusCode: 400 } &&
               !await db.StudentRegistrationRows.AnyAsync(row => row.TcNo == "10000000450"),
             "Manual registration rejects an invalid student number with form errors");
+        controller.ModelState.Clear();
+        var wrongDepartment = Manual("10000000451", "263301124");
+        wrongDepartment.Department = "Listede olmayan bölüm";
+        Check(await controller.CreateManual(wrongDepartment) is ViewResult { StatusCode: 400 } &&
+              !await db.LoginStudents.AnyAsync(s => s.StudentNo == wrongDepartment.StudentNo),
+            "Manual registration rejects departments outside the five available choices");
+        controller.ModelState.Clear();
+        Check(await controller.CreateManual(Manual("1000000045X", "263301124")) is ViewResult { StatusCode: 400 },
+            "Manual registration still requires eleven numeric T.C. digits");
+        controller.ModelState.Clear();
+        var manualWithoutChecksum = Manual("10000000451", "263301124");
+        manualWithoutChecksum.Department = "Mekatronik Mühendisliği";
+        Check(await controller.CreateManual(manualWithoutChecksum) is RedirectToActionResult &&
+              await db.Students.AnyAsync(s => s.StudentNo == manualWithoutChecksum.StudentNo &&
+                  s.TcNo == manualWithoutChecksum.TcNo && s.Department == manualWithoutChecksum.Department),
+            "Manual registration accepts an eleven-digit T.C. with no matching checksum and keeps the selected department");
+        var passwordWithoutChecksum = (controller.TempData["ManualStudentCredential"] as string)
+            ?.Split("İlk giriş parolası: ").LastOrDefault();
+        await using var sameDatabaseAccounts = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(programConnection).Options);
+        var loginStore = new SqlApplicationStore(sameDatabaseAccounts, null!, new ProgramIdentityService(db));
+        var signedIn = await loginStore.AuthenticateStudentAsync(manualWithoutChecksum.StudentNo!, passwordWithoutChecksum ?? "");
+        Check(signedIn is not null && signedIn.TcNo == manualWithoutChecksum.TcNo &&
+              signedIn.Department == manualWithoutChecksum.Department,
+            "An account with an unchecked T.C. signs in through the normal SQL login store");
         Console.WriteLine($"Excel registration: {count} checks passed.");
     }
 

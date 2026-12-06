@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/PdfFonts/*.ttf" />
+    <EmbeddedResource Include="tools/Retire-DemoLibraryAndStudentOne.sql"
+                      LogicalName="IskurOtomasyonu.RetireDemoLibraryAndStudentOne.sql" />
     <None Update="Assets/PdfFonts/OFL.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

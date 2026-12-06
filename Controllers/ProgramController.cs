@@ -149,6 +149,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var q = datedStaff
             ? db.Participations.Include(p=>p.Student).Where(p=>p.Student.Faculty==ProgramFaculty)
             : Scoped;
+        q = q.Where(p => p.Student.StudentNo != HostedDemoAccountCatalog.StudentOneNumber);
         if (student != null) q = q.Where(p => p.StudentId == student);
         if (!string.IsNullOrWhiteSpace(department)) { var selectedDepartment=department.Trim(); q = q.Where(p => p.Student.Department == selectedDepartment); }
         if (advisor != null) q = q.Where(p => p.AdvisorId == advisor);
@@ -214,7 +215,10 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         }
         var assignedUnitIds = people.Where(p => p.UnitId != null).Select(p => p.UnitId!.Value).ToList();
         if(datedStaff)assignedUnitIds=await db.UnitStaffAssignments.AsNoTracking().Where(a=>a.StaffId==access.ActorId&&a.From<=today&&(a.Until==null||a.Until>=today)).Select(a=>a.UnitId).Distinct().ToListAsync();
-        var units = await db.Units.Where(u => u.Faculty == ProgramFaculty && (access.Role=="SUPER"||access.Role=="SECRETARY"||assignedUnitIds.Contains(u.Id))).AsNoTracking().OrderBy(u => u.Name).ToListAsync();
+        var units = await db.Units.Where(u => u.Faculty == ProgramFaculty &&
+            u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId &&
+            (access.Role=="SUPER"||access.Role=="SECRETARY"||assignedUnitIds.Contains(u.Id)))
+            .AsNoTracking().OrderBy(u => u.Name).ToListAsync();
         var qrUnitIds=units.Where(u=>u.Active&&!u.OutsideFaculty&&u.AttendanceMethod=="QR").Select(u=>u.Id).ToArray();
         var qrDayStart=new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue),TimeSpan.FromHours(3));
         var qrDayEnd=qrDayStart.AddDays(1);
@@ -236,7 +240,8 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
             AttendanceAudits = access.Manager ? await db.Audits.AsNoTracking().Where(a => (access.Role == "SUPER" || a.Faculty == access.Faculty) && (a.Action.StartsWith("QR ") || a.Action.StartsWith("Devam ") || a.Action.StartsWith("Yerleşke "))).OrderByDescending(a => a.Id).Take(100).ToListAsync() : [],
             Assignments=datedStaff?[]:await db.Assignments.Where(a=>ids.Contains(a.ParticipationId)).AsNoTracking().ToListAsync(),
             AccountProfile=access.Role=="STUDENT"?await db.Students.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==access.ProgramStudentId):null,
-            AwaitingParticipation=access.Manager?await db.Students.AsNoTracking().Where(s=>s.Faculty==ProgramFaculty&&!db.Participations.Any(p=>p.StudentId==s.Id)).ToListAsync():[],
+            AwaitingParticipation=access.Manager?await db.Students.AsNoTracking().Where(s=>s.Faculty==ProgramFaculty&&
+                s.StudentNo!=HostedDemoAccountCatalog.StudentOneNumber&&!db.Participations.Any(p=>p.StudentId==s.Id)).ToListAsync():[],
             Leaves = leaveRows,
             Tasks = taskRows, Notices = noticeRows,
             Attendance = attendanceRows,

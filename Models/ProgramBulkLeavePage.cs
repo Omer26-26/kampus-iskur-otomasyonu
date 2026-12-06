@@ -7,7 +7,7 @@ public sealed class ProgramBulkLeaveForm
     public string Period { get; set; } = "";
     public string? Department { get; set; }
     public Guid? UnitId { get; set; }
-    public string Status { get; set; } = "active";
+    public string Status { get; set; } = "all";
     public string? Search { get; set; }
     public List<Guid> SelectedIds { get; set; } = [];
     public string Operation { get; set; } = "increase";
@@ -25,15 +25,11 @@ public sealed class ProgramBulkLeaveExpected
 public sealed class ProgramBulkLeavePage
 {
     public ProgramBulkLeaveForm Form { get; init; } = new();
-    public IReadOnlyList<string> Departments { get; init; } = [];
-    public IReadOnlyList<ProgramBulkLeaveUnit> Units { get; init; } = [];
     public IReadOnlyList<ProgramBulkLeaveCandidate> Rows { get; init; } = [];
     public LeaveEntitlementBulkPreview? Preview { get; init; }
     public string? Error { get; init; }
     public string? Success { get; init; }
 }
-
-public sealed record ProgramBulkLeaveUnit(Guid Id, string Name);
 
 public sealed record ProgramBulkLeaveCandidate(Guid ParticipationId, string StudentName,
     string StudentNo, string Department, string UnitName, Guid? UnitId,

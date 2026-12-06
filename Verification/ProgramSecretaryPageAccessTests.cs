@@ -284,6 +284,51 @@ internal static class ProgramSecretaryPageAccessTests
             movementDetail.RootElement.GetProperty("PreviousUnitId").GetGuid() == library.Id,
             "Same-day reassignment records the reason and keeps one effective unit");
 
+        var inactiveStudent = new ProgramStudent
+        {
+            Name = "Pasif Öğrenci", StudentNo = "233301979", TcNo = "10000000979",
+            Faculty = ProgramRoles.ProgramFaculty, Department = "Makine Mühendisliği", Active = false,
+            Email = "inactive-student@example.invalid"
+        };
+        var retiredStudent = new ProgramStudent
+        {
+            Name = "Test Öğrenci Bir", StudentNo = HostedDemoAccountCatalog.StudentOneNumber,
+            TcNo = "10000000980", Faculty = ProgramRoles.ProgramFaculty, Email = "retired-student@example.invalid"
+        };
+        var retiredUnit = new ProgramWorkUnit
+        {
+            Id = HostedDemoAccountCatalog.StudentOneDemoUnitId, Name = "Demo Kütüphane",
+            Code = "RETIRED-DEMO", Faculty = ProgramRoles.ProgramFaculty
+        };
+        var inactiveParticipation = new Participation { Student = inactiveStudent, Start = today.AddDays(-1) };
+        var retiredParticipation = new Participation
+        {
+            Student = retiredStudent, Start = today.AddDays(-1), WorkUnit = retiredUnit, Unit = retiredUnit.Name
+        };
+        db.Participations.AddRange(inactiveParticipation, retiredParticipation);
+        await db.SaveChangesAsync();
+
+        Check(await bulkPage.Index() is ViewResult { Model: ProgramBulkLeavePage allLeaveStudents } &&
+            allLeaveStudents.Rows.Select(row => row.ParticipationId).ToHashSet()
+                .SetEquals([first.Id, second.Id, inactiveParticipation.Id]),
+            "Bulk leave immediately lists all eligible active and inactive students");
+        var currentAssignment = await UnitAssignment(StaffSession(secretary)) as ViewResult;
+        Check(currentAssignment?.Model is ProgramUnitAssignmentPage assignmentWithRetiredDemo &&
+            assignmentWithRetiredDemo.Students.All(row => row.ParticipationId != retiredParticipation.Id) &&
+            assignmentWithRetiredDemo.Units.All(row => row.Id != retiredUnit.Id),
+            "Retired student and demo unit do not appear as assignment options");
+        var dashboardController = new ProgramController(db, accounts, secretaryAccess, clock)
+        {
+            ControllerContext = new ControllerContext { HttpContext = secretaryContext },
+            TempData = new TempDataDictionary(secretaryContext, new MemoryTempData())
+        };
+        Check(await dashboardController.Index(null, null, null, null, null, null, null, null, null, null, null)
+                is ViewResult { Model: ProgramDashboard dashboard } &&
+            dashboard.Students.Any(row => row.Id == first.Id) &&
+            dashboard.Students.All(row => row.Id != retiredParticipation.Id) &&
+            dashboard.WorkUnits.All(unit => unit.Id != retiredUnit.Id),
+            "Program workspace hides only the retired student and demo unit");
+
         Console.WriteLine($"Secretary pages: {checks} access and workflow checks passed.");
     }
 }

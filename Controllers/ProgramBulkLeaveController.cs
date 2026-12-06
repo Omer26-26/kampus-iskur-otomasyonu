@@ -25,7 +25,7 @@ public sealed class ProgramBulkLeaveController(
 
     [HttpGet]
     public async Task<IActionResult> Index(string? period = null, string? department = null,
-        Guid? unitId = null, string status = "active", string? search = null)
+        Guid? unitId = null, string status = "all", string? search = null)
     {
         if (!ModelState.IsValid) return BadRequest("Filtre biçimi geçersiz.");
         var today = ProgramRules.Today(clock.GetUtcNow());
@@ -139,22 +139,15 @@ public sealed class ProgramBulkLeaveController(
             .Where(a => ids.Contains(a.ParticipationId) && a.From <= effectiveDate &&
                 (a.Until == null || a.Until >= effectiveDate))
             .ToListAsync(HttpContext.RequestAborted);
-        var unitOptions = await db.Units.AsNoTracking()
+        var unitNames = await db.Units.AsNoTracking()
             .Where(u => u.Faculty == ProgramRoles.ProgramFaculty)
-            .OrderBy(u => u.Name)
-            .Select(u => new ProgramBulkLeaveUnit(u.Id, u.Name))
-            .ToListAsync(HttpContext.RequestAborted);
-        var unitNames = unitOptions.ToDictionary(u => u.Id, u => u.Name);
+            .ToDictionaryAsync(u => u.Id, u => u.Name, HttpContext.RequestAborted);
         var activeLeaves = await db.Leaves.AsNoTracking()
             .Where(l => ids.Contains(l.ParticipationId) && l.Type == "İzin" &&
                 (l.State == "Bekliyor" || l.State == "Onaylandı"))
             .ToListAsync(HttpContext.RequestAborted);
         var allocated = activeLeaves.GroupBy(l => l.ParticipationId)
             .ToDictionary(group => group.Key, group => group.Sum(l => l.Days));
-        var departments = participations.Select(p => p.Student.Department)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct().OrderBy(name => name).ToArray();
-
         var rows = participations.Select(p =>
         {
             var dated = assignments.Where(a => a.ParticipationId == p.Id);
@@ -184,8 +177,6 @@ public sealed class ProgramBulkLeaveController(
         return new ProgramBulkLeavePage
         {
             Form = form,
-            Departments = departments,
-            Units = unitOptions,
             Rows = rows.ToArray(),
             Preview = preview,
             Error = error,

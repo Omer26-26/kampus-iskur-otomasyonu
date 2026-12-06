@@ -2,7 +2,7 @@
 
 The FTP account must be scoped to the *existing* iskur.omeratici.com document
 root. The script never uploads local configuration or touches live App_Data,
-except for its own deployment state and reviewed one-time migration markers.
+except for its own deployment state and reviewed one-time release markers.
 Explicit TLS and certificate validation are required.
 """
 
@@ -56,6 +56,11 @@ REVIEWED_SIGNED_ATTENDANCE_BASE = "93b652542464ebc3033fdfa8b6a2f04cd4d90b46"
 REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256 = "9e144c0e36bf47577975b61cd6cf21636893b03870e0fc56a52f7f913e3299f5"
 REVIEWED_ACCOUNT_MAPPING_BASE = "98e9353a97f5ddd140642eec1478f077ebc7d72c"
 REVIEWED_ACCOUNT_MAPPING_SHA256 = "231b4d88282eab02d6673791cab379efe490927ffc674ab1088a6875be46ac8c"
+DEMO_RETIREMENT_MARKER = "App_Data/retire-demo-library-20261206.once"
+DEMO_RETIREMENT_MARKER_CONTENTS = b"retire-demo-library-20261206\n"
+DEMO_RETIREMENT_SQL = "tools/Retire-DemoLibraryAndStudentOne.sql"
+REVIEWED_DEMO_RETIREMENT_BASE = "29b0a304b30b0db1cde8ebb3e9cae267ee343578"
+REVIEWED_DEMO_RETIREMENT_SQL_SHA256 = "102f90ef60659472db85f6a0099d4563f69e4f21da567ae992ca96ffbc2aae37"
 CERT_PATH = Path(__file__).with_name("mt-victoria-ftps.pem")
 CERT_SHA256 = "c8d9c5951908ea498b43c1a298ad06d1666a8b5c923f9d589c517a6c22256126"
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -287,6 +292,19 @@ def ensure_schema_ready(
     return None
 
 
+def ensure_demo_retirement_ready(paths: list[str], base_revision: str) -> bool:
+    changed = {path.lower().replace("\\", "/") for path in paths}
+    if DEMO_RETIREMENT_SQL.lower() not in changed:
+        return False
+    if (base_revision != REVIEWED_DEMO_RETIREMENT_BASE or
+            "services/onetimedemolibraryretirement.cs" not in changed or
+            any(path.startswith(SCHEMA_PATHS) for path in changed) or
+            schema_fingerprint({DEMO_RETIREMENT_SQL}) != REVIEWED_DEMO_RETIREMENT_SQL_SHA256):
+        raise RuntimeError("No files were deployed. The one-time demo retirement does not "
+                           "match its reviewed release or SQL script.")
+    return True
+
+
 def ensure_directories(ftp: FTP_TLS, relative: str, made: set[str]) -> None:
     parts = relative.split("/")[:-1]
     for index in range(1, len(parts) + 1):
@@ -446,6 +464,10 @@ def deploy(args: argparse.Namespace) -> None:
             base,
             managed_signed_attendance=args.managed_signed_attendance_migration,
         )
+        demo_retirement = ensure_demo_retirement_ready(changes, base)
+        release_marker = DEMO_RETIREMENT_MARKER if demo_retirement else migration_marker
+        marker_contents = (DEMO_RETIREMENT_MARKER_CONTENTS if demo_retirement
+                           else f"reviewed-release:{args.revision}\n".encode("ascii"))
         # Listing and state reads are finished. Start data writes on a clean
         # control channel to avoid carrying a delayed completion reply into STOR.
         ftp.close()
@@ -465,9 +487,9 @@ def deploy(args: argparse.Namespace) -> None:
         offline_created = False
         live_healthy = False
         rollback_complete = False
-        migration_marker_created = False
+        release_marker_created = False
         try:
-            if changed_files:
+            if changed_files or release_marker:
                 # An NLST transfer immediately before STOR may leave an extra
                 # completion reply on this IIS FTP endpoint. SIZE avoids a
                 # data-channel transfer for this single known path.
@@ -493,16 +515,15 @@ def deploy(args: argparse.Namespace) -> None:
                 write_offline(ftp)
                 # Let ASP.NET Core Module stop the process before swapping DLLs.
                 time.sleep(5)
-                if migration_marker:
-                    if remote_file_exists(ftp, migration_marker):
-                        raise RuntimeError("The reviewed migration marker already exists; "
-                                           "inspect the previous migration attempt first")
-                    marker_contents = f"reviewed-release:{args.revision}\n".encode("ascii")
-                    migration_marker_created = True
-                    ftp.storbinary(f"STOR {migration_marker}",
+                if release_marker:
+                    if remote_file_exists(ftp, release_marker):
+                        raise RuntimeError("The reviewed release marker already exists; "
+                                           "inspect the previous attempt first")
+                    release_marker_created = True
+                    ftp.storbinary(f"STOR {release_marker}",
                                    io.BytesIO(marker_contents))
-                    if ftp.size(migration_marker) != len(marker_contents):
-                        raise RuntimeError("Reviewed migration marker upload was incomplete")
+                    if ftp.size(release_marker) != len(marker_contents):
+                        raise RuntimeError("Reviewed release marker upload was incomplete")
                 for index, relative in enumerate(sorted(changed_files), 1):
                     backup = f"{relative}.codex-backup-{nonce}" if remote_file_exists(ftp, relative) else None
                     swaps.append({"destination": relative, "backup": backup})
@@ -515,9 +536,11 @@ def deploy(args: argparse.Namespace) -> None:
                 offline_created = False
             health_check(args.health_url)
             ftp = reconnect_if_needed(ftp, host, user, password, args.port)
-            if migration_marker and (not migration_marker_created or remote_file_exists(ftp, migration_marker)):
-                raise RuntimeError("Site responded, but the reviewed migration marker "
+            if release_marker and (not release_marker_created or remote_file_exists(ftp, release_marker)):
+                raise RuntimeError("Site responded, but the reviewed release marker "
                                    "was not consumed; release was not verified")
+            if demo_retirement:
+                print("Verified one-time demo data retirement and Atakan's unassigned status.", flush=True)
             live_healthy = True
             state = {
                 "revision": args.revision,
@@ -528,7 +551,7 @@ def deploy(args: argparse.Namespace) -> None:
             ftp = write_state_atomically(ftp, host, user, password, args.port, data, nonce)
             print(f"Live site healthy; recorded revision {args.revision[:12]}.")
         except Exception:
-            if not live_healthy and (offline_created or swaps):
+            if not live_healthy and (offline_created or swaps or release_marker_created):
                 try:
                     ftp = reconnect_if_needed(ftp, host, user, password, args.port)
                     if not remote_file_exists(ftp, OFFLINE_PATH):
@@ -536,8 +559,8 @@ def deploy(args: argparse.Namespace) -> None:
                         write_offline(ftp)
                         time.sleep(5)
                     rollback(ftp, swaps)
-                    if migration_marker_created and migration_marker:
-                        remove_if_present(ftp, migration_marker)
+                    if release_marker_created and release_marker:
+                        remove_if_present(ftp, release_marker)
                     remove_if_present(ftp, OFFLINE_PATH)
                     offline_created = False
                     rollback_complete = True

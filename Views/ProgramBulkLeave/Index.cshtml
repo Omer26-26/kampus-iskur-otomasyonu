@@ -10,7 +10,7 @@
         <div>
             <span class="text-uppercase small fw-bold text-secondary">TEKNOLOJİ FAKÜLTESİ / İŞKUR GENÇLİK PROGRAMI</span>
             <h1 class="h2 fw-bold mt-2 mb-1">Toplu izin hakkı düzenleme</h1>
-            <p class="text-secondary mb-0">Öğrencileri filtreleyin, seçin ve değişikliği kaydetmeden önce kişi bazında inceleyin.</p>
+            <p class="text-secondary mb-0">@Model.Form.Period döneminden öğrencileri seçin ve değişikliği kaydetmeden önce kişi bazında inceleyin.</p>
         </div>
         <a asp-controller="Program" asp-action="Index" asp-route-view="leave" class="btn btn-outline-primary">İzin ekranına dön</a>
     </header>
@@ -23,51 +23,6 @@
     {
         <div class="alert alert-danger" role="alert">@Model.Error</div>
     }
-
-    <form asp-action="Index" method="get" class="card shadow-sm border-0 mb-3" aria-label="Öğrenci filtreleri">
-        <div class="card-body">
-            <h2 class="h5 mb-3">Öğrencileri bul</h2>
-            <div class="row g-3 align-items-end">
-                <div class="col-sm-6 col-lg-2">
-                    <label for="bulk-period" class="form-label">Dönem</label>
-                    <input id="bulk-period" name="period" class="form-control" value="@Model.Form.Period" pattern="20[0-9]{2}-20[0-9]{2}" required />
-                </div>
-                <div class="col-sm-6 col-lg-3">
-                    <label for="bulk-department" class="form-label">Bölüm</label>
-                    <select id="bulk-department" name="department" class="form-select">
-                        <option value="">Tüm bölümler</option>
-                        @foreach (var department in Model.Departments)
-                        {
-                            <option value="@department" selected="@(Model.Form.Department == department)">@department</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-sm-6 col-lg-3">
-                    <label for="bulk-unit" class="form-label">Birim</label>
-                    <select id="bulk-unit" name="unitId" class="form-select">
-                        <option value="">Tüm birimler</option>
-                        @foreach (var unit in Model.Units)
-                        {
-                            <option value="@unit.Id" selected="@(Model.Form.UnitId == unit.Id)">@unit.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-sm-6 col-lg-2">
-                    <label for="bulk-status" class="form-label">Durum</label>
-                    <select id="bulk-status" name="status" class="form-select">
-                        <option value="active" selected="@(Model.Form.Status == "active")">Aktif</option>
-                        <option value="inactive" selected="@(Model.Form.Status == "inactive")">Pasif</option>
-                        <option value="all" selected="@(Model.Form.Status == "all")">Tümü</option>
-                    </select>
-                </div>
-                <div class="col-sm-6 col-lg-2">
-                    <label for="bulk-search" class="form-label">Ad veya numara</label>
-                    <input id="bulk-search" name="search" class="form-control" maxlength="100" value="@Model.Form.Search" />
-                </div>
-                <div class="col-12"><button class="btn btn-outline-primary" type="submit">Filtrele</button></div>
-            </div>
-        </div>
-    </form>
 
     <form asp-action="Preview" method="post" class="card shadow-sm border-0 mb-3" id="bulk-leave-selection">
         <input type="hidden" name="Period" value="@Model.Form.Period" />
@@ -104,7 +59,7 @@
             </div>
             @if (count == 0)
             {
-                <p class="alert alert-info mb-0">Bu filtrelere uygun öğrenci bulunamadı.</p>
+                <p class="alert alert-info mb-0">Gösterilecek öğrenci bulunamadı.</p>
             }
             else
             {

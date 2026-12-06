@@ -7,6 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.deploy_ftps import (
+    DEMO_RETIREMENT_MARKER,
+    DEMO_RETIREMENT_MARKER_CONTENTS,
+    DEMO_RETIREMENT_SQL,
+    REVIEWED_DEMO_RETIREMENT_BASE,
+    REVIEWED_DEMO_RETIREMENT_SQL_SHA256,
     REVIEWED_REGISTRATION_BASE,
     REVIEWED_ACCOUNT_MAPPING_BASE,
     REVIEWED_ACCOUNT_MAPPING_SHA256,
@@ -15,6 +20,7 @@ from scripts.deploy_ftps import (
     SIGNED_ATTENDANCE_MARKER,
     SIGNED_ATTENDANCE_SCHEMA_FILES,
     STUDENT_REGISTRATION_MARKER,
+    ensure_demo_retirement_ready,
     ensure_schema_ready,
     schema_fingerprint,
 )
@@ -31,6 +37,28 @@ REVIEWED_FILES = [
 
 
 class DeploymentSchemaGateTests(unittest.TestCase):
+    def test_reviewed_demo_retirement_enables_exact_startup_marker(self):
+        paths = [DEMO_RETIREMENT_SQL, "Services/OneTimeDemoLibraryRetirement.cs", "Program.cs"]
+        self.assertEqual(schema_fingerprint({DEMO_RETIREMENT_SQL}), REVIEWED_DEMO_RETIREMENT_SQL_SHA256)
+        self.assertTrue(ensure_demo_retirement_ready(paths, REVIEWED_DEMO_RETIREMENT_BASE))
+        self.assertEqual(DEMO_RETIREMENT_MARKER, "App_Data/retire-demo-library-20261206.once")
+        self.assertEqual(DEMO_RETIREMENT_MARKER_CONTENTS, b"retire-demo-library-20261206\n")
+        self.assertFalse(ensure_demo_retirement_ready(["Controllers/ProgramController.cs"], "0" * 40))
+
+    def test_demo_retirement_rejects_other_baselines_missing_runner_and_schema_changes(self):
+        paths = [DEMO_RETIREMENT_SQL, "Services/OneTimeDemoLibraryRetirement.cs"]
+        for changed, base in (
+            (paths, "0" * 40),
+            (paths[:1], REVIEWED_DEMO_RETIREMENT_BASE),
+            (paths + ["Data/ProgramDbContext.cs"], REVIEWED_DEMO_RETIREMENT_BASE),
+        ):
+            with self.subTest(paths=changed, base=base):
+                with self.assertRaisesRegex(RuntimeError, "No files were deployed"):
+                    ensure_demo_retirement_ready(changed, base)
+        with patch("scripts.deploy_ftps.schema_fingerprint", return_value="unreviewed"):
+            with self.assertRaisesRegex(RuntimeError, "No files were deployed"):
+                ensure_demo_retirement_ready(paths, REVIEWED_DEMO_RETIREMENT_BASE)
+
     def test_existing_account_table_mapping_needs_no_migration(self):
         self.assertEqual(
             schema_fingerprint({"Data/ProgramDbContext.cs"}),

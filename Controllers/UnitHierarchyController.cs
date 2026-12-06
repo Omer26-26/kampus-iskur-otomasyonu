@@ -34,7 +34,8 @@ public sealed class UnitHierarchyController(
         var today = Today;
         var periodStart = new DateOnly(int.Parse(period[..4]), 9, 1);
         var periodEnd = new DateOnly(int.Parse(period[5..]), 8, 31);
-        var visibleUnits = db.Units.AsNoTracking().Where(u => u.Faculty == ProgramRoles.ProgramFaculty);
+        var visibleUnits = db.Units.AsNoTracking().Where(u => u.Faculty == ProgramRoles.ProgramFaculty &&
+            u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId);
         if (access.Role == ProgramRoles.UnitResponsible)
             visibleUnits = visibleUnits.Where(u => db.UnitStaffAssignments.Any(a =>
                 a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&
@@ -43,7 +44,8 @@ public sealed class UnitHierarchyController(
         var units = await visibleUnits.OrderBy(u => u.ParentUnitId).ThenBy(u => u.Name).ToListAsync();
         var unitIds = units.Select(u => u.Id).ToList();
         var candidateQuery = access.Scope(db.Participations.AsNoTracking()
-            .Include(p => p.Student).Where(p => p.Start <= periodEnd &&
+            .Include(p => p.Student).Where(p => p.Student.StudentNo != HostedDemoAccountCatalog.StudentOneNumber &&
+                p.Start <= periodEnd &&
                 (p.End == null || p.End >= periodStart)), today);
         if (status == "active") candidateQuery = candidateQuery.Where(p => p.Student.Active &&
             p.Start <= today && (p.End == null || p.End >= today));
