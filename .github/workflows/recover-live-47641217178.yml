@@ -1,0 +1,30 @@
+name: Recover live publish 47641217178
+
+on:
+  push:
+    branches: [codex/ftps-recovery-47641217178]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iskur-live-site
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/codex/ftps-recovery-47641217178'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      ISKUR_FTPS_HOST: ${{ vars.ISKUR_FTPS_HOST }}
+      ISKUR_FTPS_USER: ${{ vars.ISKUR_FTPS_USER }}
+      ISKUR_FTPS_PASSWORD: ${{ secrets.ISKUR_FTPS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore verified backup files
+        run: python -u scripts/recover_live_47641217178.py
