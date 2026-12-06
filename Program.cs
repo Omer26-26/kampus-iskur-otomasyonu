@@ -92,6 +92,7 @@ builder.Services.AddScoped<RegistrationModeService>();
 builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<DemoLoginService>();
 builder.Services.AddScoped<HostedDemoAccountRetirementService>();
+builder.Services.AddHostedService<OneTimeDemoLibraryRetirement>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();
@@ -106,7 +107,6 @@ await OneTimeProgramMigration.ApplyIfRequestedAsync(app);
 await OneTimePlacementCohortImport.ApplyIfRequestedAsync(app);
 await OneTimeRealSuperBootstrap.ApplyIfRequestedAsync(app);
 await OneTimeSyntheticAccountsBootstrap.ApplyIfRequestedAsync(app);
-await OneTimeDemoLibraryRetirement.ApplyIfRequestedAsync(app);
 app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.

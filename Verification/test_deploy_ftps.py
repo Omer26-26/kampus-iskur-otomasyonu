@@ -3,12 +3,14 @@
 import hashlib
 import subprocess
 import unittest
+from ftplib import error_perm
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from scripts.deploy_ftps import (
     DEMO_RETIREMENT_MARKER,
     DEMO_RETIREMENT_MARKER_CONTENTS,
+    DEMO_RETIREMENT_RESULT,
     DEMO_RETIREMENT_SQL,
     REVIEWED_DEMO_RETIREMENT_BASE,
     REVIEWED_DEMO_RETIREMENT_SQL_SHA256,
@@ -22,7 +24,9 @@ from scripts.deploy_ftps import (
     STUDENT_REGISTRATION_MARKER,
     ensure_demo_retirement_ready,
     ensure_schema_ready,
+    rollback,
     schema_fingerprint,
+    wait_for_demo_retirement,
 )
 
 
@@ -138,6 +142,42 @@ class DeploymentSchemaGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "No files were deployed"):
                 ensure_schema_ready(paths, False, base_revision=REVIEWED_SIGNED_ATTENDANCE_BASE,
                                     managed_signed_attendance=True)
+
+
+class DemoReleaseRecoveryTests(unittest.TestCase):
+    @patch("scripts.deploy_ftps.time.sleep")
+    def test_waits_until_verified_demo_marker_is_consumed(self, sleep):
+        ftp = Mock()
+        ftp.size.side_effect = [29, error_perm("550 missing result"), error_perm("550 marker consumed")]
+        wait_for_demo_retirement(ftp)
+        sleep.assert_called_once_with(5)
+        self.assertEqual(ftp.size.call_args_list, [
+            call(DEMO_RETIREMENT_MARKER), call(DEMO_RETIREMENT_RESULT), call(DEMO_RETIREMENT_MARKER),
+        ])
+
+    def test_surfaces_only_valid_private_demo_failure_code(self):
+        ftp = Mock()
+        ftp.size.return_value = 16
+        for value, expected in [(b"sql-error:51107\n", "sql-error:51107"),
+                                (b"unexpected text\n", "invalid private result")]:
+            with self.subTest(value=value):
+                ftp.retrbinary.side_effect = lambda _cmd, write: write(value)
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    wait_for_demo_retirement(ftp)
+
+    @patch("scripts.deploy_ftps.time.sleep")
+    def test_rollback_preserves_failed_live_file_and_retries_iis_lock(self, sleep):
+        ftp = Mock()
+        ftp.size.return_value = 14
+        ftp.rename.side_effect = [error_perm("550 file in use"), None, None]
+        rollback(ftp, [{"destination": "app.dll", "backup": "app.dll.codex-backup-test"}], "test")
+        self.assertEqual(ftp.rename.call_args_list, [
+            call("app.dll", "app.dll.codex-failed-test"),
+            call("app.dll", "app.dll.codex-failed-test"),
+            call("app.dll.codex-backup-test", "app.dll"),
+        ])
+        ftp.delete.assert_not_called()
+        sleep.assert_called_once_with(10)
 
 
 if __name__ == "__main__":

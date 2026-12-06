@@ -58,6 +58,7 @@ REVIEWED_ACCOUNT_MAPPING_BASE = "98e9353a97f5ddd140642eec1478f077ebc7d72c"
 REVIEWED_ACCOUNT_MAPPING_SHA256 = "231b4d88282eab02d6673791cab379efe490927ffc674ab1088a6875be46ac8c"
 DEMO_RETIREMENT_MARKER = "App_Data/retire-demo-library-20261206.once"
 DEMO_RETIREMENT_MARKER_CONTENTS = b"retire-demo-library-20261206\n"
+DEMO_RETIREMENT_RESULT = "App_Data/retire-demo-library-20261206.result"
 DEMO_RETIREMENT_SQL = "tools/Retire-DemoLibraryAndStudentOne.sql"
 REVIEWED_DEMO_RETIREMENT_BASE = "29b0a304b30b0db1cde8ebb3e9cae267ee343578"
 REVIEWED_DEMO_RETIREMENT_SQL_SHA256 = "102f90ef60659472db85f6a0099d4563f69e4f21da567ae992ca96ffbc2aae37"
@@ -362,15 +363,41 @@ def write_offline(ftp: FTP_TLS) -> None:
     ftp.storbinary(f"STOR {OFFLINE_PATH}", io.BytesIO(content))
 
 
-def rollback(ftp: FTP_TLS, swaps: list[dict[str, object]]) -> None:
+def rollback(ftp: FTP_TLS, swaps: list[dict[str, object]], nonce: str) -> None:
     for swap in reversed(swaps):
         destination = str(swap["destination"])
         backup = swap["backup"]
-        if backup and remote_file_exists(ftp, str(backup)):
-            remove_if_present(ftp, destination)
+        if backup and not remote_file_exists(ftp, str(backup)):
+            continue
+        if remote_file_exists(ftp, destination):
+            displaced = f"{destination}.codex-failed-{nonce}"
+            for attempt in range(4):
+                try:
+                    ftp.rename(destination, displaced)
+                    break
+                except error_perm as exc:
+                    if not str(exc).startswith("550") or attempt == 3:
+                        raise
+                    time.sleep(10)
+        if backup:
             ftp.rename(str(backup), destination)
-        elif not backup:
-            remove_if_present(ftp, destination)
+
+
+def wait_for_demo_retirement(ftp: FTP_TLS) -> None:
+    deadline = time.monotonic() + 165
+    while remote_file_exists(ftp, DEMO_RETIREMENT_MARKER):
+        if remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
+            if ftp.size(DEMO_RETIREMENT_RESULT) > 48:
+                raise RuntimeError("Demo data retirement returned an invalid private result")
+            content = io.BytesIO()
+            ftp.retrbinary(f"RETR {DEMO_RETIREMENT_RESULT}", content.write)
+            result = content.getvalue()
+            if re.fullmatch(rb"(sql-error:-?[0-9]{1,6}|operation-failed)\n", result):
+                raise RuntimeError(f"Demo data retirement did not apply: {result.decode('ascii').strip()}")
+            raise RuntimeError("Demo data retirement returned an invalid private result")
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Site is responding, but demo data retirement did not verify in time")
+        time.sleep(5)
 
 
 def verify_rename(ftp: FTP_TLS, nonce: str) -> None:
@@ -519,6 +546,9 @@ def deploy(args: argparse.Namespace) -> None:
                     if remote_file_exists(ftp, release_marker):
                         raise RuntimeError("The reviewed release marker already exists; "
                                            "inspect the previous attempt first")
+                    if demo_retirement and remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
+                        raise RuntimeError("A previous demo retirement result already exists; "
+                                           "review it before starting this release")
                     release_marker_created = True
                     ftp.storbinary(f"STOR {release_marker}",
                                    io.BytesIO(marker_contents))
@@ -536,6 +566,8 @@ def deploy(args: argparse.Namespace) -> None:
                 offline_created = False
             health_check(args.health_url)
             ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+            if demo_retirement and release_marker_created:
+                wait_for_demo_retirement(ftp)
             if release_marker and (not release_marker_created or remote_file_exists(ftp, release_marker)):
                 raise RuntimeError("Site responded, but the reviewed release marker "
                                    "was not consumed; release was not verified")
@@ -553,14 +585,18 @@ def deploy(args: argparse.Namespace) -> None:
         except Exception:
             if not live_healthy and (offline_created or swaps or release_marker_created):
                 try:
-                    ftp = reconnect_if_needed(ftp, host, user, password, args.port)
+                    ftp.close()
+                    ftp = connect(host, user, password, args.port)
+                    ftp.voidcmd("TYPE I")
                     if not remote_file_exists(ftp, OFFLINE_PATH):
                         offline_created = True
                         write_offline(ftp)
                         time.sleep(5)
-                    rollback(ftp, swaps)
+                    rollback(ftp, swaps, nonce)
                     if release_marker_created and release_marker:
                         remove_if_present(ftp, release_marker)
+                    if demo_retirement and release_marker_created and remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
+                        ftp.rename(DEMO_RETIREMENT_RESULT, f"{DEMO_RETIREMENT_RESULT}.failed-{nonce}")
                     remove_if_present(ftp, OFFLINE_PATH)
                     offline_created = False
                     rollback_complete = True
