@@ -216,7 +216,7 @@ public class ProgramController(ProgramDbContext db, ApplicationDbContext account
         var assignedUnitIds = people.Where(p => p.UnitId != null).Select(p => p.UnitId!.Value).ToList();
         if(datedStaff)assignedUnitIds=await db.UnitStaffAssignments.AsNoTracking().Where(a=>a.StaffId==access.ActorId&&a.From<=today&&(a.Until==null||a.Until>=today)).Select(a=>a.UnitId).Distinct().ToListAsync();
         var units = await db.Units.Where(u => u.Faculty == ProgramFaculty &&
-            u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId &&
+            u.Name != HostedDemoAccountCatalog.StudentOneDemoUnitName &&
             (access.Role=="SUPER"||access.Role=="SECRETARY"||assignedUnitIds.Contains(u.Id)))
             .AsNoTracking().OrderBy(u => u.Name).ToListAsync();
         var qrUnitIds=units.Where(u=>u.Active&&!u.OutsideFaculty&&u.AttendanceMethod=="QR").Select(u=>u.Id).ToArray();

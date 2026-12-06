@@ -94,6 +94,7 @@ internal static class ProgramSecretaryPageAccessTests
         var today = ProgramRules.Today(clock.GetUtcNow());
         var library = new ProgramWorkUnit
         {
+            Id = Guid.Parse("f1910000-0000-4000-8000-000000000002"),
             Name = "Kütüphane", Code = "PAGE-LIB", Faculty = ProgramRoles.ProgramFaculty, Capacity = 1
         };
         var lab = new ProgramWorkUnit
@@ -297,7 +298,7 @@ internal static class ProgramSecretaryPageAccessTests
         };
         var retiredUnit = new ProgramWorkUnit
         {
-            Id = HostedDemoAccountCatalog.StudentOneDemoUnitId, Name = "Demo Kütüphane",
+            Name = HostedDemoAccountCatalog.StudentOneDemoUnitName,
             Code = "RETIRED-DEMO", Faculty = ProgramRoles.ProgramFaculty
         };
         var inactiveParticipation = new Participation { Student = inactiveStudent, Start = today.AddDays(-1) };

@@ -10,7 +10,7 @@ public sealed record HostedDemoAccount(string Key, string Label, string Login, G
 public static class HostedDemoAccountCatalog
 {
     public const string StudentOneNumber = "990101901";
-    public static readonly Guid StudentOneDemoUnitId = new("f1910000-0000-4000-8000-000000000002");
+    public const string StudentOneDemoUnitName = "Demo Kütüphane";
 
     public static readonly IReadOnlyList<HostedDemoAccount> Accounts =
     [

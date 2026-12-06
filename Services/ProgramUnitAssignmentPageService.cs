@@ -31,7 +31,8 @@ public sealed class ProgramUnitAssignmentPageService(
         var allUnits = await db.Units.AsNoTracking().Where(u => u.Faculty == Faculty)
             .OrderBy(u => u.Name).ToListAsync(cancellation);
         var names = allUnits.ToDictionary(unit => unit.Id, unit => unit.Name);
-        var targets = allUnits.Where(u => u.Active && u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId &&
+        var targets = allUnits.Where(u => u.Active &&
+            u.Name != HostedDemoAccountCatalog.StudentOneDemoUnitName &&
             (u.ParentUnitId == null || u.OutsideFaculty)).ToList();
         var currentStaff = await db.UnitStaffAssignments.AsNoTracking().Where(a =>
             a.Unit.Faculty == Faculty && a.Period == period && a.From <= today &&
@@ -84,8 +85,6 @@ public sealed class ProgramUnitAssignmentPageService(
         var ids = form.SelectedIds ?? [];
         if (form.UnitId is not Guid unitId || unitId == Guid.Empty)
             throw new ProgramStudentUnitAssignmentFailure(400, "Bir çalışma birimi seçiniz.");
-        if (unitId == HostedDemoAccountCatalog.StudentOneDemoUnitId)
-            throw new ProgramStudentUnitAssignmentFailure(403, "Bu çalışma birimine atama yapılamaz.");
         if (ids.Length is 0 or > 200 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length)
             throw new ProgramStudentUnitAssignmentFailure(400, "1–200 benzersiz öğrenci seçiniz.");
         var reason = form.Reason?.Trim();
@@ -131,6 +130,8 @@ public sealed class ProgramUnitAssignmentPageService(
                 throw new ProgramStudentUnitAssignmentFailure(409,
                     string.Join(" ", validation.Page.Errors));
             var target = validation.Page.TargetUnit!;
+            if (target.Name == HostedDemoAccountCatalog.StudentOneDemoUnitName)
+                throw new ProgramStudentUnitAssignmentFailure(403, "Bu çalışma birimine atama yapılamaz.");
 
             if (await db.Attendance.AnyAsync(a => a.PlannedDay.Date == today &&
                     movedIds.Contains(a.PlannedDay.Plan.ParticipationId), cancellation) ||

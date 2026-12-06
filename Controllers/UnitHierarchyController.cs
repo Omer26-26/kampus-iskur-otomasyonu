@@ -35,7 +35,7 @@ public sealed class UnitHierarchyController(
         var periodStart = new DateOnly(int.Parse(period[..4]), 9, 1);
         var periodEnd = new DateOnly(int.Parse(period[5..]), 8, 31);
         var visibleUnits = db.Units.AsNoTracking().Where(u => u.Faculty == ProgramRoles.ProgramFaculty &&
-            u.Id != HostedDemoAccountCatalog.StudentOneDemoUnitId);
+            u.Name != HostedDemoAccountCatalog.StudentOneDemoUnitName);
         if (access.Role == ProgramRoles.UnitResponsible)
             visibleUnits = visibleUnits.Where(u => db.UnitStaffAssignments.Any(a =>
                 a.StaffId == access.ActorId && a.Role == ProgramRoles.UnitResponsible &&

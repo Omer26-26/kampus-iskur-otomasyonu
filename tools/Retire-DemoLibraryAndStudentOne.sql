@@ -22,7 +22,8 @@ DECLARE @Now datetime2 = SYSUTCDATETIME();
 DECLARE @Today date = CONVERT(date, DATEADD(hour, 3, @Now));
 DECLARE @Yesterday date = DATEADD(day, -1, @Today);
 DECLARE @Faculty nvarchar(200) = N'Teknoloji Fakültesi';
-DECLARE @LibraryId uniqueidentifier = 'f1910000-0000-4000-8000-000000000002';
+DECLARE @SeedLibraryId uniqueidentifier = 'f1910000-0000-4000-8000-000000000002';
+DECLARE @LibraryId uniqueidentifier;
 DECLARE @LibraryName nvarchar(200) = N'Demo Kütüphane';
 DECLARE @TestAccountId uniqueidentifier = 'f1900000-0000-4000-8000-000000000001';
 DECLARE @TestNo nvarchar(30) = N'990101901';
@@ -40,11 +41,6 @@ BEGIN TRY
         @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
     IF @LockResult < 0
         THROW 51111, N'Demo temizliği için veritabanı kilidi alınamadı.', 1;
-
-    IF EXISTS (SELECT 1 FROM dbo.ProgramCalismaBirimleri
-        WHERE (Id = @LibraryId AND (Ad <> @LibraryName OR Fakulte <> @Faculty))
-           OR (Id <> @LibraryId AND Ad = @LibraryName AND Fakulte = @Faculty))
-        THROW 51102, N'Demo Kütüphane kimliği beklenen kayıtla uyuşmuyor.', 1;
 
     IF EXISTS (SELECT 1 FROM dbo.OgrenciHesaplari
         WHERE (Id = @TestAccountId AND (OgrenciNo <> @TestNo OR OgrenciEposta <> @TestEmail
@@ -82,11 +78,39 @@ BEGIN TRY
           AND p.Baslangic <= @Today AND (p.Bitis IS NULL OR p.Bitis >= @Today))
         THROW 51109, N'Atakan için aktif test katılımı bulunamadı. Hiçbir işlem yapılmadı.', 1;
 
+    DECLARE @AtakanUnitId uniqueidentifier;
+    DECLARE @AtakanUnitName nvarchar(200);
+    SELECT @AtakanUnitId = BirimId, @AtakanUnitName = Birim
+    FROM dbo.ProgramKatilimlar
+    WHERE Id = @AtakanParticipationId AND OgrenciId = @AtakanId;
+
+    -- Production may use a different ID than the preview seed. Resolve only an
+    -- exact faculty/name match and prefer Atakan's verified dated or direct unit.
+    DECLARE @Candidates table (Id uniqueidentifier PRIMARY KEY, Active bit NOT NULL, LinkedToAtakan bit NOT NULL);
+    INSERT @Candidates (Id, Active, LinkedToAtakan)
+    SELECT u.Id, u.Aktif,
+           CASE WHEN u.Id = @AtakanUnitId OR EXISTS (SELECT 1 FROM dbo.ProgramOgrenciBirimAtamalari AS a
+                WHERE a.KatilimId = @AtakanParticipationId AND a.BirimId = u.Id
+                  AND (a.GecerliBitis IS NULL OR a.GecerliBitis >= @Today)) THEN 1 ELSE 0 END
+    FROM dbo.ProgramCalismaBirimleri AS u
+    WHERE u.Fakulte = @Faculty AND u.Ad = @LibraryName;
+
+    DECLARE @LinkedCandidates int = (SELECT COUNT(*) FROM @Candidates WHERE LinkedToAtakan = 1);
+    DECLARE @CandidateCount int = (SELECT COUNT(*) FROM @Candidates);
+    IF @LinkedCandidates = 1
+        SELECT @LibraryId = Id FROM @Candidates WHERE LinkedToAtakan = 1;
+    ELSE IF @CandidateCount = 1
+        SELECT @LibraryId = Id FROM @Candidates
+        WHERE Id = @SeedLibraryId OR (@AtakanUnitId IS NULL AND
+            (@AtakanUnitName = @LibraryName OR Active = 0 AND @AtakanUnitName IN (N'', N'Atanmadı')));
+    IF @CandidateCount > 0 AND @LibraryId IS NULL
+        THROW 51102, N'Demo Kütüphane güvenli biçimde eşleştirilemedi.', 1;
+
     DECLARE @Targets table (Id uniqueidentifier PRIMARY KEY, IsAtakan bit NOT NULL, LibraryAssigned bit NOT NULL);
     INSERT @Targets (Id, IsAtakan, LibraryAssigned)
     SELECT p.Id,
            CASE WHEN p.Id = @AtakanParticipationId THEN 1 ELSE 0 END,
-           CASE WHEN p.BirimId = @LibraryId OR p.Birim = @LibraryName OR EXISTS (
+           CASE WHEN p.BirimId = @LibraryId OR (@LibraryId IS NOT NULL AND p.BirimId IS NULL AND p.Birim = @LibraryName) OR EXISTS (
                 SELECT 1 FROM dbo.ProgramOgrenciBirimAtamalari AS a
                 WHERE a.KatilimId = p.Id AND a.BirimId = @LibraryId
                     AND (a.GecerliBitis IS NULL OR a.GecerliBitis >= @Today)) THEN 1 ELSE 0 END
@@ -96,17 +120,19 @@ BEGIN TRY
       AND (p.Bitis IS NULL OR p.Bitis >= @Today);
 
     IF EXISTS (SELECT 1 FROM dbo.ProgramKatilimlar AS p JOIN @Targets AS t ON t.Id = p.Id
-        WHERE t.IsAtakan = 1 AND ((p.BirimId IS NOT NULL AND p.BirimId <> @LibraryId)
+        WHERE t.IsAtakan = 1 AND ((p.BirimId IS NOT NULL AND (@LibraryId IS NULL OR p.BirimId <> @LibraryId))
               OR (p.BirimId IS NULL AND p.Birim NOT IN (N'', N'Atanmadı', @LibraryName))))
       OR EXISTS (SELECT 1 FROM dbo.ProgramOgrenciBirimAtamalari AS a JOIN @Targets AS t ON t.Id = a.KatilimId
-        WHERE t.IsAtakan = 1 AND a.BirimId <> @LibraryId AND (a.GecerliBitis IS NULL OR a.GecerliBitis >= @Today))
+        WHERE t.IsAtakan = 1 AND (@LibraryId IS NULL OR a.BirimId <> @LibraryId)
+          AND (a.GecerliBitis IS NULL OR a.GecerliBitis >= @Today))
         THROW 51106, N'Atakan’ın başka birime ait güncel veya ileri tarihli ataması var.', 1;
 
     IF EXISTS (SELECT 1 FROM dbo.ProgramOgrenciBirimAtamalari AS a
         WHERE a.BirimId = @LibraryId AND (a.GecerliBitis IS NULL OR a.GecerliBitis >= @Today)
           AND NOT EXISTS (SELECT 1 FROM @Targets AS t WHERE t.Id = a.KatilimId))
       OR EXISTS (SELECT 1 FROM dbo.ProgramKatilimlar AS p
-        WHERE (p.BirimId = @LibraryId OR p.Birim = @LibraryName) AND (p.Bitis IS NULL OR p.Bitis >= @Today)
+        WHERE (p.BirimId = @LibraryId OR (p.BirimId IS NULL AND p.Birim = @LibraryName))
+          AND (p.Bitis IS NULL OR p.Bitis >= @Today)
           AND NOT EXISTS (SELECT 1 FROM @Targets AS t WHERE t.Id = p.Id))
       OR EXISTS (SELECT 1 FROM dbo.ProgramCalismaBirimleri WHERE UstBirimId = @LibraryId AND Aktif = 1)
       OR EXISTS (SELECT 1 FROM dbo.ProgramBirimPersonelAtamalari WHERE BirimId = @LibraryId
@@ -172,7 +198,7 @@ BEGIN TRY
 
         INSERT dbo.ProgramIslemKayitlari (Zaman, IslemiYapan, Fakulte, TalepId, Islem, Kayit, Ayrinti)
         VALUES (@Now, SUSER_SNAME(), @Faculty, @RequestId, N'Demo birim ve test öğrenci temizliği',
-            CONVERT(nvarchar(36), @LibraryId),
+            COALESCE(CONVERT(nvarchar(36), @LibraryId), N'DemoLibrary20261206'),
             (SELECT @Today AS [Tarih], @Programs AS [PasifProfil], @Members AS [PasifÜye],
                     @Libraries AS [PasifBirim], @UnitLabels AS [TemizlenenBirim],
                     @AtakanParticipationId AS [AtakanKatılım],
