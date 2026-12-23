@@ -53,6 +53,7 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
     public DbSet<ProgramPolicy> Policies => Set<ProgramPolicy>();
     public DbSet<ProgramHoliday> Holidays => Set<ProgramHoliday>();
     public DbSet<ProgramDepartment> Departments => Set<ProgramDepartment>();
+    public DbSet<ProgramDepartmentLeadership> DepartmentLeadership => Set<ProgramDepartmentLeadership>();
     public DbSet<ProgramWorkUnit> Units => Set<ProgramWorkUnit>();
     public DbSet<ProgramUnitStaffAssignment> UnitStaffAssignments => Set<ProgramUnitStaffAssignment>();
     public DbSet<ProgramStudentUnitAssignment> StudentUnitAssignments => Set<ProgramStudentUnitAssignment>();
@@ -132,6 +133,18 @@ public class ProgramDbContext(DbContextOptions<ProgramDbContext> options) : DbCo
         b.Entity<ProgramAttendance>().ToTable("ProgramProgramAttendance", t => t.HasCheckConstraint("CK_AttendanceLifecycle", TurkishDatabaseNames.TranslateSqlIdentifiers("[State] IN ('Legacy','Open','Evidence','Complete','Corrected') AND ([State] <> 'Open' OR ([CheckoutAt] IS NULL AND CAST([Hours] AS decimal(9,2)) = 0)) AND ([State] <> 'Evidence' OR ([CheckoutAt] IS NOT NULL AND CAST([Hours] AS decimal(9,2)) = 0)) AND ([State] <> 'Complete' OR [CheckoutAt] IS NOT NULL) AND ([CheckoutAt] IS NULL OR [CheckoutAt] > [At])")));
         b.Entity<ProgramHoliday>().HasKey(x => x.Date);
         b.Entity<ProgramDepartment>().HasIndex(x=>new{x.Faculty,x.Name}).IsUnique();
+        b.Entity<ProgramDepartmentLeadership>(entity =>
+        {
+            entity.ToTable("ProgramProgramDepartmentLeadership", table =>
+                table.HasCheckConstraint("CK_DepartmentLeadership_Role",
+                    TurkishDatabaseNames.TranslateSqlIdentifiers("[Role] IN ('DEPARTMENT_HEAD','DEPARTMENT_DEPUTY')")));
+            entity.HasKey(x => new { x.DepartmentId, x.StaffId });
+            entity.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.DepartmentId).IsUnique()
+                .HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[Role] = 'DEPARTMENT_HEAD'"));
+            entity.HasIndex(x => x.StaffId);
+        });
         b.Entity<ProgramWorkUnit>().HasIndex(x=>new{x.Faculty,x.Name}).IsUnique();
         b.Entity<ProgramWorkUnit>().HasIndex(x => x.Code).IsUnique().HasFilter(TurkishDatabaseNames.TranslateSqlIdentifiers("[Code] <> ''"));
         b.Entity<ProgramWorkUnit>().HasOne(x => x.ParentUnit).WithMany().HasForeignKey(x => x.ParentUnitId);

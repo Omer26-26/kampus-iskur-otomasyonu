@@ -252,6 +252,13 @@ if(args.Contains("--schema")){
 
 var passed=0;
 void Check(bool condition,string name) { if(!condition) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); passed++; }
+await AcademicRoleAccessTests.Run(Check);
+await AcademicLeadershipTests.Run(Check);
+if (args.Contains("--academic-role-tests"))
+{
+    Console.WriteLine($"RESULT: {passed} academic role checks passed.");
+    return;
+}
 AcademicCalendarTests.Run(Check);
 CourseScheduleRulesTests.Run(Check);
 await CourseCatalogFlowTests.Run(Check);

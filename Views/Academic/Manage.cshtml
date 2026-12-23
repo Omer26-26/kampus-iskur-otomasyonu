@@ -1,0 +1,157 @@
+@model AcademicManagementPage
+@using IskurOtomasyonu.Services
+@{
+    ViewData["Title"] = "Bölüm yönetimi";
+    var department = Model.SelectedDepartment;
+    var canProvisionAccounts = Guid.TryParse(Context.Session.GetString("StaffId"), out var staffId) &&
+        !HostedDemoAccountCatalog.IsHostedStaff(staffId);
+}
+
+<div class="container-fluid py-4 px-3 px-lg-4">
+    <header class="mb-4">
+        <span class="text-uppercase small fw-bold text-secondary">Teknoloji Fakültesi</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">Bölüm yönetimi</h1>
+        <p class="text-secondary mb-0">Bir bölüm başkanı ve bölüm başkan yardımcılarını belirleyin.</p>
+    </header>
+
+    @if (TempData["AcademicError"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    @if (TempData["AcademicMessage"] is string message)
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+    @if (TempData["AcademicCredential"] is string credential)
+    {
+        <div class="alert alert-warning" role="status"><strong>Yeni hesap bilgisi</strong><p class="mb-0">@credential</p><small>İlk parolayı güvenli yolla hesap sahibine iletin.</small></div>
+    }
+
+    @if (Model.Departments.Count == 0)
+    {
+        <div class="alert alert-info" role="status">Atama yapılabilecek aktif bölüm bulunmuyor.</div>
+    }
+    else
+    {
+        <form asp-action="Manage" method="get" class="card shadow-sm border-0 mb-3" aria-label="Bölüm seçimi">
+            <div class="card-body d-flex flex-wrap gap-2 align-items-end">
+                <div>
+                    <label for="academic-department" class="form-label small fw-bold">Bölüm</label>
+                    <select id="academic-department" name="departmentId" class="form-select" required>
+                        <option value="">Bölüm seçin</option>
+                        @foreach (var option in Model.Departments)
+                        {
+                            <option value="@option.Id" selected="@(department?.Id == option.Id)">@option.Name</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-primary">Göster</button>
+            </div>
+        </form>
+    }
+
+    @if (department is not null)
+    {
+        <div class="row g-3">
+            <section class="@(canProvisionAccounts ? "col-12 col-lg-7" : "col-12")" aria-labelledby="academic-leadership-management">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-bold" id="academic-leadership-management">Başkan ve yardımcıları</h2>
+                        <p class="small text-secondary">@department.Name</p>
+
+                        @if (Model.Lecturers.Count == 0 && Model.HeadId is null && Model.DeputyIds.Count == 0)
+                        {
+                            <p class="text-secondary mb-0">@(canProvisionAccounts ? "Bu bölüm için önce bir öğretim elemanı hesabı oluşturun." : "Bu bölümde atanabilecek öğretim elemanı bulunmuyor.")</p>
+                        }
+                        else
+                        {
+                            <form asp-action="SaveLeadership" method="post" id="academic-leadership-form">
+                                <input type="hidden" name="departmentId" value="@department.Id" />
+                                <input type="hidden" name="revision" value="@Model.Revision" />
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="academic-department-head">Bölüm başkanı</label>
+                                    <select id="academic-department-head" name="headId" class="form-select">
+                                        <option value="">Atanmadı</option>
+                                        @foreach (var person in Model.Lecturers)
+                                        {
+                                            <option value="@person.Id" selected="@(Model.HeadId == person.Id)">@person.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <fieldset class="mb-3">
+                                    <legend class="form-label fw-semibold float-none mb-2 fs-6">Bölüm başkan yardımcıları</legend>
+                                    @if (Model.Lecturers.Count == 0)
+                                    {
+                                        <p class="small text-secondary mb-0">Atanabilecek etkin hesap bulunmuyor.</p>
+                                    }
+                                    else
+                                    {
+                                        <div class="list-group">
+                                            @foreach (var person in Model.Lecturers)
+                                            {
+                                                <label class="list-group-item d-flex align-items-center gap-2">
+                                                    <input class="form-check-input m-0" type="checkbox" name="deputyIds" value="@person.Id" checked="@(Model.DeputyIds.Contains(person.Id))" />
+                                                    <span>@person.Name</span>
+                                                </label>
+                                            }
+                                        </div>
+                                    }
+                                </fieldset>
+                                <button type="submit" class="btn btn-primary">Bölüm yönetimini kaydet</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            @if (canProvisionAccounts)
+            {
+                <section class="col-12 col-lg-5" aria-labelledby="academic-create-lecturer">
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-body p-3 p-md-4">
+                            <h2 class="h5 fw-bold" id="academic-create-lecturer">Öğretim elemanı hesabı oluştur</h2>
+                            <p class="small text-secondary">@department.Name</p>
+                            <form asp-controller="UnitHierarchy" asp-action="CreateStaff" method="post">
+                                <input type="hidden" name="role" value="@ProgramRoles.AcademicStaff" />
+                                <input type="hidden" name="departmentId" value="@department.Id" />
+                                <div class="mb-3">
+                                    <label class="form-label" for="academic-full-name">Ad soyad</label>
+                                    <input class="form-control" id="academic-full-name" name="fullName" maxlength="200" required />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="academic-email">Kurumsal e-posta veya kullanıcı adı</label>
+                                    <input class="form-control" id="academic-email" name="email" maxlength="150" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="academic-personnel-number">Sicil numarası <small class="text-secondary">(isteğe bağlı)</small></label>
+                                    <input class="form-control" id="academic-personnel-number" name="personnelNumber" maxlength="30" />
+                                </div>
+                                <button type="submit" class="btn btn-outline-primary">Hesap oluştur</button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById('academic-leadership-form');
+            if (!form) return;
+
+            const head = form.elements.namedItem('headId');
+            const deputies = form.querySelectorAll('input[name="deputyIds"]');
+            const updateDeputies = () => {
+                for (const deputy of deputies) {
+                    deputy.disabled = deputy.value === head.value;
+                    if (deputy.disabled) deputy.checked = false;
+                }
+            };
+            head.addEventListener('change', updateDeputies);
+            updateDeputies();
+        })();
+    </script>
+}

@@ -6,6 +6,8 @@
 @{
     var student=IskurController.IsStudentLoggedIn(Context.Session);
     var role=student ? "STUDENT" : LoginController.GetAdminRole(Context.Session);
+    var academic = ProgramRoles.IsAcademicRole(role);
+    var academicTitle = ProgramRoles.IsDepartmentLeadershipRole(role) ? "Bölüm paneli" : "Profilim";
     var controller=ViewContext.RouteData.Values["controller"]?.ToString();
     var action=ViewContext.RouteData.Values["action"]?.ToString();
     var dashboard=controller=="Program"&&(action=="Index"||action=="Report");
@@ -23,9 +25,17 @@
 @if(student){<button class="program-mobile-menu-trigger" type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false" aria-label="Tüm menüyü aç"><i class="bi bi-list" aria-hidden="true"></i></button>}
 <aside class="program-sidebar" id="program-sidebar" aria-label="Program menüsü" aria-hidden="false">
     <div class="program-mobile-menu-header"><strong>Menü</strong><button type="button" data-mobile-menu-close aria-label="Menüyü kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
-    <a class="workspace-identity" asp-controller="Program" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
+    <a class="workspace-identity" asp-controller="@(academic ? "Academic" : "Program")" asp-action="Index"><span class="workspace-monogram">İŞ</span><span>İŞKUR Otomasyonu<small>Selçuk Üniversitesi</small></span></a>
     <div class="program-mobile-session"><span><i class="bi bi-person-circle" aria-hidden="true"></i> @(student?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))</span><a asp-controller="@(student?"Iskur":"Login")" asp-action="Logout">Çıkış yap</a></div>
     <span class="sidebar-label">ÇALIŞMA ALANI</span>
+    @if (academic)
+    {
+        <nav aria-label="Akademik işlemler">
+            <a asp-controller="Academic" asp-action="Index" data-search-features="Akademik profil|Bölüm görevleri|Rol değişimi" class="@(controller == "Academic" ? "active" : null)" aria-current="@(controller == "Academic" ? "page" : null)"><i class="bi bi-mortarboard" aria-hidden="true"></i> @academicTitle</a>
+        </nav>
+    }
+    else
+    {
     <nav aria-label="Program işlemleri">
     @foreach(var item in new[]{("overview","Genel bakış","grid-1x2"),("profile","Profilim","person-circle"),("registration","Öğrenci kaydı","person-vcard"),("calendar","Takvimim","calendar-week"),("plan","Çalışma planı","calendar3"),("leave","İzin işlemleri","calendar2-check"),("attendance","Devam takibi","qr-code-scan"),("tasks","Görevler","list-task"),("reports","Raporlar","file-earmark-bar-graph")}){
         if (!ProgramWorkspace.Allows(role,item.Item1)) continue;
@@ -85,6 +95,10 @@
     </nav>
     <span class="sidebar-label">@(student?"ÖĞRENCİ İŞLEMLERİ":"YÖNETİM")</span>
     <nav aria-label="@(student?"Öğrenci belgeleri":"Yönetim işlemleri")">
+    @if (role is ProgramRoles.Secretary or ProgramRoles.TechnicalAdmin)
+    {
+        <a asp-controller="Academic" asp-action="Manage" data-search-features="Bölüm başkanı|Bölüm başkan yardımcısı|Öğretim elemanı hesabı" class="@(controller == "Academic" && action == "Manage" ? "active" : null)" aria-current="@(controller == "Academic" && action == "Manage" ? "page" : null)"><i class="bi bi-person-workspace" aria-hidden="true"></i> Bölüm yönetimi</a>
+    }
     @if(student){<a asp-controller="Kayit" asp-action="Index" data-search-features="Başvuru evrakları|Belge yükleme|Kayıt durumu" class="@(controller is "Kayit" or "Basvuru"?"active":null)"><i class="bi bi-folder2-open" aria-hidden="true"></i> Kayıt ve belgeler</a>}
     @if(role=="SUPER"){
         <a asp-controller="Uyeler" asp-action="Index" data-search-features="Öğrenci listesi|Öğrenci kayıtlarını görüntüle" class="@(controller=="Uyeler"?"active":null)"><i class="bi bi-people" aria-hidden="true"></i> Öğrenciler</a>
@@ -98,8 +112,18 @@
     @if(student||role=="SUPER"){<a asp-controller="Yoklama" asp-action="Index" data-search-features="Devam arşivi|Çalışma çizelgesi" class="@(controller=="Yoklama"?"active":null)"><i class="bi bi-archive" aria-hidden="true"></i> Puantaj arşivi</a>}
     @if(role=="SUPER"){<a asp-controller="Ayarlar" asp-action="Index" data-search-features="Sistem ayarları|Yönetici ayarları" class="@(controller=="Ayarlar"?"active":null)"><i class="bi bi-gear" aria-hidden="true"></i> Ayarlar</a>}
     </nav>
+    }
     <div class="sidebar-help"><i class="bi bi-mortarboard" aria-hidden="true"></i><strong>Selçuk Üniversitesi</strong><span>İŞKUR Gençlik Programı</span></div>
 </aside>
+@if (academic)
+{
+    <nav class="program-mobile-nav" aria-label="Hızlı gezinme" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <a asp-controller="Academic" asp-action="Index" class="@(controller == "Academic" ? "active" : null)" aria-current="@(controller == "Academic" ? "page" : null)"><i class="bi bi-mortarboard" aria-hidden="true"></i><span>@academicTitle</span></a>
+        <a asp-controller="Login" asp-action="Logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a>
+    </nav>
+}
+else
+{
 <nav class="program-mobile-nav" aria-label="Hızlı gezinme">
     @foreach(var item in (student
         ? new[]{("overview","Ana sayfa","house"),("calendar","Takvim","calendar-week"),("plan","Plan","calendar3"),("attendance","QR devam","qr-code-scan"),("profile","Profil","person-circle")}
@@ -110,4 +134,5 @@
     }
     @if(!student){<button type="button" data-mobile-menu-open aria-controls="program-sidebar" aria-expanded="false"><i class="bi bi-grid" aria-hidden="true"></i><span>Tümü</span></button>}
 </nav>
+}
 

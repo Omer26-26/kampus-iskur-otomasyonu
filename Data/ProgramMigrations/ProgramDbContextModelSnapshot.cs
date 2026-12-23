@@ -25,7 +25,6 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
             modelBuilder.Entity("IskurOtomasyonu.Data.StudentAccountLink", b =>
                 {
                     b.Property<Guid>("AccountId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("HesapId");
 
@@ -1793,6 +1792,36 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                     b.ToTable("ProgramBolumler");
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramDepartmentLeadership", b =>
+                {
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("BolumId");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PersonelId");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Rol");
+
+                    b.HasKey("DepartmentId", "StaffId");
+
+                    b.HasIndex("DepartmentId")
+                        .IsUnique()
+                        .HasFilter("[Rol] = 'DEPARTMENT_HEAD'");
+
+                    b.HasIndex("StaffId");
+
+                    b.ToTable("ProgramBolumYonetimleri", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DepartmentLeadership_Role", "[Rol] IN ('DEPARTMENT_HEAD','DEPARTMENT_DEPUTY')");
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramHoliday", b =>
                 {
                     b.Property<DateOnly>("Date")
@@ -3253,6 +3282,89 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         });
                 });
 
+            modelBuilder.Entity("IskurOtomasyonu.Models.Sql.SqlStudentEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturulduZaman");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Bolum");
+
+                    b.Property<string>("Faculty")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Fakulte");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Ad");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("Sinif");
+
+                    b.Property<DateTime?>("LastLogin")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("SonGiris");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Soyad");
+
+                    b.Property<string>("Password")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("Parola");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Telefon");
+
+                    b.Property<string>("StudentEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("OgrenciEposta");
+
+                    b.Property<string>("StudentNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("OgrenciNo");
+
+                    b.Property<string>("TcNo")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("TcNo");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("OgrenciHesaplari", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("IskurOtomasyonu.Models.StudentRegistrationBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3527,6 +3639,12 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
 
             modelBuilder.Entity("IskurOtomasyonu.Data.StudentAccountLink", b =>
                 {
+                    b.HasOne("IskurOtomasyonu.Models.Sql.SqlStudentEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("IskurOtomasyonu.Models.MemberViewModel", null)
                         .WithMany()
                         .HasForeignKey("MemberId")
@@ -3778,6 +3896,17 @@ namespace IskurOtomasyonu.Data.ProgramMigrations
                         .IsRequired();
 
                     b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("IskurOtomasyonu.Models.ProgramDepartmentLeadership", b =>
+                {
+                    b.HasOne("IskurOtomasyonu.Models.ProgramDepartment", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
                 });
 
             modelBuilder.Entity("IskurOtomasyonu.Models.ProgramIbanChange", b =>

@@ -143,6 +143,7 @@ public static class TurkishDatabaseNames
             ["ProgramProgramAttendance"] = "ProgramDevamKayitlari",
             ["ProgramProgramAudit"] = "ProgramIslemKayitlari",
             ["ProgramProgramDepartment"] = "ProgramBolumler",
+            ["ProgramProgramDepartmentLeadership"] = "ProgramBolumYonetimleri",
             ["ProgramProgramHoliday"] = "ProgramResmiTatiller",
             ["ProgramProgramIbanChange"] = "ProgramIbanDegisiklikleri",
             ["ProgramProgramLeave"] = "ProgramIzinler",

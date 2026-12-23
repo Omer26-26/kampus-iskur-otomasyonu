@@ -1,0 +1,133 @@
+@model AcademicRolePage
+@{
+    var leader = ProgramRoles.IsDepartmentLeadershipRole(Model.Role);
+    var roleTitle = AcademicRolePage.RoleTitle(Model.Role);
+    ViewData["Title"] = leader ? roleTitle + " paneli" : "Öğretim elemanı profili";
+}
+
+<div class="container-fluid py-4 px-3 px-lg-4" data-academic-role="@Model.Role">
+    <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-secondary">Teknoloji Fakültesi</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">@ViewData["Title"]</h1>
+            @if (Model.DepartmentId.HasValue)
+            {
+                <p class="text-secondary mb-0">@Model.Department</p>
+            }
+        </div>
+        @if (Model.AvailableRoles.Count > 1)
+        {
+            <form asp-action="SwitchRole" method="post" class="d-flex flex-wrap align-items-end gap-2" aria-label="Rol değişimi">
+                <div>
+                    <label class="form-label small fw-bold mb-1" for="academic-role">Etkin rol</label>
+                    <select class="form-select" id="academic-role" name="role" required>
+                        @foreach (var role in Model.AvailableRoles)
+                        {
+                            <option value="@role" selected="@(role == Model.Role)">@AcademicRolePage.RoleTitle(role)</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Rolü değiştir</button>
+            </form>
+        }
+    </header>
+
+    @if (TempData["AcademicError"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    @if (TempData["AcademicMessage"] is string message)
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+    @if (!Model.DepartmentId.HasValue)
+    {
+        <div class="alert alert-info" role="status">Profilinizin aktif bir bölümle eşleştirilmesi için fakülte sekreterliğine başvurun.</div>
+    }
+
+    <div class="row g-3">
+        @if (leader && Model.DepartmentId.HasValue)
+        {
+            <section class="col-12" aria-labelledby="academic-department-overview">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-bold mb-3" id="academic-department-overview">Bölüm özeti</h2>
+                        <dl class="row g-3 mb-0">
+                            <div class="col-sm-4"><dt class="small text-secondary">Öğretim elemanı</dt><dd class="fs-4 fw-bold mb-0">@Model.FacultyStaff.Count</dd></div>
+                            <div class="col-sm-4"><dt class="small text-secondary">Bölüm dersleri</dt><dd class="fs-4 fw-bold mb-0">@Model.CourseCount</dd></div>
+                            <div class="col-sm-4"><dt class="small text-secondary">Aktif İŞKUR katılımı</dt><dd class="fs-4 fw-bold mb-0">@Model.ActiveParticipantCount</dd></div>
+                        </dl>
+                    </div>
+                </div>
+            </section>
+            <section class="col-12 col-xl-7" aria-labelledby="academic-department-staff">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-bold" id="academic-department-staff">Bölümdeki öğretim elemanları</h2>
+                        @if (Model.FacultyStaff.Count == 0)
+                        {
+                            <p class="text-secondary mb-0">Bölümde kayıtlı öğretim elemanı bulunmuyor.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var person in Model.FacultyStaff)
+                                {
+                                    <li class="list-group-item d-flex flex-wrap justify-content-between gap-2 px-0">
+                                        <span>@person.Name</span>
+                                        <small class="text-secondary">@AcademicRolePage.RoleTitle(person.Role)</small>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="col-12 col-xl-7" aria-labelledby="academic-profile-title">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-bold mb-3" id="academic-profile-title">Profil bilgileri</h2>
+                        <dl class="row g-3 mb-0">
+                            <div class="col-sm-6"><dt class="small text-secondary">Ad soyad</dt><dd class="mb-0">@Model.FullName</dd></div>
+                            <div class="col-sm-6"><dt class="small text-secondary">Görev</dt><dd class="mb-0">@roleTitle</dd></div>
+                            @if (Model.DepartmentId.HasValue)
+                            {
+                                <div class="col-12"><dt class="small text-secondary">Bölüm</dt><dd class="mb-0">@Model.Department</dd></div>
+                            }
+                        </dl>
+                    </div>
+                </div>
+            </section>
+        }
+
+        @if (Model.DepartmentId.HasValue)
+        {
+            <section class="col-12 col-xl-5" aria-labelledby="academic-leadership-title">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-bold" id="academic-leadership-title">Bölüm yönetimi</h2>
+                        @if (Model.Leadership.Count == 0)
+                        {
+                            <p class="text-secondary mb-0">Bölüm başkanı ve yardımcıları henüz belirlenmedi.</p>
+                        }
+                        else
+                        {
+                            <dl class="mb-0">
+                                @foreach (var person in Model.Leadership)
+                                {
+                                    <div class="border-top py-2">
+                                        <dt class="small text-secondary">@AcademicRolePage.RoleTitle(person.Role)</dt>
+                                        <dd class="mb-0">@person.Name</dd>
+                                    </div>
+                                }
+                            </dl>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+    </div>
+</div>

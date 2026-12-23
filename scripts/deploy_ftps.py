@@ -56,6 +56,20 @@ REVIEWED_SIGNED_ATTENDANCE_BASE = "93b652542464ebc3033fdfa8b6a2f04cd4d90b46"
 REVIEWED_SIGNED_ATTENDANCE_SCHEMA_SHA256 = "9e144c0e36bf47577975b61cd6cf21636893b03870e0fc56a52f7f913e3299f5"
 REVIEWED_ACCOUNT_MAPPING_BASE = "98e9353a97f5ddd140642eec1478f077ebc7d72c"
 REVIEWED_ACCOUNT_MAPPING_SHA256 = "231b4d88282eab02d6673791cab379efe490927ffc674ab1088a6875be46ac8c"
+DEPARTMENT_LEADERSHIP_MARKER = "App_Data/apply-program-department-leadership.once"
+DEPARTMENT_LEADERSHIP_MARKER_CONTENTS = b"program-department-leadership\n"
+DEPARTMENT_LEADERSHIP_RESULT = "App_Data/apply-program-department-leadership.result"
+DEPARTMENT_LEADERSHIP_SCHEMA_FILES = {
+    "Data/ProgramDbContext.cs",
+    "Data/TurkishDatabaseNames.cs",
+    "Data/ProgramMigrations/20261223142711_ProgramDepartmentLeadership.cs",
+    "Data/ProgramMigrations/20261223142711_ProgramDepartmentLeadership.Designer.cs",
+    "Data/ProgramMigrations/ProgramDbContextModelSnapshot.cs",
+    "Models/ProgramDepartmentLeadership.cs",
+    "Services/OneTimeDepartmentLeadershipMigration.cs",
+}
+REVIEWED_DEPARTMENT_LEADERSHIP_BASE = "8e78746919f25bbc6b667f10930b1c4b3a343887"
+REVIEWED_DEPARTMENT_LEADERSHIP_SCHEMA_SHA256 = "476bd8a277f8f2ff13914b32495daec67563c1e778a55ab9d008695edfab77ff"
 DEMO_RETIREMENT_MARKER = "App_Data/retire-demo-library-20261206.once"
 DEMO_RETIREMENT_MARKER_CONTENTS = b"retire-demo-library-20261206\n"
 DEMO_RETIREMENT_RESULT = "App_Data/retire-demo-library-20261206.result"
@@ -72,6 +86,8 @@ SCHEMA_PATHS = (
     "data/legacydbcontext.cs",
     "data/programdbcontext.cs",
     "data/turkishdatabasenames.cs",
+    "models/programdepartmentleadership.cs",
+    "services/onetimedepartmentleadershipmigration.cs",
     "services/onetimeprogrammigration.cs",
     "services/onetimeplacementcohortimport.cs",
     "services/onetimerealsuperbootstrap.cs",
@@ -283,6 +299,11 @@ def ensure_schema_ready(
             print("Reviewed account mapping uses existing SQL tables; "
                   "no migration marker is required.", flush=True)
             return None
+        if (base_revision == REVIEWED_DEPARTMENT_LEADERSHIP_BASE and
+                set(changed) == {path.lower() for path in DEPARTMENT_LEADERSHIP_SCHEMA_FILES} and
+                schema_fingerprint(DEPARTMENT_LEADERSHIP_SCHEMA_FILES) == REVIEWED_DEPARTMENT_LEADERSHIP_SCHEMA_SHA256):
+            print("Reviewed additive department leadership migration will run after the site opens.", flush=True)
+            return DEPARTMENT_LEADERSHIP_MARKER
         print("Database-related changes require manual live SQL review before publication:")
         for path in changed:
             print(f"  {path}")
@@ -383,20 +404,20 @@ def rollback(ftp: FTP_TLS, swaps: list[dict[str, object]], nonce: str) -> None:
             ftp.rename(str(backup), destination)
 
 
-def wait_for_demo_retirement(ftp: FTP_TLS) -> None:
+def wait_for_background_release(ftp: FTP_TLS, marker: str, result_path: str, operation: str) -> None:
     deadline = time.monotonic() + 165
-    while remote_file_exists(ftp, DEMO_RETIREMENT_MARKER):
-        if remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
-            if ftp.size(DEMO_RETIREMENT_RESULT) > 48:
-                raise RuntimeError("Demo data retirement returned an invalid private result")
+    while remote_file_exists(ftp, marker):
+        if remote_file_exists(ftp, result_path):
+            if ftp.size(result_path) > 48:
+                raise RuntimeError(f"{operation} returned an invalid private result")
             content = io.BytesIO()
-            ftp.retrbinary(f"RETR {DEMO_RETIREMENT_RESULT}", content.write)
+            ftp.retrbinary(f"RETR {result_path}", content.write)
             result = content.getvalue()
             if re.fullmatch(rb"(sql-error:-?[0-9]{1,6}|operation-failed)\n", result):
-                raise RuntimeError(f"Demo data retirement did not apply: {result.decode('ascii').strip()}")
-            raise RuntimeError("Demo data retirement returned an invalid private result")
+                raise RuntimeError(f"{operation} did not apply: {result.decode('ascii').strip()}")
+            raise RuntimeError(f"{operation} returned an invalid private result")
         if time.monotonic() >= deadline:
-            raise RuntimeError("Site is responding, but demo data retirement did not verify in time")
+            raise RuntimeError(f"Site is responding, but {operation.lower()} did not verify in time")
         time.sleep(5)
 
 
@@ -493,8 +514,18 @@ def deploy(args: argparse.Namespace) -> None:
         )
         demo_retirement = ensure_demo_retirement_ready(changes, base)
         release_marker = DEMO_RETIREMENT_MARKER if demo_retirement else migration_marker
-        marker_contents = (DEMO_RETIREMENT_MARKER_CONTENTS if demo_retirement
-                           else f"reviewed-release:{args.revision}\n".encode("ascii"))
+        result_path = None
+        operation = ""
+        if demo_retirement:
+            marker_contents = DEMO_RETIREMENT_MARKER_CONTENTS
+            result_path = DEMO_RETIREMENT_RESULT
+            operation = "Demo data retirement"
+        elif release_marker == DEPARTMENT_LEADERSHIP_MARKER:
+            marker_contents = DEPARTMENT_LEADERSHIP_MARKER_CONTENTS
+            result_path = DEPARTMENT_LEADERSHIP_RESULT
+            operation = "Department leadership migration"
+        else:
+            marker_contents = f"reviewed-release:{args.revision}\n".encode("ascii")
         # Listing and state reads are finished. Start data writes on a clean
         # control channel to avoid carrying a delayed completion reply into STOR.
         ftp.close()
@@ -546,8 +577,8 @@ def deploy(args: argparse.Namespace) -> None:
                     if remote_file_exists(ftp, release_marker):
                         raise RuntimeError("The reviewed release marker already exists; "
                                            "inspect the previous attempt first")
-                    if demo_retirement and remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
-                        raise RuntimeError("A previous demo retirement result already exists; "
+                    if result_path and remote_file_exists(ftp, result_path):
+                        raise RuntimeError(f"A previous {operation.lower()} result already exists; "
                                            "review it before starting this release")
                     release_marker_created = True
                     ftp.storbinary(f"STOR {release_marker}",
@@ -566,13 +597,15 @@ def deploy(args: argparse.Namespace) -> None:
                 offline_created = False
             health_check(args.health_url)
             ftp = reconnect_if_needed(ftp, host, user, password, args.port)
-            if demo_retirement and release_marker_created:
-                wait_for_demo_retirement(ftp)
+            if release_marker and release_marker_created and result_path:
+                wait_for_background_release(ftp, release_marker, result_path, operation)
             if release_marker and (not release_marker_created or remote_file_exists(ftp, release_marker)):
                 raise RuntimeError("Site responded, but the reviewed release marker "
                                    "was not consumed; release was not verified")
             if demo_retirement:
                 print("Verified one-time demo data retirement and Atakan's unassigned status.", flush=True)
+            elif release_marker == DEPARTMENT_LEADERSHIP_MARKER:
+                print("Verified additive department leadership migration.", flush=True)
             live_healthy = True
             state = {
                 "revision": args.revision,
@@ -595,8 +628,8 @@ def deploy(args: argparse.Namespace) -> None:
                     rollback(ftp, swaps, nonce)
                     if release_marker_created and release_marker:
                         remove_if_present(ftp, release_marker)
-                    if demo_retirement and release_marker_created and remote_file_exists(ftp, DEMO_RETIREMENT_RESULT):
-                        ftp.rename(DEMO_RETIREMENT_RESULT, f"{DEMO_RETIREMENT_RESULT}.failed-{nonce}")
+                    if result_path and release_marker_created and remote_file_exists(ftp, result_path):
+                        ftp.rename(result_path, f"{result_path}.failed-{nonce}")
                     remove_if_present(ftp, OFFLINE_PATH)
                     offline_created = False
                     rollback_complete = True

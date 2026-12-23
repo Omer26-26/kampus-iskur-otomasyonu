@@ -7,11 +7,16 @@ public static class ProgramRoles
     public const string Secretary = "SECRETARY";
     public const string UnitResponsible = "UNIT_RESPONSIBLE";
     public const string ResponsibleStaff = "RESPONSIBLE_STAFF";
+    public const string AcademicStaff = "ACADEMIC_STAFF";
+    public const string DepartmentHead = "DEPARTMENT_HEAD";
+    public const string DepartmentDeputy = "DEPARTMENT_DEPUTY";
     public const string Student = "STUDENT";
     public const string TechnicalAdmin = "SUPER";
     public const string ProgramFaculty = "Teknoloji Fakültesi";
 
-    public static bool IsProgramStaff(string? role) => role is Secretary or UnitResponsible or ResponsibleStaff;
+    public static bool IsProgramStaff(string? role) => role is Secretary or UnitResponsible or ResponsibleStaff or AcademicStaff;
+    public static bool IsDepartmentLeadershipRole(string? role) => role is DepartmentHead or DepartmentDeputy;
+    public static bool IsAcademicRole(string? role) => role == AcademicStaff || IsDepartmentLeadershipRole(role);
 }
 
 // All assignments keep their original period and dates so prior-year reports remain reproducible.

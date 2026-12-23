@@ -93,6 +93,7 @@ builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<DemoLoginService>();
 builder.Services.AddScoped<HostedDemoAccountRetirementService>();
 builder.Services.AddHostedService<OneTimeDemoLibraryRetirement>();
+builder.Services.AddHostedService<OneTimeDepartmentLeadershipMigration>();
 builder.Services.AddScoped<ITaahhutnameService, TaahhutnameService>();
 
 var app = builder.Build();

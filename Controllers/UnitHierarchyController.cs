@@ -104,24 +104,38 @@ public sealed class UnitHierarchyController(
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateStaff(string email, string fullName, string role,
-        string? personnelNumber, string? period)
+        string? personnelNumber, string? period, Guid? departmentId = null)
     {
         if (!await access.Load(HttpContext.Session)) return Unauthorized();
         if (HostedDemoAccountCatalog.IsHostedStaff(access.ActorId)) return StatusCode(403);
         if (!AccountProvisioningPolicy.CanCreateStaff(access.Role, role)) return StatusCode(403);
+        var academic = role == ProgramRoles.AcademicStaff;
+        var department = academic && departmentId.HasValue
+            ? await db.Departments.AsNoTracking().SingleOrDefaultAsync(d => d.Id == departmentId &&
+                d.Faculty == ProgramRoles.ProgramFaculty && d.Active)
+            : null;
+        IActionResult ProvisionError(string message)
+        {
+            if (!academic) return Error(message, period);
+            TempData["AcademicError"] = message;
+            return RedirectToAction(nameof(AcademicController.Manage), "Academic", new { departmentId = department?.Id });
+        }
+        if (academic && (department is null || !ModelState.IsValid))
+            return ProvisionError("Öğretim elemanı için aktif bir bölüm seçin.");
+
         var username = AccountConventions.NormalizeStaffUsername(email);
         fullName = fullName?.Trim() ?? "";
         personnelNumber = string.IsNullOrWhiteSpace(personnelNumber) ? null : personnelNumber.Trim();
         if (username == null)
-            return Error("Kurumsal kullanıcı adını veya @selcuk.edu.tr uzantılı e-posta adresini giriniz.", period);
+            return ProvisionError("Kurumsal kullanıcı adını veya @selcuk.edu.tr uzantılı e-posta adresini giriniz.");
         if (fullName.Length is < 2 or > 200 || fullName.Any(char.IsControl))
-            return Error("Ad soyad 2–200 karakter olmalıdır.", period);
+            return ProvisionError("Ad soyad 2–200 karakter olmalıdır.");
         if (personnelNumber?.Length > 30)
-            return Error("Sicil numarası en fazla 30 karakter olabilir.", period);
+            return ProvisionError("Sicil numarası en fazla 30 karakter olabilir.");
         if (await accounts.Staff.AnyAsync(s => s.Username == username))
-            return Error("Bu kurumsal hesap zaten kayıtlı.", period);
+            return ProvisionError("Bu kurumsal hesap zaten kayıtlı.");
         if (personnelNumber != null && await accounts.Staff.AnyAsync(s => s.PersonnelNumber == personnelNumber))
-            return Error("Bu sicil numarası başka bir personelde kayıtlı.", period);
+            return ProvisionError("Bu sicil numarası başka bir personelde kayıtlı.");
         var password = role == ProgramRoles.TechnicalAdmin
             ? AccountConventions.NewTechnicalAdminPassword()
             : new string(Enumerable.Range(0, 6)
@@ -130,12 +144,13 @@ public sealed class UnitHierarchyController(
         var staff = new SqlStaffEntity
         {
             Id = Guid.NewGuid(), Username = username, FullName = fullName,
-            Role = role, Faculty = ProgramRoles.ProgramFaculty,
+            Role = role, Faculty = ProgramRoles.ProgramFaculty, Department = department?.Name ?? "",
             Title = role switch
             {
                 ProgramRoles.TechnicalAdmin => "Teknik yönetici",
                 ProgramRoles.Secretary => "Fakülte sekreteri",
                 ProgramRoles.UnitResponsible => "Birim sorumlusu",
+                ProgramRoles.AcademicStaff => "Öğretim elemanı",
                 _ => "Sorumlu personel"
             },
             PersonnelNumber = personnelNumber,
@@ -162,16 +177,19 @@ public sealed class UnitHierarchyController(
         catch (DbUpdateException ex)
         {
             logger.LogWarning(ex, "Personel hesabı eşsiz alan çakışması");
-            return Error("E-posta veya sicil numarası zaten kayıtlı.", period);
+            return ProvisionError("E-posta veya sicil numarası zaten kayıtlı.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Personel hesabı ve audit kaydı birlikte oluşturulamadı");
-            return Error("Personel hesabı oluşturulamadı; işlem geri alındı.", period);
+            return ProvisionError("Personel hesabı oluşturulamadı. İşlem geri alındı.");
         }
-        TempData["UnitCredential"] = $"{staff.Username} · İlk giriş parolası: {password}";
+        TempData[academic ? "AcademicCredential" : "UnitCredential"] =
+            $"{staff.Username} · İlk giriş parolası: {password}";
         TempData["NewStaffQuickLoginUsername"] = staff.Username;
         TempData["NewStaffQuickLoginLabel"] = staff.FullName;
+        if (academic)
+            return RedirectToAction(nameof(AcademicController.Manage), "Academic", new { departmentId });
         return RedirectToAction(nameof(Index), new { period });
     }
 

@@ -15,7 +15,10 @@ public class HomeController : Controller
 
     public IActionResult Index(string? login = null, string? redirect = null, string? staffReturnUrl = null)
     {
-        if (IskurController.IsStudentLoggedIn(HttpContext.Session) || LoginController.IsAdminLoggedIn(HttpContext.Session))
+        var session = HttpContext.Session;
+        if (LoginController.IsAdminLoggedIn(session))
+            return RedirectToAction("Index", ProgramRoles.IsAcademicRole(LoginController.GetAdminRole(session)) ? "Academic" : "Program");
+        if (IskurController.IsStudentLoggedIn(session))
             return RedirectToAction("Index", "Program");
         ViewBag.OpenStudentLogin = login == "student";
         ViewBag.OpenStaffLogin = login == "staff";

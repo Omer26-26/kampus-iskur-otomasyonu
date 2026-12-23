@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 namespace IskurOtomasyonu.Services;
 // Eski yönetim uçları yeni kısıtlı personel rollerine açılmaz.
-public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts,IskurOtomasyonu.Data.ProgramDbContext auditDb) : IAsyncActionFilter
+public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts,
+    IskurOtomasyonu.Data.ProgramDbContext auditDb, ProgramAccess? programAccess = null) : IAsyncActionFilter
 {
     // New program controllers authorize actions themselves. Keep this list shared by
     // the legacy access gate and its write-audit rule so a new route cannot be
@@ -22,22 +23,23 @@ public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts
         "ProgramStudentUnitAssignmentApi", "ProgramStudentsApi", "Training", "Arsiv",
         "ProgramMessages", "ProgramIban", "ProgramSignature", "ProgramCourses",
         "ProgramAccounting", "ProgramUnitAssignment", "ProgramBulkLeave",
-        "ProgramStudentRegistration", "ProgramStudentLookup", "PlacementCohort"
+        "ProgramStudentRegistration", "ProgramStudentLookup", "PlacementCohort", "Academic"
     };
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var session=context.HttpContext.Session;
         if(LoginController.IsAdminLoggedIn(session)){
-            if(!Guid.TryParse(session.GetString("StaffId"),out var id)){context.Result=new StatusCodeResult(401);return;}
-            var staff=await accounts.Staff.FindAsync(id);
-            if(staff==null||!staff.IsActive||HostedDemoAccountCatalog.IsHostedStaff(id)||
-                (IskurOtomasyonu.Models.AccountConventions.NormalizeNumberedTechnicalAdminUsername(staff.Username)!=null &&
-                 staff.Role!=IskurOtomasyonu.Models.ProgramRoles.TechnicalAdmin)||
-                (staff.Role != IskurOtomasyonu.Models.ProgramRoles.TechnicalAdmin &&
-                 (!IskurOtomasyonu.Models.ProgramRoles.IsProgramStaff(staff.Role) ||
-                  staff.Faculty != IskurOtomasyonu.Models.ProgramRoles.ProgramFaculty))){session.Clear();context.Result=new StatusCodeResult(401);return;}
-            session.SetString(LoginController.AdminRoleKey,staff.Role);session.SetString(LoginController.AdminFacultyKey,staff.Faculty);
+            if(!Guid.TryParse(session.GetString("StaffId"),out _)){context.Result=new StatusCodeResult(401);return;}
+            var access = programAccess ?? new ProgramAccess(accounts, auditDb);
+            if (!await access.Load(session))
+            {
+                session.Clear();
+                context.Result = new StatusCodeResult(401);
+                return;
+            }
+            session.SetString(LoginController.AdminRoleKey, access.Role);
+            session.SetString(LoginController.AdminFacultyKey, access.Faculty);
         }
         else if(IskurController.IsStudentLoggedIn(session)){
             if(!Guid.TryParse(session.GetString(IskurController.StudentIdKey),out var studentId)
@@ -51,6 +53,9 @@ public class LegacyRoleFilter(IskurOtomasyonu.Data.ApplicationDbContext accounts
         if (role is "SECRETARY" or "UNIT_RESPONSIBLE" or "RESPONSIBLE_STAFF" &&
             controller is not ("Login" or "Home") &&
             !ProgramControllers.Contains(controller ?? string.Empty))
+            context.Result = new StatusCodeResult(403);
+        if (IskurOtomasyonu.Models.ProgramRoles.IsAcademicRole(role) &&
+            controller is not ("Login" or "Home" or "Academic"))
             context.Result = new StatusCodeResult(403);
         if(controller=="Ayarlar"&&role!="SUPER")context.Result=new StatusCodeResult(403);
         if(context.Result==null){

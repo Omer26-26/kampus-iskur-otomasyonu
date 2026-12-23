@@ -9,6 +9,9 @@
     var staffSignedIn = LoginController.IsAdminLoggedIn(Context.Session);
     var studentSignedIn = IskurController.IsStudentLoggedIn(Context.Session);
     var signedIn = staffSignedIn || studentSignedIn;
+    var sessionRole = LoginController.GetAdminRole(Context.Session);
+    var academic = staffSignedIn && ProgramRoles.IsAcademicRole(sessionRole);
+    var workspaceController = academic ? "Academic" : "Program";
     var pilotStudent = studentSignedIn && SyntheticAccountCatalog.IsSyntheticStudentNo(Context.Session.GetString(IskurController.StudentNoKey));
     var programPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Program";
     var workspacePage = signedIn || new[] { "Admin", "Uyeler", "Kayit", "Basvuru", "Ayarlar", "Program" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString());
@@ -61,7 +64,7 @@
         <nav class="navbar navbar-expand-xl su-official-nav py-2" id="mainNavbarNav">
             <div class="container-fluid px-lg-4">
                 <!-- Sol Taraf: Selçuk Üniversitesi Resmi Logo ve Kurumsal İsim -->
-                <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-1" asp-controller="@(signedIn ? "Program" : "Home")" asp-action="Index">
+                <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-1" asp-controller="@(signedIn ? workspaceController : "Home")" asp-action="Index">
                     <img src="~/img/selcuk_logo_tr.png" alt="Selçuk Üniversitesi" class="su-navbar-logo" />
                     <div class="su-brand-divider-vertical d-none d-sm-block"></div>
                     <div class="su-navbar-brand-labels d-none d-sm-flex flex-column">
@@ -82,7 +85,7 @@
                     <ul class="navbar-nav ms-auto align-items-xl-center su-nav-list gap-xl-1 my-3 my-xl-0">
                         @if(signedIn){
                         <li class="nav-item global-search-nav"><button class="global-search-trigger" type="button" data-global-search-open aria-haspopup="dialog" aria-controls="global-search-dialog" aria-label="Sistemde ara" title="Sistemde ara (Ctrl+K)"><i class="bi bi-search" aria-hidden="true"></i></button></li>
-                        <li class="nav-item workspace-user"><span class="workspace-user-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><span>@(studentSignedIn?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))<small>@(studentSignedIn?"Öğrenci oturumu":"Personel oturumu")</small></span><a asp-controller="@(studentSignedIn?"Iskur":"Login")" asp-action="Logout" class="workspace-logout" title="Çıkış yap"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a></li>
+                        <li class="nav-item workspace-user"><span class="workspace-user-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><span>@(studentSignedIn?Context.Session.GetString("StudentFullName"):Context.Session.GetString("StaffFullName"))<small>@(studentSignedIn ? "Öğrenci oturumu" : academic ? AcademicRolePage.RoleTitle(sessionRole) : "Personel oturumu")</small></span><a asp-controller="@(studentSignedIn?"Iskur":"Login")" asp-action="Logout" class="workspace-logout" title="Çıkış yap"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Çıkış</span></a></li>
                         }else{
                         @if (!signedIn)
                         {

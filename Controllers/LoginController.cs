@@ -17,7 +17,8 @@ namespace IskurOtomasyonu.Controllers
         [HttpGet]
         public IActionResult Index(string? returnUrl = null)
         {
-            if (IsAdminLoggedIn(HttpContext.Session)) return RedirectToAction("Index", "Program");
+            if (IsAdminLoggedIn(HttpContext.Session))
+                return RedirectToAction("Index", ProgramRoles.IsAcademicRole(GetAdminRole(HttpContext.Session)) ? "Academic" : "Program");
             return RedirectToAction("Index", "Home", new { login = "staff", staffReturnUrl = returnUrl });
         }
 
@@ -31,6 +32,7 @@ namespace IskurOtomasyonu.Controllers
                 if (staff != null)
                 {
                     SetStaffSession(HttpContext.Session, staff);
+                    if (staff.Role == ProgramRoles.AcademicStaff) return RedirectToAction("Index", "Academic");
                     if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
                     return RedirectToAction("Index", "Program");
                 }
@@ -157,6 +159,7 @@ namespace IskurOtomasyonu.Controllers
         private static void SetStaffSession(ISession session, IskurOtomasyonu.Models.Sql.SqlStaffEntity staff)
         {
             IskurController.ClearStudentSession(session);
+            session.Remove(ProgramAccess.AcademicRoleSessionKey);
             session.SetString(AdminSessionKey, "true");
             session.SetString(AdminRoleKey, staff.Role);
             session.SetString(AdminFacultyKey, staff.Role == "SUPER" ? "ALL" : staff.Faculty);
